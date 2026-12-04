@@ -101,8 +101,8 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 - **Pas de « Tag users » sur X sans feature switch**, et seulement sur une photo ; FB collaborators = Reel seulement,
   1 Page max.
 - **Éditeur prod = `@agorapulse/wysiwyg` (Lexical), package privé** absent de npm public : le proto (qui se build sur
-  les paquets npm publics) ne peut pas l'utiliser. Emoji picker, mentions et chips de variables seront donc
-  construits à la main, au plus près du rendu prod (§2.2). Le DS n'a pas de picker d'emoji.
+  les paquets npm publics) ne peut pas l'utiliser. Emoji picker, mentions et chips de variables sont donc
+  construits à la main (`contenteditable` + chips), au plus près du rendu prod (§2.2). Le DS n'a pas de picker d'emoji.
 
 ### 2.2 Tableau de parité
 
@@ -121,7 +121,7 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 3.1 | Emoji picker | factice | `ap-wysiwyg-emoji-picker` (catégories, recherche « Search », grille 8 colonnes) ; typeahead `:` | Popover fait main (DS absent) : catégories + recherche + grille, jeu d'emojis restreint ; insertion au curseur ; dans l'éditeur base, customisation et first comment. |
 | 3.2 | Mentions | absent | `@` + 2 caractères, liste « Loading » / « No results », rangée avatar + nom (+ `@handle` X) | Liste de suggestions mockée par réseau sous le textarea ; insertion `@handle`. |
 | 3.3 | Groupes de hashtags | factice | `C/ui-smart/components/hashtag-list/*` (« Hashtags », « Saved Hashtags lists », recherche, insertion `' ' + text`) | Popmenu avec 4 groupes mockés, recherche, insertion. Création / édition de groupe : reportée (cf. §3). |
-| 3.4 | Variables (org / groupe / profil) | factice | `publishing-message-variable-picker/*` (« Select custom field », recherche, panneau de détails par portée) | Picker avec ~4 champs mockés couvrant les 3 portées ; insertion d'un token `{{nom}}` ; résolution par profil dans l'aperçu **et** dans les compteurs ; valeur manquante = vide, comme en prod. |
+| 3.4 | Variables (org / groupe / profil) | factice | `publishing-message-variable-picker/*` (« Select custom field », recherche, panneau de détails par portée) | Picker avec ~4 champs mockés couvrant les 3 portées ; insertion d'un chip `{{nom}}` au curseur ; résolution par profil dans l'aperçu **et** dans les compteurs ; valeur manquante = vide, comme en prod. |
 | 3.5 | Compteurs par réseau | ok | `publishing-editor.component.html:106-149` | Lus depuis la table de règles du store ; X compte les URL à 23 (pondération twitter-text simplifiée, `ponytail:`). |
 | **4. Média** | | | | |
 | 4.1 | Upload, drag & drop | ok | `C/ui-smart/components/publishing-media-browser/*` | Wording prod (« Upload from computer », « Drag & drop files anywhere », « Browse files »). |
@@ -425,5 +425,6 @@ un custom field connu un chip gris (recette du tag DS « mini » sur ses tokens 
 la couche CSS-UI) ; un token inconnu reste du texte, comme dans le résolveur. Le DOM n'est reconstruit que pour un
 changement venu d'ailleurs (reset, undo, customisation). Emoji, hashtags, custom fields et mentions passent par un seul
 chemin d'insertion au dernier curseur connu. Retour arrière supprime un chip entier. Entrée écrit un seul saut de ligne
-(Chrome en écrit deux en fin de champ). Écart : coller un texte qui contient `@[Nom]` le laisse en texte jusqu'au
-prochain rendu.
+(Chrome en écrit deux en fin de champ). Le collage passe en texte brut par le même chemin (un `@[Nom]` collé devient
+un chip). Annuler / rétablir (Cmd+Z, Cmd+Shift+Z, menu Édition) : historique propre à l'éditeur, une entrée par pause de
+frappe, car nos insertions vident la pile native du navigateur.

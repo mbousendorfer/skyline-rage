@@ -9,7 +9,7 @@ import { TextToolPopoverComponent } from './text-tool-popover';
 
 /**
  * Prod's "Select custom field" picker (publishing-message-variable-picker): search, "{{key}}" list, and a details pane
- * with the field's values by scope. Inserts the {{key}} token; prod renders it as a chip, a textarea can't.
+ * with the field's values by scope. Inserts the {{key}} token, shown as a chip by the editor.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,

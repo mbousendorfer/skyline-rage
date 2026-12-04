@@ -2,14 +2,14 @@ import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild, isDevMode } from '@angular/core';
 import { captionLength, Network, NETWORK_RULES, NETWORKS } from '../network-rules';
 import { ComposeStateService, Mentionable } from '../compose-state';
 import { AvatarComponent } from '@agorapulse/ui-components/avatar';
 import { EmojiPickerComponent } from './emoji-picker';
 import { CustomFieldPickerComponent } from './custom-field-picker';
 import { HashtagPickerComponent } from './hashtag-picker';
-import { ChipLookup, nodesToText, renderText, textToNodes } from './rich-text';
+import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, setCaret, textToNodes } from './rich-text';
 
 /** Text editor shared by the base post and every customization: chip-aware text field, toolbar, per-network counters. */
 @Component({
@@ -26,7 +26,7 @@ import { ChipLookup, nodesToText, renderText, textToNodes } from './rich-text';
                 aria-autocomplete="list" [attr.aria-expanded]="mention() !== null"
                 [attr.aria-controls]="mention() !== null ? listId : null"
                 [attr.aria-activedescendant]="mention() !== null && mentionResults().length ? listId + '-' + mentionIndex() : null"
-                (input)="onInput()"
+                (input)="onInput()" (beforeinput)="onBeforeInput($event)" (paste)="onPaste($event)"
                 (keydown)="onKeydown($event)"
                 (focus)="focused.set(true)"
                 (blur)="focused.set(false); mention.set(null)"></div>
@@ -164,11 +164,14 @@ export class PostEditorComponent {
     };
 
     constructor() {
+        if (isDevMode()) Object.assign(window, { richTextSelfCheck });
         afterRenderEffect(() => {
             const t = this.text();
             if (t === this.lastText) return; // our own input: leave the DOM (and the caret) alone
             renderText(this.editor().nativeElement, t, this.lookup);
             this.lastText = t;
+            this.history = [{ text: t, caret: t.length }];
+            this.historyAt = 0;
         });
         const onSelection = () => {
             const sel = document.getSelection();
@@ -184,14 +187,15 @@ export class PostEditorComponent {
      */
     insert(str: string, replace?: Range): void {
         const el = this.editor().nativeElement;
+        const range = replace ?? this.caretRange(el); // read before focus(), which can move the caret
         el.focus();
-        const range = replace ?? this.caretRange(el);
         range.deleteContents();
         const frag = textToNodes(document, str, this.lookup);
         const last = frag.lastChild;
         range.insertNode(frag);
         if (last) { range.setStartAfter(last); range.collapse(true); }
         // A final newline needs a <br> after it to show its empty line (nodesToText skips that last <br>).
+        while (el.lastChild && el.lastChild !== last && el.lastChild.nodeType === Node.TEXT_NODE && !el.lastChild.nodeValue) el.lastChild.remove();
         if (el.lastChild?.nodeName !== 'BR' && nodesToText(el).endsWith('\n')) el.append(document.createElement('br'));
         const sel = document.getSelection()!;
         sel.removeAllRanges();
@@ -201,6 +205,9 @@ export class PostEditorComponent {
     }
 
     private caretRange(el: HTMLElement): Range {
+        // The live caret first: selectionchange fires late, so savedRange can trail fast typing.
+        const sel = document.getSelection();
+        if (sel?.rangeCount && el.contains(sel.anchorNode)) return sel.getRangeAt(0).cloneRange();
         if (this.savedRange && el.contains(this.savedRange.startContainer)) return this.savedRange.cloneRange();
         const r = document.createRange();
         r.selectNodeContents(el);
@@ -245,6 +252,7 @@ export class PostEditorComponent {
         const t = nodesToText(this.editor().nativeElement);
         this.lastText = t;
         this.textChange.emit(t);
+        this.record(t);
         // An "@" at a word start, followed by 2+ characters up to the caret (in the caret's text node), opens the mention search.
         const sel = document.getSelection();
         const node = sel?.anchorNode;
@@ -267,8 +275,59 @@ export class PostEditorComponent {
         return NETWORKS.filter(n => r.handles[n]).map(n => (n === 'instagram' || n === 'twitter' ? '@' : '') + r.handles[n]).filter((h, i, a) => a.indexOf(h) === i).join(' · ');
     }
 
+    /**
+     * Undo / redo. Our own DOM edits (Enter, pickers, chips) wipe the browser's undo stack, so the editor keeps its own:
+     * one entry per pause in typing, each with its caret.
+     */
+    private history: { text: string; caret: number }[] = [];
+    private historyAt = 0;
+    private lastRecord = 0;
+
+    private record(text: string): void {
+        const entry = { text, caret: caretOffset(this.editor().nativeElement) };
+        const now = Date.now();
+        this.history.length = this.historyAt + 1; // a new edit drops the redo branch
+        if (now - this.lastRecord < 600 && this.historyAt > 0) this.history[this.historyAt] = entry;
+        else this.historyAt = this.history.push(entry) - 1;
+        this.lastRecord = now;
+    }
+
+    private step(delta: -1 | 1): void {
+        const at = this.historyAt + delta;
+        const entry = this.history[at];
+        if (!entry) return;
+        this.historyAt = at;
+        this.lastRecord = 0; // the next keystroke starts a new entry
+        const el = this.editor().nativeElement;
+        renderText(el, entry.text, this.lookup);
+        // Undo lands where the undone edit was: the caret of the entry it goes back from.
+        setCaret(el, delta < 0 ? Math.min(this.history[at + 1].caret, entry.text.length) : entry.caret);
+        this.lastText = entry.text;
+        this.mention.set(null);
+        this.textChange.emit(entry.text);
+    }
+
+    /** Plain text through the insert path: pasted tokens become chips, newlines stay single. */
+    onPaste(e: ClipboardEvent): void {
+        e.preventDefault();
+        const t = e.clipboardData?.getData('text/plain').replace(/\r\n?/g, '\n');
+        if (t) this.insert(t);
+    }
+
+    onBeforeInput(e: InputEvent): void {
+        if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+            e.preventDefault();
+            this.step(e.inputType === 'historyUndo' ? -1 : 1);
+        }
+    }
+
     onKeydown(e: KeyboardEvent): void {
         if (this.mentionKey(e)) return;
+        if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+            e.preventDefault();
+            this.step(e.key.toLowerCase() === 'y' || e.shiftKey ? 1 : -1);
+            return;
+        }
         // Chrome's own Enter writes "\n\n" at the end of a plaintext-only field: one newline, through the insert path.
         if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); this.insert('\n'); }
     }
