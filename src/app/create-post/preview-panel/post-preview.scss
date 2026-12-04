@@ -24,12 +24,18 @@
 /* Carousel */
 .carousel {
     position: relative; overflow: hidden;
-    &.ig .carousel-slide img { height: 280px; }
+    &.x { margin: 0 14px 10px; border: 1px solid var(--x-border); border-radius: 16px; }
 }
-.carousel-track { display: flex; transition: transform 0.3s ease; }
-.carousel-slide {
-    flex: 0 0 100%;
-    img { width: 100%; height: 200px; object-fit: cover; display: block; }
+.carousel-track { display: flex; height: 100%; transition: transform 0.3s ease; }
+.carousel-slide { flex: 0 0 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.media-frame {
+    position: relative; overflow: hidden;
+    img, video { width: 100%; height: 100%; object-fit: cover; display: block; }
+}
+/* X's own ALT badge on media that has a description. */
+.x-alt-badge {
+    position: absolute; left: 12px; bottom: 12px; padding: 0 4px; border-radius: 4px;
+    background: var(--net-scrim-hover); color: #fff; font-size: 13px; font-weight: 700; line-height: 16px;
 }
 /* Hand-built: no DS component for a media carousel arrow. Scrim from the network layer. */
 .carousel-btn {
