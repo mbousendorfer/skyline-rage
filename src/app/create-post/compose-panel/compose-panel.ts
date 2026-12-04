@@ -6,12 +6,13 @@ import { CustomizationCardComponent } from './customization-card';
 import { MediaSectionComponent } from './media-section';
 import { NetworkOptionsCardComponent } from './network-options-card';
 import { PostEditorComponent } from './post-editor';
+import { SplitOptionComponent } from './split-option';
 import { LabelsSelectComponent } from '../labels/labels-select';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-compose-panel',
-    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent],
+    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent],
     template: `
         <main class="compose-panel">
             <!-- The one structural divergence from prod: customizations get their own tab. -->
@@ -29,7 +30,10 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             <div class="compose-content">
             <div class="title-row">
                 <h3 class="compose-title">{{ activeTab() === 'base' ? 'Your Post' : 'Customized posts' }}</h3>
-                <app-labels-select></app-labels-select>
+                <div class="title-actions">
+                    <app-labels-select></app-labels-select>
+                    <app-split-option></app-split-option>
+                </div>
             </div>
             @if (subtitle(); as sub) {
                 <p class="compose-subtitle">{{ sub }}</p>
@@ -81,6 +85,7 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             padding: var(--ref-spacing-md) var(--ref-spacing-sm) var(--ref-spacing-lg);
             > * { max-width: 640px; margin-left: auto; margin-right: auto; }
         }
+        .title-actions { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
         .title-row { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
         .compose-title {
             margin: 0; font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight);

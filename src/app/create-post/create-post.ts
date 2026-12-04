@@ -388,7 +388,7 @@ export class CreatePostComponent {
     private snapshot = () => JSON.stringify([
         this.state.baseText(), this.state.mediaItems(), this.state.isDraft(), this.state.activeCampaign(),
         this.state.networkOptions(), this.state.customizations(), this.state.selectedProfiles().map(p => p.id),
-        this.state.postLabelIds(),
+        this.state.postLabelIds(), this.state.splitPosts(),
     ]);
 
     constructor() {

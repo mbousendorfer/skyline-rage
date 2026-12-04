@@ -401,4 +401,5 @@ Validated by Matthieu: « Keep it » (2026-12-04).
 ### Lot 3 — profils
 
 **1.4 Un seul profil X (fait).** Prod (`publishing-composer.service.ts` `filterTwitterAccounts`) ne garde jamais deux profils X, sans message ni tooltip : elle garde le premier dans l'ordre de la liste, donc cocher un second X plus bas ne fait rien. Le proto applique la règle dans `setSelected` (seul point d'entrée, Select all compris) mais c'est le X qu'on vient de cocher qui remplace l'autre : le clic a toujours un effet visible. Select all garde le X déjà coché et passe à « tout coché » avec un seul X. `toggleProfile` (mort) supprimé.
+**1.3 Schedule as a group / separate posts (fait).** Bouton stroked à côté de Labels (`app-split-option`), icône `multiple-posts` / `note` selon le choix ; modale « Group of posts options » sur deux `ap-radio-button-card` (wording prod, warning si séparé, Save désactivé tant que rien ne change). Désactivé avec le tooltip prod si ≤ 1 profil ou brouillon. `splitPosts` entre dans le snapshot de fermeture.
 **1.2 Queues** : en attente de décision (désactivé en 2c comme hors périmètre, prévu dans le plan).
