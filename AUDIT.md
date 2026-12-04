@@ -332,6 +332,21 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
   - Les labels choisis n'apparaissent qu'au survol, dans le tooltip du bouton (`ap-overflow-list` n'existe pas en
     21.1.17).
 
+### Règle : un bloc, un composant (Matthieu, 2026-12-04)
+
+Un bloc du composer n'existe qu'une fois, en composant paramétré par `profileId` (null = la base) ou par un mode,
+jamais en markup recopié. La base et le customize rendent les mêmes composants, avec le même rendu :
+- `app-composer-card` : la carte repliable (coque `.ap-accordion`, en-tête bouton, icône, titre, teinte, chevron),
+  seule à porter ce markup et ce CSS. Utilisée par Media et par les options réseau.
+- `app-network-options-card` : « <Réseau> options » = la carte + `app-network-options`, en base comme en customize.
+- `app-media-section` : une seule carte Media ; en customize, mode hérité en lecture seule puis mode propre au profil
+  (voir MEDIA.md §3.6). La grille de vignettes recopiée et le mode `.flat` du customize sont supprimés.
+- `app-post-editor` : déjà partagé ; le customize ne l'enveloppe plus d'un padding à lui.
+- La personnalisation n'est plus une carte encadrée qui en contient d'autres : une ligne profil (avatar, nom, reset,
+  retrait) puis les mêmes blocs que la base, avec le même rythme (16 / 24 / 16). Le surlignage du crayon passe en
+  contour bleu autour de la section.
+- Une seule `title-row` dans `compose-panel`, titre et sous-titre calculés selon l'onglet.
+
 ## 4. Lots
 
 Un lot = un commit, vérifié dans le navigateur (captures pleine échelle des zones touchées, console propre, aucun
