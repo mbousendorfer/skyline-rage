@@ -166,6 +166,10 @@ Voir **Q3**. Recommandation (b) :
 - Règle prod reprise : on ne personnalise pas les médias d'un profil si la base n'en a aucun (« It is not possible
   to upload a file in the Previews if there is no file uploaded in central input. »).
 - Disparaît : l'ajout d'une image Unsplash aléatoire (U5).
+- Mise en œuvre (2026-12-04) : un seul composant. La personnalisation affiche le même `app-media-section` (même carte
+  « Media », même en-tête) en mode hérité : vignettes de la base en lecture seule (pas de tuile « + », de menu, de
+  suppression, de réordonnancement ni de dépôt de fichiers), « Same as base post » + « Customize media » ; puis mode
+  propre au profil avec « Use base media ». Plus de mode `.flat` ni de grille de vignettes à part.
 
 ### 3.7 Règles réseau (store → issues → « N to fix »)
 

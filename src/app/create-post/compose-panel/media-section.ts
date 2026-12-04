@@ -13,6 +13,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
 import { cropStyle, formatDuration, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { ComposerCardComponent } from './composer-card';
 import { MediaLibraryModalComponent } from './media-library-modal';
 import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, MediaEditorTab } from './media-editor-modal';
 
@@ -29,30 +30,32 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    // In a customization card the card is the frame: no accordion border or header (MEDIA.md §3.6).
-    host: { '[class.flat]': 'profileId() !== null' },
-    imports: [CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
+    imports: [ComposerCardComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
-        <div class="ap-accordion" [class.collapsed]="!expanded()" [class.drag-over]="dragActive()"
-             (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
-            <button type="button" class="ap-accordion-header" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
-                <ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>
-                <h4 class="ap-accordion-title">
-                    Media
-                    @if (!expanded() && list().length > 0) {
-                        <span class="section-count">({{ list().length }})</span>
-                    }
-                </h4>
-                <ap-symbol class="ap-accordion-toggle" symbolId="chevron-up" size="xs" color="basic-grey"></ap-symbol>
-            </button>
-            @if (expanded()) {
+        <div (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
+        <app-composer-card cardTitle="Media" symbolId="multiple-images" [meta]="list().length ? '(' + list().length + ')' : ''"
+            [highlight]="dragActive()" [(expanded)]="expanded">
                 <div class="ap-accordion-content media-body">
+                    <!-- A customized profile shows the base media read-only until "Customize media" (Q3). -->
+                    @if (profileId(); as pid) {
+                        <div class="source-row">
+                            @if (inherited()) {
+                                <span class="media-meta">Same as base post</span>
+                                <span [apTooltip]="list().length ? '' : noBaseMedia" apTooltipPosition="top">
+                                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="!list().length" (click)="state.customizeMedia(pid)">Customize media</ap-button>
+                                </span>
+                            } @else {
+                                <span class="media-meta">Customized for this profile</span>
+                                <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(pid)">Use base media</ap-button>
+                            }
+                        </div>
+                    }
                     @for (e of errors(); track e) {
                         <ap-infobox type="error" [closable]="true" (closed)="dismissError(e)">{{ e }}</ap-infobox>
                     }
 
-                    @if (list().length === 0) {
+                    @if (list().length === 0 && !inherited()) {
                         <div class="drop-zone">
                             <span>Drag &amp; drop files anywhere</span>
                             <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-up" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
@@ -60,22 +63,24 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                         @if (limitHint()) {
                             <p class="media-meta">{{ limitHint() }}</p>
                         }
-                    } @else {
+                    } @else if (list().length > 0) {
                         <div class="media-list">
+                            @if (!inherited()) {
                             <span [apTooltip]="uploading() ? waitUpload : ''" apTooltipPosition="top">
                                 <button type="button" class="add-tile" aria-label="Add media" [disabled]="uploading()" [apActionDropdownTrigger]="uploadMenu">
                                     <ap-symbol symbolId="plus" size="sm" color="basic-grey"></ap-symbol>
                                 </button>
                             </span>
+                            }
                             <div class="thumbs" role="list" [attr.aria-label]="'Media, in publishing order'"
-                                 cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="uploading()"
+                                 cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="uploading() || inherited()"
                                  (cdkDropListDropped)="onDropped($event)">
                             @for (item of list(); track item.id) {
                                 @let issue = issuesByMedia().get(item.id);
-                                <div class="media-thumb" role="listitem" tabindex="0" cdkDrag
+                                <div class="media-thumb" role="listitem" tabindex="0" cdkDrag [class.readonly]="inherited()"
                                      [attr.data-media-id]="item.id"
                                      [attr.aria-label]="thumbLabel(item, $index) + (issue ? '. ' + issue.text : '')"
-                                     [attr.aria-describedby]="helpId()"
+                                     [attr.aria-describedby]="inherited() ? null : helpId()"
                                      [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id"
                                      (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
                                     <div class="drag-placeholder" *cdkDragPlaceholder></div>
@@ -91,7 +96,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                         <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
                                     }
                                     @if (issue) {
-                                        @if (issue.cropFix && item.type === 'image') {
+                                        @if (issue.cropFix && item.type === 'image' && !inherited()) {
                                             <button type="button" class="issue-badge fixable" [class]="'sev-' + issue.type" [apTooltip]="issue.text + ' · Click to crop'" apTooltipPosition="top"
                                                     [attr.aria-label]="issue.text + '. Crop image'" (click)="openEditor(item, 'crop')">
                                                 <ap-symbol [symbolId]="issue.type === 'error' ? 'error-fill' : 'warning-fill'" size="sm" [color]="issue.type === 'error' ? 'red' : ''"></ap-symbol>
@@ -110,7 +115,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                             <ap-loader [diameter]="16" color="blue"></ap-loader>
                                             <span class="progress">{{ up.progress }}%</span>
                                         </div>
-                                    } @else {
+                                    } @else if (!inherited()) {
                                         <div class="media-overlay">
                                             <ap-icon-button class="media-overlay-btn" type="flat" symbolId="more" ariaLabel="Media options" [apActionDropdownTrigger]="mediaMenu"></ap-icon-button>
                                             <ap-action-dropdown #mediaMenu [items]="item.type === 'video' ? videoMenuItems : imageMenuItems()" (itemClick)="onMediaMenu(item, $event)"></ap-action-dropdown>
@@ -121,8 +126,8 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                             }
                             </div>
                         </div>
-                        <p class="media-meta">{{ summary() }} · Drag to reorder@if (limitHint()) { · {{ limitHint() }}}</p>
-                        <span [id]="helpId()" class="visually-hidden">Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
+                        <p class="media-meta">{{ summary() }}@if (!inherited()) { · Drag to reorder}@if (limitHint()) { · {{ limitHint() }}}</p>
+                        @if (!inherited()) { <span [id]="helpId()" class="visually-hidden">Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span> }
                         <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
                     }
                     <ap-action-dropdown #uploadMenu [items]="uploadMenuItems()" (itemClick)="onUploadMenu($event)"></ap-action-dropdown>
@@ -134,27 +139,13 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                         </div>
                     }
                 </div>
-            }
+        </app-composer-card>
         </div>
     `,
     styles: [`
         :host { display: block; }
-        :host(.flat) .ap-accordion { border: none; border-radius: 0; }
-        :host(.flat) button.ap-accordion-header { display: none; }
-        /* D5: every border grey-20 (the DS accordion ships grey-10). */
-        .ap-accordion { position: relative; border-color: var(--ref-color-grey-20); transition: border-color 0.15s; }
-        .ap-accordion.drag-over { border: 1px dashed var(--ref-color-electric-blue-100); }
-        button.ap-accordion-header {
-            width: 100%; text-align: left; cursor: pointer;
-            border: none; border-bottom: 1px solid var(--ref-color-grey-20); font-family: var(--ref-font-family);
-            background: var(--ref-color-white); padding: var(--ref-spacing-sm);
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); outline-offset: -2px; }
-        }
-        .ap-accordion.collapsed button.ap-accordion-header { border-bottom: none; }
-        .ap-accordion-header .ap-accordion-title { margin: 0; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
-        .section-count { font-size: var(--sys-text-style-caption-size); font-weight: var(--sys-text-style-caption-weight); color: var(--sys-text-color-light); }
-
         .media-body { position: relative; }
+        .source-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-xs); margin-bottom: var(--ref-spacing-xs); }
         .drop-zone {
             display: flex; flex-direction: column; align-items: center; gap: var(--ref-spacing-md);
             padding: var(--ref-spacing-md); border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
@@ -181,6 +172,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         .media-thumb {
             position: relative; width: 102px; height: 102px; border-radius: var(--sys-border-radius-md); overflow: hidden;
             background: var(--ref-color-grey-05); cursor: grab;
+            &.readonly { cursor: default; }
             &:focus-visible, &.grabbed { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
             &.cdk-drag-preview { cursor: grabbing; }
             img, video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -248,7 +240,11 @@ export class MediaSectionComponent {
     errors = signal<string[]>([]);
     readonly waitUpload = WAIT_UPLOAD;
 
-    list = computed(() => this.state.mediaOf(this.target()));
+    /** A customized profile that still shows the base media: read-only, every write is blocked. */
+    inherited = computed(() => { const pid = this.profileId(); return pid !== null && !this.state.hasOwnMedia(pid); });
+    list = computed(() => { const pid = this.target(); return this.inherited() ? this.state.getDisplayMedia(pid!) : this.state.mediaOf(pid); });
+    // Prod wording (publishing-composer): a profile can't have its own media without base media.
+    readonly noBaseMedia = 'It is not possible to upload a file in the Previews if there is no file uploaded in central input.';
     uploading = computed(() => this.list().some(m => m.upload));
     networks = computed(() => {
         const pid = this.target();
@@ -330,7 +326,7 @@ export class MediaSectionComponent {
     }
 
     onThumbKey(e: KeyboardEvent, item: MediaItem, index: number): void {
-        if (e.target !== e.currentTarget || this.uploading()) return;
+        if (e.target !== e.currentTarget || this.uploading() || this.inherited()) return;
         const total = this.list().length;
         const name = item.type === 'video' ? 'Video' : 'Image';
         if (e.key === ' ' || e.key === 'Enter') {
@@ -378,17 +374,20 @@ export class MediaSectionComponent {
     }
 
     onUploadMenu(item: ActionDropdownItem): void {
+        if (this.inherited()) return;
         if (item.name === 'computer') this.fileInput().nativeElement.click();
         if (item.name === 'library') this.openLibrary();
     }
 
     onMediaMenu(media: MediaItem, item: ActionDropdownItem): void {
+        if (this.inherited()) return;
         if (item.name === 'delete') this.state.removeMedia(this.target(), media.id);
         if (item.name === 'crop' || item.name === 'alt') this.openEditor(media, item.name);
     }
 
     /** Crop + alternative text for every image of this target (MEDIA.md §3.4). */
     openEditor(media: MediaItem, tab: MediaEditorTab): void {
+        if (this.inherited()) return;
         const target = this.target();
         const ids = target ? [target] : this.state.selectedProfiles().map(p => p.id);
         const cropLocked = ids.some(id => this.state.profileNetwork(id) === 'instagram'
@@ -424,13 +423,14 @@ export class MediaSectionComponent {
     onCardDragOver(e: DragEvent): void {
         if (!this.hasFiles(e)) return;
         e.preventDefault();
-        this.markDragging();
+        if (!this.inherited()) this.markDragging();
     }
 
     onCardDrop(e: DragEvent): void {
         if (!this.hasFiles(e)) return;
         e.preventDefault();
         this.dragActive.set(false);
+        if (this.inherited()) return;
         this.addFiles(Array.from(e.dataTransfer!.files));
     }
 
@@ -451,7 +451,7 @@ export class MediaSectionComponent {
     // ── Upload ──────────────────────────────────────────────────────────────
     /** Prod upload checks (type, size), then real metadata, then a simulated progress. */
     async addFiles(files: File[]): Promise<void> {
-        if (!files.length) return;
+        if (!files.length || this.inherited()) return;
         const errors: string[] = [];
         const extOf = (f: File) => f.name.split('.').pop()?.toLowerCase() ?? f.type;
         const supported = (f: File) => f.type.startsWith('image/') || f.type.startsWith('video/');
