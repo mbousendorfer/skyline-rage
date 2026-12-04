@@ -282,8 +282,9 @@ non lisibles côté navigateur.
 - Vidéo des aperçus en lecture auto, muette, en boucle (comme les fils) plutôt que des contrôles natifs sous les points.
 - Échap ne ferme pas l'éditeur : défaut DS de `ModalComponent.openDialog` (`backdropCloseEnable` absent), comme les
   autres modales du proto.
-- Supprimer le dernier média d'un profil personnalisé le ramène à « Same as base post » (liste vide = médias de base).
-  Question produit ouverte : un profil peut-il publier **sans** média quand la base en a ?
+- **Tranché (Matthieu, 2026-12-04) : un profil personnalisé peut publier sans média alors que la base en a.**
+  `Customization.ownMedia` (optionnel) distingue « hérite de la base » d'une liste propre, même vide ; supprimer
+  son dernier média laisse la zone de dépôt du profil et « Use base media ».
 
 ### Suites (hors de ma zone)
 

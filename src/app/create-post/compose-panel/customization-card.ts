@@ -128,7 +128,7 @@ export class CustomizationCardComponent {
     name = computed(() => this.state.allProfiles().find(p => p.id === this.custom().profileId)?.name ?? this.custom().profileId);
     hasError = computed(() => this.state.profileHasError(this.custom().profileId));
 
-    ownMedia = computed(() => this.custom().mediaItems.length > 0);
+    ownMedia = computed(() => !!this.custom().ownMedia);
     baseMedia = this.state.mediaItems;
     cropStyle = cropStyle;
     // Prod wording (publishing-composer): a profile can't have its own media without base media.

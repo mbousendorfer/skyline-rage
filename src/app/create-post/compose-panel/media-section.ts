@@ -298,7 +298,7 @@ export class MediaSectionComponent {
      */
     issuesByMedia = computed(() => {
         const pid = this.target();
-        const profiles = pid ? [pid] : this.state.selectedProfiles().filter(p => this.state.mediaOf(p.id).length === 0).map(p => p.id);
+        const profiles = pid ? [pid] : this.state.selectedProfiles().filter(p => !this.state.hasOwnMedia(p.id)).map(p => p.id);
         const acc = new Map<number, { type: 'error' | 'warning'; lines: Set<string>; cropFix: boolean }>();
         for (const id of profiles) {
             const label = NETWORK_RULES[this.state.profileNetwork(id)].label;

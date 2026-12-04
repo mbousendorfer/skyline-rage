@@ -35,8 +35,10 @@ export interface NetworkOptions { facebook: FacebookOptions; instagram: Instagra
 export interface Customization {
     profileId: string;
     text: string;
-    /** Per-profile media override. Empty = inherit base media (reworked in the media lot). */
+    /** Per-profile media override, used only when `ownMedia` is set. */
     mediaItems: MediaItem[];
+    /** Set by "Customize media": the profile publishes its own list, even an empty one. Unset = base media. */
+    ownMedia?: boolean;
     /** Options of this profile's network only. */
     options: NetworkOptions[Network];
 }
@@ -148,7 +150,7 @@ export class ComposeStateService {
     /** Returns per-profile media override if non-empty, otherwise base media. */
     getDisplayMedia(profileId: string): MediaItem[] {
         const custom = this.getCustomization(profileId);
-        if (custom && custom.mediaItems.length > 0) return custom.mediaItems;
+        if (custom?.ownMedia) return custom.mediaItems;
         return this.mediaItems();
     }
 
@@ -206,13 +208,22 @@ export class ComposeStateService {
     /** Q3: a profile shows the base media until "Customize media" copies them (alt text and crop included). */
     customizeMedia(profileId: string): void {
         // An upload in flight finishes on the base only: the copy takes the media as it will be.
-        this.setMediaOf(profileId, this.mediaItems().map(({ upload, ...m }) => m));
+        this.setOwnMedia(profileId, true, this.mediaItems().map(({ upload, ...m }) => m));
     }
 
+    /** Back to the base media. A profile that customized its media may keep an empty list (Matthieu, 2026-12-04). */
     useBaseMedia(profileId: string): void {
         const previous = this.mediaOf(profileId);
-        this.setMediaOf(profileId, []);
-        this.offerUndo(`${this.nameOf(profileId)} uses the base media again`, () => this.setMediaOf(profileId, previous));
+        this.setOwnMedia(profileId, false, []);
+        this.offerUndo(`${this.nameOf(profileId)} uses the base media again`, () => this.setOwnMedia(profileId, true, previous));
+    }
+
+    hasOwnMedia(profileId: string): boolean {
+        return !!this.getCustomization(profileId)?.ownMedia;
+    }
+
+    private setOwnMedia(profileId: string, ownMedia: boolean, mediaItems: MediaItem[]): void {
+        this.customizations.update(cs => cs.map(c => (c.profileId === profileId ? { ...c, ownMedia, mediaItems } : c)));
     }
 
     addMedia(target: string | null, items: MediaItem[]): void {
