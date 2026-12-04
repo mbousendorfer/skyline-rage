@@ -34,7 +34,8 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             @if (subtitle(); as sub) {
                 <p class="compose-subtitle">{{ sub }}</p>
             }
-            @if (activeTab() === 'base') {
+            <!-- Both tabs stay mounted (hidden), so collapsed cards stay collapsed across a tab switch. -->
+            <div [hidden]="activeTab() !== 'base'">
                 <app-post-editor
                     [text]="state.baseText()"
                     [networks]="state.selectedNetworks()"
@@ -46,11 +47,12 @@ import { LabelsSelectComponent } from '../labels/labels-select';
                 @for (n of state.selectedNetworks(); track n) {
                     <app-network-options-card class="block" [network]="n"></app-network-options-card>
                 }
-            } @else {
+            </div>
+            <div [hidden]="activeTab() !== 'customized'">
                 @for (custom of state.activeCustomizations(); track custom.profileId) {
                     <app-customization-card class="custom-block" [custom]="custom" [flashing]="flashingId() === custom.profileId"></app-customization-card>
                 }
-            }
+            </div>
             </div>
         </main>
     `,

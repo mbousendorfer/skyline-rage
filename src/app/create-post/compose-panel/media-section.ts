@@ -14,6 +14,7 @@ import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
 import { cropStyle, formatDuration, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { ComposerCardComponent } from './composer-card';
+import { SeverityIconComponent } from '../severity-icon';
 import { MediaLibraryModalComponent } from './media-library-modal';
 import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, MediaEditorTab } from './media-editor-modal';
 
@@ -30,7 +31,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    imports: [ComposerCardComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
+    imports: [ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
         <div (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
@@ -97,13 +98,13 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                     }
                                     @if (issue) {
                                         @if (issue.cropFix && item.type === 'image' && !inherited()) {
-                                            <button type="button" class="issue-badge fixable" [class]="'sev-' + issue.type" [apTooltip]="issue.text + ' · Click to crop'" apTooltipPosition="top"
+                                            <button type="button" class="issue-badge fixable" [apTooltip]="issue.text + ' · Click to crop'" apTooltipPosition="top"
                                                     [attr.aria-label]="issue.text + '. Crop image'" (click)="openEditor(item, 'crop')">
-                                                <ap-symbol [symbolId]="issue.type === 'error' ? 'error-fill' : 'warning-fill'" size="sm" [color]="issue.type === 'error' ? 'red' : ''"></ap-symbol>
+                                                <app-severity-icon [type]="issue.type"></app-severity-icon>
                                             </button>
                                         } @else {
-                                            <span class="issue-badge" [class]="'sev-' + issue.type" [apTooltip]="issue.text" apTooltipPosition="top">
-                                                <ap-symbol [symbolId]="issue.type === 'error' ? 'error-fill' : 'warning-fill'" size="sm" [color]="issue.type === 'error' ? 'red' : ''"></ap-symbol>
+                                            <span class="issue-badge" [apTooltip]="issue.text" apTooltipPosition="top">
+                                                <app-severity-icon [type]="issue.type"></app-severity-icon>
                                             </span>
                                         }
                                     }
@@ -191,7 +192,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         }
         .issue-badge { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); border-radius: 50%; }
         button.issue-badge { border: none; padding: 0; cursor: pointer; }
-        .sev-warning { color: var(--ref-color-tag-orange-150); }
         .alt-badge {
             left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs);
             font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight);
@@ -410,7 +410,8 @@ export class MediaSectionComponent {
 
     // ── Drag and drop: the card always; the whole Compose column for the base (prod "anywhere") ──
     private hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
-    private inColumn = (e: DragEvent) => this.target() === null && !!(e.target as Element | null)?.closest?.('app-compose-panel');
+    // offsetParent: the base card sits in a hidden tab while Customized posts is shown.
+    private inColumn = (e: DragEvent) => this.target() === null && this.host.nativeElement.offsetParent !== null && !!(e.target as Element | null)?.closest?.('app-compose-panel');
 
     private markDragging(): void {
         this.dragActive.set(true);
