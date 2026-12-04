@@ -55,11 +55,13 @@ import { PostEditorComponent } from './post-editor';
             100%    { outline-color: transparent; }
         }
         .flash-highlight { outline: 2px solid transparent; outline-offset: var(--ref-spacing-xxs); animation: flashHighlight 1.4s ease-out forwards; }
-        /* The group body: grey-bg, white blocks, 16 apart (tighter than the base column). */
-        .group-body { padding: var(--ref-spacing-sm); background: var(--ref-color-grey-bg); }
-        app-post-editor { display: block; }
-        .block { display: block; margin-top: var(--ref-spacing-sm); }
-        .options { background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md); overflow: hidden; }
+        /* One box only (Matthieu: « trop de boîtes imbriquées »): inside the group, the editor keeps its field
+           border, Media and the options are flat sections split by grey-20 hairlines. */
+        .group-body { background: var(--ref-color-white); }
+        app-post-editor { display: block; padding: var(--ref-spacing-sm); }
+        .block { display: block; border-top: 1px solid var(--ref-color-grey-20); }
+        .group-body ::ng-deep app-media-section .inherited-row,
+        .group-body ::ng-deep app-media-section .ap-accordion { border: none; border-radius: 0; }
     `],
 })
 export class CustomizationCardComponent {
