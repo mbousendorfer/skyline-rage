@@ -43,4 +43,7 @@ assert.deepEqual(cropSize(3000, 1000, { ratio: 0.8, x: 50, y: 50, zoom: 1 }), { 
 assert.deepEqual(cropSize(3000, 1000, { ratio: 0.8, x: 50, y: 50, zoom: 2 }), { width: 400, height: 500 });
 assert.deepEqual(cropSize(1080, 1350), { width: 1080, height: 1350 });
 assert.deepEqual(kinds(mediaIssues('instagram', [img(3000, 1000, { crop: { ratio: 0.8, x: 50, y: 50, zoom: 1 } })])), []);
+// Instagram requires a media, but not while the first one is still uploading.
+assert.deepEqual(kinds(mediaIssues('instagram', [])), ['MEDIA_REQUIRED']);
+assert.deepEqual(kinds(mediaIssues('instagram', [img(1080, 1350, { upload: { progress: 10 } })])), []);
 console.log('media-rules: all checks passed');

@@ -34,6 +34,8 @@ export interface MediaContext {
     postType?: PostType;
     /** Instagram "Publish via Mobile notification": prod skips almost every media rule. */
     mobileNotif?: boolean;
+    /** Set by mediaIssues: a media is still uploading, so "media required" waits. */
+    uploading?: boolean;
 }
 
 const KB = 1024;
@@ -174,7 +176,7 @@ function facebook(items: MediaItem[], ctx: MediaContext, out: Issues): void {
 
 function instagram(items: MediaItem[], ctx: MediaContext, out: Issues): void {
     if (!items.length) {
-        out.list.push({ kind: 'MEDIA_REQUIRED', type: 'error', title: 'An image or a video is required', detail: 'Instagram requires an image or a video', mediaIds: [] });
+        if (!ctx.uploading) out.list.push({ kind: 'MEDIA_REQUIRED', type: 'error', title: 'An image or a video is required', detail: 'Instagram requires an image or a video', mediaIds: [] });
         return;
     }
     if (ctx.mobileNotif) return;
@@ -274,6 +276,7 @@ const BY_NETWORK: Record<Network, (items: MediaItem[], ctx: MediaContext, out: I
 /** Media issues of one profile's effective media. Items still uploading are not judged yet. */
 export function mediaIssues(network: Network, items: MediaItem[], ctx: MediaContext = {}): MediaIssue[] {
     const out = new Issues();
-    BY_NETWORK[network](items.filter(m => !m.upload), ctx, out);
+    const ready = items.filter(m => !m.upload);
+    BY_NETWORK[network](ready, { ...ctx, uploading: ready.length < items.length }, out);
     return out.list;
 }
