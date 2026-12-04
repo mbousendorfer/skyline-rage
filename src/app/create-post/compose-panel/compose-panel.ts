@@ -8,11 +8,12 @@ import { CustomizationCardComponent } from './customization-card';
 import { MediaSectionComponent } from './media-section';
 import { NetworkOptionsComponent } from './network-options';
 import { PostEditorComponent } from './post-editor';
+import { LabelsSelectComponent } from '../labels/labels-select';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-compose-panel',
-    imports: [TabsComponent, TabComponent, ToggleComponent, SymbolComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsComponent, PostEditorComponent],
+    imports: [TabsComponent, TabComponent, ToggleComponent, SymbolComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsComponent, PostEditorComponent, LabelsSelectComponent],
     template: `
         <main class="compose-panel">
             <!-- The one structural divergence from prod: customizations get their own tab. -->
@@ -27,6 +28,7 @@ import { PostEditorComponent } from './post-editor';
             @if (activeTab() === 'base') {
                 <div class="title-row">
                     <h3 class="compose-title">Your Post</h3>
+                    <app-labels-select></app-labels-select>
                 </div>
                 @if (state.activeCustomizations().length > 0) {
                     <p class="compose-subtitle">Changes made below will only be applied to non customized posts</p>
@@ -59,6 +61,7 @@ import { PostEditorComponent } from './post-editor';
             } @else {
                 <div class="title-row">
                     <h3 class="compose-title">Customized posts</h3>
+                    <app-labels-select></app-labels-select>
                 </div>
                 @if (state.activeCustomizations().length === 0) {
                     <p class="compose-subtitle">Click Customize on a preview to write a different post for that profile.</p>
