@@ -91,8 +91,8 @@ import { LabelsSelectComponent } from '../labels/labels-select';
         app-post-editor { display: block; margin-top: var(--ref-spacing-sm); }
         .block { display: block; margin-top: var(--ref-spacing-sm); }
         app-media-section.block { margin-top: var(--ref-spacing-md); }
-        /* Customized posts stack with a divider between them. */
-        .custom-block { display: block; margin-top: var(--ref-spacing-md); & + .custom-block { padding-top: var(--ref-spacing-md); border-top: 1px solid var(--ref-color-grey-20); } }
+        /* Customized posts: one bordered group each, 16 apart. */
+        .custom-block { display: block; margin-top: var(--ref-spacing-sm); }
     `],
 })
 export class ComposePanelComponent {

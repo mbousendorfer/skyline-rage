@@ -391,3 +391,8 @@ règle de validation qui va avec : pas de contrôle « en attente » du lot 7.
 ### Lot 2 — header (2026-12-04)
 
 Aligned on beta (`publishing-composer-header`): 60px, padding 0 16 0 24, title then History and Conversation as stroked 36px icon buttons (8px apart, blue while their panel is open), Close alone on the right. Minimize is out of scope; the hand-built divider is gone. Gap: prod's title is 20px/800, the DS has no 800 weight, so the proto uses h0 (20px/900).
+
+### Customize — one group per profile (2026-12-04)
+
+Matthieu: « il faut pouvoir regrouper en 1 seul "groupe" tout ça. » Each customized profile is now one collapsible `app-composer-card`: the header is the profile row (avatar, name, error, reset, remove, chevron), the body is a grey-bg frame holding the same editor, Media and options blocks as the base. This replaces the flat profile row + divider layout validated earlier; inner blocks are 32px narrower than the base column, on purpose.
+`app-composer-card` gained a `[cardLead]` slot (avatar in place of the icon) and a `[cardActions]` slot (clicks there don't toggle); the whole header toggles, the inner button carries focus and `aria-expanded`. Collapsing a group keeps its inner cards' state; the preview pencil reopens a collapsed group. Group header is 57px (the 24px avatar) vs 51px for block cards.
