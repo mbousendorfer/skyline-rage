@@ -200,7 +200,18 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 - Référence : le code prod (templates, scss, i18n), pas de capture.
 - Arbitrage : la prod donne la structure, l'ordre, le wording et les dimensions ; les house rules et D1-D9 décident
   des tokens (ex. bordures grey-20 même là où la prod est en grey-10). Chaque écart est listé ici.
-- Hors périmètre, non reproduit même si la prod l'affiche : Labels, approbation, Minimize.
+- Hors périmètre, non reproduit même si la prod l'affiche : approbation, Minimize.
+
+### Changement de périmètre (Matthieu, 2026-12-04)
+
+- **Labels obligatoires : dans le périmètre**, faits par une autre session sous forme de composant autonome, branché
+  en une ligne (sans doute dans le footer). Le lot 2e laisse un emplacement simple dans le footer de `create-post.ts`.
+- **Lot média délégué** à une session dédiée : upload, réordonner, alt text, recadrage, stubs Library / Canva / Drive
+  et refonte de `media-section.ts`. Ce plan n'y touche plus.
+- Les deux sessions partent de `claude/composer-audit-parity-2fc0be`, écrivent chacune dans un bloc séparé de
+  `compose-state.ts` et ouvrent leur PR vers cette branche. Merge seulement avec l'accord de Matthieu.
+- Fond des en-têtes des panels d'options : la teinte réseau (`--ref-color-<réseau>-10`) est remise, à la demande
+  de Matthieu (le lot 2b l'avait retirée pour coller au blanc de la prod).
 
 Lot 2 découpé en commits vérifiés : **2a** correctifs indépendants de la mise en page (modales U13/U13b, U6b, U8,
 U21-U24, U7, suppression média sans undo D6) ; **2b** shell + colonne centrale ; **2c** sélecteur de profils ;
@@ -284,7 +295,7 @@ Un lot = un commit, vérifié dans le navigateur (captures pleine échelle des z
 | **2. UI / DS** | U1, U4, U6a-c, U7-U10, U13, U13b, U17-U24 ; wording prod (2.2) ; toggle brouillon (U11) ; boutons morts restants → désactivés + tooltip (U5, D9) ; confirmation de fermeture (U6) ; D1 / D6 appliquées. | tous les panneaux |
 | **3. Profils** | Mode Queues, règle X, Schedule as a group / separate posts (1.2-1.4). | `profiles-panel`, store, modale |
 | **4. Outils de texte** | Emoji, mentions, hashtags, custom fields, avec leur effet dans l'aperçu et les compteurs (3.1-3.5). | `post-editor`, store, aperçus |
-| **5. Média** | Réordonner, alt text, recadrage simple, stubs de sources, upload PDF pour LinkedIn, avec les règles média prod mesurables (4.2-4.5, 5.14 côté média). | `media-section`, modales, validateurs |
+| **5. Média** *(délégué à une session dédiée)* | Réordonner, alt text, recadrage simple, stubs de sources, upload PDF pour LinkedIn, avec les règles média prod mesurables (4.2-4.5, 5.14 côté média). | `media-section`, modales, validateurs |
 | **6a-6d. Options réseau** | Un commit par réseau (FB 5.1-5.4, IG 5.5-5.12, LI 5.13-5.14, X 5.15-5.16), puis location (5.17) ; chacun livre son rendu dans l'aperçu et ses règles de validation. | options, aperçu et validateur du réseau |
 | **7. Validation, finitions** | D2 (retrait des messages inventés), titres + détails prod, 6.3 ; ce qui reste de 6.1. | validateurs, `preview-panel` |
 | **8. Planification** | 7.1-7.5. | footer, modale de dates, store |
@@ -295,7 +306,7 @@ règle de validation qui va avec : pas de contrôle « en attente » du lot 7.
 
 ### Ce que je ne ferai pas
 
-- Hors périmètre, laissés en l'état : Writing Assistant, approbation, labels, lien / UTM, advocacy, historique,
+- Hors périmètre, laissés en l'état : Writing Assistant, approbation, lien / UTM, advocacy, historique,
   conversation, réseaux autres que FB / IG / LI / X.
 - Pas de vrai éditeur riche (Lexical) : textarea + tokens texte.
 - Pas de traitement d'image réel dans le recadrage (ratio + cadrage visuel).
