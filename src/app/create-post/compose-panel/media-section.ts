@@ -438,7 +438,7 @@ export class MediaSectionComponent {
         const target = this.target();
         const ids = target ? [target] : this.state.selectedProfiles().map(p => p.id);
         const cropLocked = ids.some(id => this.state.profileNetwork(id) === 'instagram'
-            && this.state.optionsFor('instagram', id).userTags.length > 0);
+            && (this.state.optionsFor('instagram', id).userTags.length > 0 || this.state.optionsFor('instagram', id).productTags.length > 0));
         const data: MediaEditorData = { items: this.list(), startId: media.id, tab, networks: this.networks(), cropLocked };
         ModalComponent.openDialog(this.dialog, { matDialogConfig: { data } }, MediaEditorModalComponent)
             .afterClosed().subscribe((result: MediaEditorResult | undefined) =>

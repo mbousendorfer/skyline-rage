@@ -17,6 +17,9 @@ export const CATALOG_PRODUCTS = ['Linen apron', 'Cast iron pot', 'Chef knife', '
 /** What the modal tags: users (default) or products, with prod's wording and limits. */
 export interface TagModalData {
     imageUrl?: string | null;
+    /** The image's (cropped) ratio and crop style, so pins sit where the preview shows them. */
+    ratio?: number;
+    imgStyle?: Record<string, string>;
     tags?: TaggedUser[];
     /** users / products tag positions on the image; x tags a list of users, as X does. */
     mode?: 'users' | 'products' | 'x';
@@ -46,9 +49,9 @@ export interface TagModalData {
                 @if (tags().length >= max) { You can tag up to {{ max }} {{ products ? 'products on a single picture' : 'users' }} }
                 @else { {{ products ? 'Click anywhere on the image to tag products' : 'Click on the image to start tagging public accounts' }} }
             </p>
-            <div class="tag-modal-image-area" (click)="onImageClick($event)">
+            <div class="tag-modal-image-area" [style.aspect-ratio]="ratio" (click)="onImageClick($event)">
                 @if (imageUrl) {
-                    <img class="tag-modal-img" [src]="imageUrl" alt="Post image" />
+                    <img class="tag-modal-img" [src]="imageUrl" alt="Post image" [style]="imgStyle" />
                 } @else {
                     <div class="tag-modal-no-image">No image available — add an image to the post first</div>
                 }
@@ -106,7 +109,7 @@ export interface TagModalData {
         .tag-modal-image-area {
             position: relative; cursor: crosshair;
             background: var(--ref-color-grey-10);
-            width: 400px; max-width: 70vw; aspect-ratio: 1; overflow: hidden;
+            width: 400px; max-width: 70vw; overflow: hidden;
             border-radius: var(--sys-border-radius-sm);
         }
         .tag-modal-img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -145,6 +148,8 @@ export class TagModalComponent {
     pendingPin = signal<{ x: number; y: number } | null>(null);
     readonly imageUrl: string | null;
     readonly products: boolean;
+    readonly ratio: number;
+    readonly imgStyle: Record<string, string>;
     readonly list: boolean;
     readonly max: number;
     private readonly options: string[];
@@ -155,6 +160,8 @@ export class TagModalComponent {
     ) {
         this.imageUrl = data?.imageUrl ?? null;
         this.products = data?.mode === 'products';
+        this.ratio = data?.ratio ?? 1;
+        this.imgStyle = data?.imgStyle ?? {};
         this.list = data?.mode === 'x';
         this.max = data?.max ?? 20;
         this.options = data?.options ?? (this.products ? CATALOG_PRODUCTS : TAG_USERS);

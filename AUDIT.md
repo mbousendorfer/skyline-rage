@@ -490,6 +490,8 @@ le sélecteur avant son séparateur. Écart de densité voulu par rapport à la 
   max 5 par photo, « Search for a product », « Save tags »). Consignes prod « Click on the image to start tagging
   public accounts » / « Click anywhere on the image to tag products ».
 - **Aperçu IG** : badge utilisateur en bas à gauche de la photo ; un clic affiche les tags à leur position.
+  La modale montre l'image à son ratio et avec son recadrage, comme l'aperçu, pour que les pins tombent au même
+  endroit. Le recadrage est verrouillé dès qu'il y a des tags utilisateurs ou produits.
 - Écart : pas de product tags sur un Reel (30 en prod), le proto ne gère pas de couverture de Reel taggable.
 
 ### Lot 6c — options LinkedIn (2026-12-04)

@@ -18,6 +18,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { NgTemplateOutlet } from '@angular/common';
 import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, LINKEDIN_POLL, MOBILE_OWNERS, POLL_DURATIONS, X_LIMITS, NetworkOptions, PostType } from '../compose-state';
 import { Network } from '../network-rules';
+import { cropStyle, ratioOf } from '../media-rules';
 import { CollabModalComponent } from './collab-modal.component';
 import { TagModalComponent, TagModalData } from './tag-modal.component';
 
@@ -475,9 +476,12 @@ export class NetworkOptionsComponent {
     openTagModal(mode: 'users' | 'products'): void {
         const pid = this.profileId();
         const key = mode === 'users' ? 'userTags' : 'productTags';
+        const img = this.targetMedia().find(m => m.type === 'image');
         const data: TagModalData = {
             mode,
-            imageUrl: this.targetMedia().find(m => m.type === 'image')?.url ?? null,
+            imageUrl: img?.url ?? null,
+            ratio: img ? ratioOf(img) : 1,
+            imgStyle: cropStyle(img?.crop),
             tags: this.ig()[key],
             max: mode === 'users' ? INSTAGRAM.maxUserTags : INSTAGRAM.maxProductTags,
         };
