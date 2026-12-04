@@ -396,3 +396,4 @@ Aligned on beta (`publishing-composer-header`): 60px, padding 0 16 0 24, title t
 
 Matthieu: « il faut pouvoir regrouper en 1 seul "groupe" tout ça. » Each customized profile is now one collapsible `app-composer-card`: the header is the profile row (avatar, name, error, reset, remove, chevron), the body is a grey-bg frame holding the same editor, Media and options blocks as the base. This replaces the flat profile row + divider layout validated earlier; inner blocks are 32px narrower than the base column, on purpose.
 `app-composer-card` gained a `[cardLead]` slot (avatar in place of the icon) and a `[cardActions]` slot (clicks there don't toggle); the whole header toggles, the inner button carries focus and `aria-expanded`. Collapsing a group keeps its inner cards' state; the preview pencil reopens a collapsed group. Group header is 57px (the 24px avatar) vs 51px for block cards.
+Validated by Matthieu: « Keep it » (2026-12-04).
