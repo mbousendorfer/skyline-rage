@@ -177,8 +177,19 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | **D8** | Location sur X (demandé par le brief, absent en prod) | (a) FB + IG comme la prod ; (b) ajouter X. | (a). |
 | **D9** | Contrôles présents dans le proto mais ni dans le brief ni dans le plan : Boost Post (FB), audience LinkedIn (« Add industry »…), toggle X card | (a) les retirer ; (b) les garder désactivés + tooltip « Not available in this prototype » ; (c) les laisser tels quels. | (b) pour Boost et l'audience (ils existent en prod) ; X card : (a), en prod il n'apparaît que pour un post lien, que le proto ne gère pas. |
 
-**D3 conditionne le lot 1** (forme du modèle d'override) : j'ai besoin des réponses D1 à D9 avec la validation de
-l'audit.
+### Décisions prises (Matthieu, 2026-12-04)
+
+| # | Réponse | Conséquence |
+|---|---|---|
+| D1 | Comme la prod | CTA désactivé + tooltip tant qu'il reste une erreur ; la barre de statut de l'aperçu garde la navigation vers les erreurs. |
+| D2 | (b) | Les 5 messages propres au proto restent, marqués comme ajouts du proto (pas des règles prod). |
+| D3 | (a) | Une customisation surcharge tout : texte, média, options réseau, first comment. |
+| D4 | (a) | Le reset de customisation reste. |
+| D5 | Oui | Toutes les bordures en `--ref-color-grey-20`. |
+| D6 | Reco | Undo en snackbar pour une customisation supprimée ; suppression directe d'un média, comme la prod. |
+| D7 | Comme la prod | Advocacy et approbation passent dans le groupe de droite du footer. |
+| D8 | (a) | Location sur Facebook et Instagram. |
+| D9 | (b) | Boost, audience LinkedIn **et** X card : désactivés + tooltip. |
 
 ---
 

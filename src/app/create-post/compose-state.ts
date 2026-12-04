@@ -1,10 +1,12 @@
 import { SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thread';
 import { Injectable, signal, computed, inject } from '@angular/core';
+import { Network, NETWORK_RULES, NETWORKS } from './network-rules';
+import type { TaggedUser } from './compose-panel/tag-modal.component';
 
 export interface Profile {
     id: string;
     name: string;
-    network: 'facebook' | 'twitter' | 'instagram' | 'linkedin' | 'youtube' | 'tiktok';
+    network: Network;
     checked: boolean;
 }
 
@@ -15,14 +17,41 @@ export interface ProfileGroup {
     profiles: Profile[];
 }
 
+export type PostType = 'post' | 'reel' | 'story';
+
+export interface FacebookOptions { postType: PostType; videoTitle: string; firstComment: boolean; firstCommentText: string; }
+export interface InstagramOptions {
+    postType: PostType; mobileNotif: boolean; shareToFeed: boolean; firstComment: boolean; firstCommentText: string;
+    pulseLink: boolean; userTags: TaggedUser[]; collaborators: Collaborator[];
+}
+export interface LinkedinOptions { firstComment: boolean; firstCommentText: string; }
+export interface TwitterOptions { card: boolean; thread: boolean; }
+export interface NetworkOptions { facebook: FacebookOptions; instagram: InstagramOptions; linkedin: LinkedinOptions; twitter: TwitterOptions; }
+
+/**
+ * A customization overrides everything for its profile (D3): text, media and the
+ * options of that profile's network, copied from the base when it is created.
+ */
 export interface Customization {
     profileId: string;
     text: string;
-    firstComment: boolean;
-    firstCommentText: string;
-    /** Per-profile media override. Empty = inherit base media. */
+    /** Per-profile media override. Empty = inherit base media (reworked in the media lot). */
     mediaItems: MediaItem[];
+    /** Options of this profile's network only. */
+    options: NetworkOptions[Network];
 }
+
+export interface Validation {
+    key: string;
+    type: 'error' | 'warning' | 'info';
+    title: string;
+    message: string;
+    closable: boolean;
+    /** If set, the infobox offers to customize this profile. */
+    customizeProfileId?: string;
+}
+
+const isLandscape = (m: MediaItem) => m.width / m.height > 1.1;
 
 export interface Collaborator {
     handle: string;
@@ -57,23 +86,12 @@ export class ComposeStateService {
         return this.allProfiles().find(p => p.id === profileId)?.name ?? 'this profile';
     }
 
-    // ── Collaborators ────────────────────────────────────────────────────────
-    collaborators = signal<Collaborator[]>([]);
-
     // ── Media ────────────────────────────────────────────────────────────────
     mediaItems = signal<MediaItem[]>([
         { id: 1, url: 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=320&h=180&fit=crop', width: 4208, height: 2370, type: 'image' },
     ]);
 
     hasMedia = computed(() => this.mediaItems().length > 0);
-
-    /** True when any media item has a non-square, non-4:5 aspect ratio (landscape). */
-    hasLandscapeMedia = computed(() =>
-        this.mediaItems().some(m => {
-            const ratio = m.width / m.height;
-            return ratio > 1.1; // wider than tall = landscape
-        })
-    );
 
     addMediaItem(item: MediaItem): void {
         this.mediaItems.update(list => [...list, item]);
@@ -97,10 +115,18 @@ export class ComposeStateService {
     isDraft = signal(false);
     activeCampaign = signal<string | null>(null);
 
+    /** Base options, applied to every profile of a network unless it is customized. */
+    networkOptions = signal<NetworkOptions>({
+        facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '' },
+        instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [] },
+        linkedin: { firstComment: false, firstCommentText: '' },
+        twitter: { card: false, thread: false },
+    });
+
     // ── Customizations ───────────────────────────────────────────────────────
     /** All per-profile customizations. Pre-seeded with one FB card. */
     customizations = signal<Customization[]>([
-        { profileId: 'ap-fb', text: "J'aime beaucoup cette salle de bain", firstComment: false, firstCommentText: '', mediaItems: [] },
+        { profileId: 'ap-fb', text: "J'aime beaucoup cette salle de bain", mediaItems: [], options: structuredClone(this.networkOptions().facebook) },
     ]);
 
     /**
@@ -133,7 +159,7 @@ export class ComposeStateService {
         if (!this.isCustomized(profileId)) {
             this.customizations.update(list => [
                 ...list,
-                { profileId, text: this.baseText(), firstComment: false, firstCommentText: '', mediaItems: [] },
+                { profileId, text: this.baseText(), mediaItems: [], options: this.baseOptionsCopy(profileId) },
             ]);
         }
         this.focusedCustomizationId.set(profileId);
@@ -156,28 +182,14 @@ export class ComposeStateService {
         );
     }
 
-    updateCustomizationFirstComment(profileId: string, enabled: boolean): void {
-        this.customizations.update(list =>
-            list.map(c => (c.profileId === profileId ? { ...c, firstComment: enabled } : c))
-        );
-    }
-
-    updateCustomizationFirstCommentText(profileId: string, text: string): void {
-        this.customizations.update(list =>
-            list.map(c => (c.profileId === profileId ? { ...c, firstCommentText: text } : c))
-        );
-    }
-
+    /** Reset (D4) re-copies everything from the base; Undo restores the whole previous customization. */
     resetCustomization(profileId: string): void {
-        const previous = this.getCustomization(profileId)?.text;
-        if (previous === undefined) return;
-        this.customizations.update(list =>
-            list.map(c => (c.profileId === profileId ? { ...c, text: this.baseText() } : c))
-        );
+        const previous = this.getCustomization(profileId);
+        if (!previous) return;
+        const fresh: Customization = { profileId, text: this.baseText(), mediaItems: [], options: this.baseOptionsCopy(profileId) };
+        this.customizations.update(list => list.map(c => (c.profileId === profileId ? fresh : c)));
         this.offerUndo(`${this.nameOf(profileId)} reset to the base post`, () =>
-            this.customizations.update(list =>
-                list.map(c => (c.profileId === profileId ? { ...c, text: previous } : c))
-            )
+            this.customizations.update(list => list.map(c => (c.profileId === profileId ? previous : c)))
         );
     }
 
@@ -204,33 +216,27 @@ export class ComposeStateService {
         );
     }
 
-    // ── Network-level options ────────────────────────────────────────────────
-    fbFirstComment = signal(false);
-    fbFirstCommentText = signal('');
-    fbVideoTitle = signal('');
+    // ── Network options ──────────────────────────────────────────────────────
+    private baseOptionsCopy(profileId: string): NetworkOptions[Network] {
+        return structuredClone(this.networkOptions()[this.profileNetwork(profileId)]);
+    }
 
-    igFirstComment = signal(false);
-    igFirstCommentText = signal('');
-    igMobileNotif = signal(false);
-    igPulseLink = signal(false);
-    igAlsoShareToFeed = signal(true);
+    /** Effective options: the profile's customization if any, else the base. `profileId` null = base. */
+    optionsFor<N extends Network>(network: N, profileId: string | null): NetworkOptions[N] {
+        const custom = profileId ? this.getCustomization(profileId) : undefined;
+        return (custom?.options ?? this.networkOptions()[network]) as NetworkOptions[N];
+    }
 
-    liFirstComment = signal(false);
-    liFirstCommentText = signal('');
-
-    xTwitterCard = signal(false);
-    xThread = signal(false);
-
-    ttAllowComments = signal(true);
-    ttAllowDuet = signal(true);
-    ttAllowStitch = signal(true);
-    ttMobileNotif = signal(false);
-
-    ytTitle = signal('');
-    ytPrivacy = signal<'public' | 'private'>('public');
-    ytEmbeddable = signal(false);
-    ytNotifySubscribers = signal(false);
-    ytMadeForKids = signal(false);
+    /** Writes to the base (`profileId` null) or to one customization. Always new references. */
+    updateOptions<N extends Network>(network: N, profileId: string | null, patch: Partial<NetworkOptions[N]>): void {
+        if (profileId === null) {
+            this.networkOptions.update(o => ({ ...o, [network]: { ...o[network], ...patch } }));
+        } else {
+            this.customizations.update(list =>
+                list.map(c => (c.profileId === profileId ? { ...c, options: { ...c.options, ...patch } as NetworkOptions[Network] } : c))
+            );
+        }
+    }
 
     // ── Profiles ────────────────────────────────────────────────────────────
     groups = signal<ProfileGroup[]>([
@@ -269,8 +275,6 @@ export class ComposeStateService {
         { id: 'other-fb', name: 'Other Facebook', network: 'facebook', checked: false },
         { id: 'other-x', name: 'Other X', network: 'twitter', checked: false },
         { id: 'other-ig', name: 'Other Instagram', network: 'instagram', checked: false },
-        { id: 'ap-yt', name: 'Agorapulse YouTube', network: 'youtube', checked: true },
-        { id: 'ap-tt', name: 'Agorapulse TikTok', network: 'tiktok', checked: true },
     ]);
 
     // ── Derived ─────────────────────────────────────────────────────────────
@@ -281,12 +285,14 @@ export class ComposeStateService {
 
     selectedProfiles = computed(() => this.allProfiles().filter(p => p.checked));
 
-    facebookProfiles = computed(() => this.selectedProfiles().filter(p => p.network === 'facebook'));
-    instagramProfiles = computed(() => this.selectedProfiles().filter(p => p.network === 'instagram'));
-    linkedinProfiles = computed(() => this.selectedProfiles().filter(p => p.network === 'linkedin'));
-    twitterProfiles = computed(() => this.selectedProfiles().filter(p => p.network === 'twitter'));
-    youtubeProfiles = computed(() => this.selectedProfiles().filter(p => p.network === 'youtube'));
-    tiktokProfiles = computed(() => this.selectedProfiles().filter(p => p.network === 'tiktok'));
+    /** Selected profiles, grouped by network. */
+    profilesByNetwork = computed(() => {
+        const selected = this.selectedProfiles();
+        return Object.fromEntries(NETWORKS.map(n => [n, selected.filter(p => p.network === n)])) as Record<Network, Profile[]>;
+    });
+
+    /** Networks with at least one selected profile, in compose order. */
+    selectedNetworks = computed(() => NETWORKS.filter(n => this.profilesByNetwork()[n].length > 0));
 
     allSelected = computed(() => {
         const all = this.allProfiles();
@@ -302,22 +308,26 @@ export class ComposeStateService {
 
     // ── Validation ───────────────────────────────────────────────────────────
     /**
-     * Canonical per-network character limits — single source of truth. The compose
-     * panel, the preview panel and the footer CTA all read validation from here so
-     * they can never disagree about whether the post is publishable.
+     * Single source of truth for what is publishable: the compose panel, the preview
+     * panel and the footer CTA all read it. Built from the effective state of each
+     * profile (its customization, else the base).
+     * Proto additions (D2 b, not prod rules): the landscape crop warnings and the
+     * LinkedIn 700 / Instagram 125 / X 100 tips.
      */
-    networkCharLimit(network: string): number {
-        const limits: Record<string, number> = { facebook: 10000, linkedin: 3000, instagram: 2200, twitter: 280, youtube: 5000, tiktok: 2200 };
-        return limits[network] ?? 10000;
+    private validationMap = computed(() =>
+        new Map(this.selectedProfiles().map(p => [p.id, this.buildValidations(p)]))
+    );
+
+    validations(profileId: string): Validation[] {
+        return this.validationMap().get(profileId) ?? [];
     }
 
-    profileNetwork(profileId: string): Profile['network'] {
+    profileNetwork(profileId: string): Network {
         return this.allProfiles().find(p => p.id === profileId)?.network ?? 'facebook';
     }
 
-    /** True when the text that would actually publish for this profile exceeds its network limit. */
     profileHasError(profileId: string): boolean {
-        return this.getDisplayText(profileId).length > this.networkCharLimit(this.profileNetwork(profileId));
+        return this.validations(profileId).some(v => v.type === 'error');
     }
 
     /** Bumped when the footer asks the preview panel to walk the user to the first error. */
@@ -326,18 +336,49 @@ export class ComposeStateService {
     /** Selected profiles whose post the network would reject as-is. */
     blockingErrors = computed(() => this.selectedProfiles().filter(p => this.profileHasError(p.id)));
 
-    // ── Char counts ──────────────────────────────────────────────────────────
-    fbCharLimit = 10000;
-    fbCharsRemaining = computed(() => this.fbCharLimit - this.baseText().length);
-
-    igCharLimit = 2200;
-    igCharsRemaining = computed(() => this.igCharLimit - this.baseText().length);
-
-    liCharLimit = 3000;
-    liCharsRemaining = computed(() => this.liCharLimit - this.baseText().length);
-
-    twitterCharLimit = 280;
-    twitterCharsRemaining = computed(() => this.twitterCharLimit - this.baseText().length);
+    private buildValidations(profile: Profile): Validation[] {
+        const id = profile.id;
+        const text = this.getDisplayText(id);
+        const len = text.length;
+        const max = NETWORK_RULES[profile.network].captionMax;
+        const landscape = this.getDisplayMedia(id).some(isLandscape);
+        const out: Validation[] = [];
+        const tooLong = (title: string, tail = ' to publish, or customize this profile with a shorter version.'): Validation => ({
+            key: `${profile.network}-${id}-too-long`, type: 'error', closable: false, customizeProfileId: id,
+            title: `${title} (${len.toLocaleString()}/${max.toLocaleString()})`,
+            message: `Trim ${(len - max).toLocaleString()} characters${tail}`,
+        });
+        switch (profile.network) {
+            case 'facebook':
+                if (landscape) out.push({ key: `fb-${id}-landscape`, type: 'warning', closable: true,
+                    title: 'Image will be auto-cropped',
+                    message: 'Your media is 16:9 landscape. Facebook Feed crops to 1.91:1 — the left and right edges will be trimmed. Upload a 1.91:1 or square image for full control.' });
+                if (len > max) out.push(tooLong('Caption too long'));
+                break;
+            case 'linkedin':
+                if (len > 700 && len <= max) out.push({ key: `li-${id}-see-more`, type: 'info', closable: true, customizeProfileId: id,
+                    title: 'Text will be collapsed',
+                    message: 'LinkedIn shows only the first ~700 characters before a "see more" button. Move your key message to the opening lines — or customize this profile.' });
+                if (len > max) out.push(tooLong('Post too long'));
+                break;
+            case 'instagram':
+                if (landscape) out.push({ key: `ig-${id}-aspect-ratio`, type: 'warning', closable: true,
+                    title: 'Image will be cropped to square',
+                    message: 'Your media is 16:9 landscape. Instagram auto-crops to 1:1 in the feed. Upload a 1:1 or 4:5 portrait image for best reach.' });
+                if (len > 125 && len <= max) out.push({ key: `ig-${id}-truncated`, type: 'info', closable: true, customizeProfileId: id,
+                    title: 'Caption will be truncated in feed',
+                    message: `Only the first 125 characters show before a "more" button. Your caption is ${len} characters — lead with your hook, or customize for Instagram.` });
+                if (len > max) out.push(tooLong('Caption too long'));
+                break;
+            case 'twitter':
+                if (len > 100 && len <= max) out.push({ key: `x-${id}-length`, type: 'info', closable: true, customizeProfileId: id,
+                    title: 'Tip: shorter tweets get more engagement',
+                    message: 'Tweets under 100 characters typically get more retweets and replies. Consider trimming, or customize X with a punchier version.' });
+                if (len > max) out.push(tooLong('Tweet too long', ', split into a thread, or customize this profile with a shorter version.'));
+                break;
+        }
+        return out;
+    }
 
     // ── Profile mutations ────────────────────────────────────────────────────
     toggleGroup(groupId: string): void {

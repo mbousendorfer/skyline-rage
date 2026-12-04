@@ -1,0 +1,24 @@
+/** The four networks this prototype covers (TikTok and YouTube are out of scope). */
+export type Network = 'facebook' | 'instagram' | 'linkedin' | 'twitter';
+
+/** Compose-panel order. The preview panel keeps its own order (see PREVIEW_ORDER). */
+export const NETWORKS: Network[] = ['facebook', 'instagram', 'linkedin', 'twitter'];
+
+export interface NetworkRule {
+    label: string;
+    /** ap-symbol id of the brand mark. */
+    symbol: string;
+    /** ap-symbol color name. */
+    color: string;
+    /** Header tint for option cards and customization cards. */
+    tint: string;
+    /** Caption limit, from prod features-by-service. */
+    captionMax: number;
+}
+
+export const NETWORK_RULES: Record<Network, NetworkRule> = {
+    facebook:  { label: 'Facebook',    symbol: 'facebook',   color: 'facebook',  tint: 'var(--ref-color-facebook-10)',  captionMax: 10000 },
+    instagram: { label: 'Instagram',   symbol: 'instagram',  color: 'instagram', tint: 'var(--ref-color-instagram-10)', captionMax: 2200 },
+    linkedin:  { label: 'LinkedIn',    symbol: 'linkedin',   color: 'linkedin',  tint: 'var(--ref-color-linkedin-10)',  captionMax: 3000 },
+    twitter:   { label: 'X (Twitter)', symbol: 'x-official', color: 'twitter',   tint: 'var(--ref-color-twitter-10)',   captionMax: 280 },
+};
