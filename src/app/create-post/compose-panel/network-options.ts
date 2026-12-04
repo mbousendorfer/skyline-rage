@@ -1,5 +1,6 @@
+import { EmojiPickerComponent } from './emoji-picker';
+import { insertAtCaret } from './insert-at-caret';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
-import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { SegmentedControlComponent, SegmentedControlOption } from '@agorapulse/ui-components/segmented-control';
 import { ToggleComponent } from '@agorapulse/ui-components/toggle';
@@ -20,7 +21,7 @@ import { TagModalComponent } from './tag-modal.component';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-network-options',
-    imports: [ButtonComponent, IconButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
+    imports: [EmojiPickerComponent, ButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
     template: `
         @switch (network()) {
             @case ('facebook') {
@@ -29,9 +30,9 @@ import { TagModalComponent } from './tag-modal.component';
                 <div class="field-group">
                     <label class="field-label" [for]="uid('fbVideoTitle')">Video title</label>
                     <div class="field-textarea-wrap">
-                        <textarea class="field-textarea" [id]="uid('fbVideoTitle')" [value]="o.videoTitle" (input)="set({ videoTitle: value($event) })" placeholder="This is the title of the video" rows="3"></textarea>
+                        <textarea #videoTitle class="field-textarea" [id]="uid('fbVideoTitle')" [value]="o.videoTitle" (input)="set({ videoTitle: value($event) })" placeholder="This is the title of the video" rows="3"></textarea>
                         <div class="field-textarea-footer">
-                            <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-icon-button symbolId="emoji" ariaLabel="Add emoji" type="flat" [disabled]="true"></ap-icon-button></span>
+                            <app-emoji-picker (pick)="insertAt(videoTitle, $event)"></app-emoji-picker>
                             <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left" [disabled]="true">Writing Assistant</ap-button></span>
                         </div>
                     </div>
@@ -102,7 +103,8 @@ import { TagModalComponent } from './tag-modal.component';
             </div>
             @if (o.firstComment) {
                 <div class="first-comment-editor ap-textarea-field">
-                    <textarea [value]="o.firstCommentText" (input)="set({ firstCommentText: value($event) })" placeholder="Write your first comment…" aria-label="First comment" rows="2"></textarea>
+                    <textarea #firstCommentText [value]="o.firstCommentText" (input)="set({ firstCommentText: value($event) })" placeholder="Write your first comment…" aria-label="First comment" rows="2"></textarea>
+                    <app-emoji-picker (pick)="insertAt(firstCommentText, $event)"></app-emoji-picker>
                 </div>
             }
         </ng-template>
@@ -134,6 +136,7 @@ import { TagModalComponent } from './tag-modal.component';
             border-top: 1px solid var(--ref-color-grey-20);
             background: var(--ref-color-grey-bg);
             > textarea { min-width: 0; }
+            app-emoji-picker { margin-top: var(--ref-spacing-xxxs); }
         }
         .field-group {
             padding: var(--ref-spacing-xs);
@@ -193,6 +196,7 @@ export class NetworkOptionsComponent {
         return `${name}-${this.network()}-${this.profileId() ?? 'base'}`;
     }
 
+    insertAt(el: HTMLTextAreaElement, str: string): void { insertAtCaret(el, str); }
     value(event: Event): string { return (event.target as HTMLTextAreaElement).value; }
     asPostType(v: string): PostType { return v as PostType; }
 

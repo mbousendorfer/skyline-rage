@@ -3,17 +3,19 @@ import { AutosizeTextareaDirective } from '@agorapulse/ui-components/directives'
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { Network, NETWORK_RULES } from '../network-rules';
+import { EmojiPickerComponent } from './emoji-picker';
+import { insertAtCaret } from './insert-at-caret';
 
 /** Text editor shared by the base post and every customization: textarea, toolbar, per-network counters. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-post-editor',
-    imports: [ButtonComponent, AutosizeTextareaDirective, IconButtonComponent, TooltipDirective, SymbolComponent],
+    imports: [EmojiPickerComponent, ButtonComponent, AutosizeTextareaDirective, IconButtonComponent, TooltipDirective, SymbolComponent],
     template: `
         <div class="text-editor" [class.focused]="focused()">
-            <textarea
+            <textarea #ta
                 apAutosize
                 class="post-textarea"
                 [value]="text()"
@@ -23,12 +25,18 @@ import { Network, NETWORK_RULES } from '../network-rules';
                 [placeholder]="placeholder()">
             </textarea>
             <div class="editor-toolbar">
-                <!-- Dead until the editor lot: disabled, the wrapper carries the tooltip. -->
-                <div class="toolbar-icons" [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
-                    <ap-icon-button symbolId="emoji" ariaLabel="Add emoji" type="flat" [disabled]="true"></ap-icon-button>
-                    <ap-icon-button symbolId="pin" ariaLabel="Location" type="flat" [disabled]="true"></ap-icon-button>
-                    <ap-icon-button symbolId="hashtag" ariaLabel="Hashtag" type="flat" [disabled]="true"></ap-icon-button>
-                    <ap-icon-button symbolId="variable" ariaLabel="Variable" type="flat" [disabled]="true"></ap-icon-button>
+                <div class="toolbar-icons">
+                    <app-emoji-picker (pick)="insert($event)"></app-emoji-picker>
+                    <!-- Still dead: each wrapper carries its own tooltip. -->
+                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
+                        <ap-icon-button symbolId="pin" ariaLabel="Location" type="flat" [disabled]="true"></ap-icon-button>
+                    </span>
+                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
+                        <ap-icon-button symbolId="hashtag" ariaLabel="Hashtag" type="flat" [disabled]="true"></ap-icon-button>
+                    </span>
+                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
+                        <ap-icon-button symbolId="variable" ariaLabel="Variable" type="flat" [disabled]="true"></ap-icon-button>
+                    </span>
                 </div>
                 <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
                     <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left" [disabled]="true">Writing Assistant</ap-button>
@@ -100,6 +108,11 @@ export class PostEditorComponent {
     textChange = output<string>();
 
     focused = signal(false);
+    private ta = viewChild.required<ElementRef<HTMLTextAreaElement>>('ta');
+
+    insert(str: string, from?: number): void {
+        insertAtCaret(this.ta().nativeElement, str, from);
+    }
 
     counters = computed(() => {
         const len = this.text().length;
