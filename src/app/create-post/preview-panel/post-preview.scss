@@ -37,6 +37,17 @@
     position: absolute; left: 12px; bottom: 12px; padding: 0 4px; border-radius: 4px;
     background: var(--net-scrim-hover); color: #fff; font-size: 13px; font-weight: 700; line-height: 16px;
 }
+/* LinkedIn's poll card, in the network's own look. */
+.li-poll {
+    display: flex; flex-direction: column; gap: 8px; margin: 0 12px 12px; padding: 12px;
+    border: 1px solid var(--ref-color-grey-20); border-radius: 8px;
+}
+.li-poll-question { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--sys-text-color-default); }
+.li-poll-hint { font-size: 12px; line-height: 16px; color: var(--sys-text-color-light); }
+.li-poll-option {
+    padding: 4px 12px; border: 1px solid var(--ref-color-linkedin-100); border-radius: 16px; text-align: center;
+    font-size: 14px; font-weight: 600; line-height: 20px; color: var(--ref-color-linkedin-100);
+}
 /* Instagram's own tag pill and badge, on the network's scrim. */
 .ig-tag {
     position: absolute; transform: translate(-50%, 8px); padding: 4px 8px; border-radius: 4px; white-space: nowrap;

@@ -16,7 +16,7 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { NgTemplateOutlet } from '@angular/common';
-import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, MOBILE_OWNERS, NetworkOptions, PostType } from '../compose-state';
+import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, LINKEDIN_POLL, MOBILE_OWNERS, POLL_DURATIONS, NetworkOptions, PostType } from '../compose-state';
 import { Network } from '../network-rules';
 import { CollabModalComponent } from './collab-modal.component';
 import { TagModalComponent, TagModalData } from './tag-modal.component';
@@ -199,6 +199,45 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
                 }
             }
             @case ('linkedin') {
+                @let o = li();
+                <div class="option-row toggle-row">
+                    <div class="option-info"><span class="option-label" [id]="uid('liPoll') + '-label'">Poll</span><span class="option-hint">Publish a Poll</span></div>
+                    <span apTooltip="You can’t use the LinkedIn Poll feature if you already have media in your post" [apTooltipDisabled]="!pollBlocked()" apTooltipPosition="top">
+                        <ap-toggle [name]="uid('liPoll')" [aria-labelledby]="uid('liPoll') + '-label'" [checked]="o.poll" [disabled]="pollBlocked()" (change)="flag('poll', $event)"></ap-toggle>
+                    </span>
+                </div>
+                @if (o.poll) {
+                    <div class="option-row column sub-row">
+                        <ap-form-field>
+                            <label [for]="uid('liPollQ')">Poll Question</label>
+                            <span class="option-hint">max. 140 characters</span>
+                            <ap-input-group [class.invalid]="o.pollQuestion.length > pollLimits.questionMax">
+                                <input apInput [id]="uid('liPollQ')" placeholder="Ask your question here..." [value]="o.pollQuestion" (input)="set({ pollQuestion: value($event) })" [attr.aria-invalid]="o.pollQuestion.length > pollLimits.questionMax" />
+                            </ap-input-group>
+                            @if (o.pollQuestion.length > pollLimits.questionMax) { <ap-form-message messageType="error" message="Maximum character length is 140"></ap-form-message> }
+                        </ap-form-field>
+                        <span class="option-hint">LinkedIn does not allow requests for political opinions, medical information or other sensitive data.</span>
+                        <div class="option-info"><span class="option-label">Answer Options</span><span class="option-hint">max. 30 characters per option</span></div>
+                        @for (opt of o.pollOptions; track $index; let i = $index) {
+                            <ap-form-field>
+                                <label [for]="uid('liPollOpt' + i)">Option {{ i + 1 }}*</label>
+                                <div class="poll-option">
+                                    <ap-input-group [class.invalid]="opt.length > pollLimits.optionMax">
+                                        <input apInput [id]="uid('liPollOpt' + i)" placeholder="enter your option here" [value]="opt" (input)="setPollOption(i, value($event))" [attr.aria-invalid]="opt.length > pollLimits.optionMax" />
+                                    </ap-input-group>
+                                    @if (i >= pollLimits.minOptions) { <ap-icon-button type="flat" symbolId="trash" color="none" [ariaLabel]="'Remove option ' + (i + 1)" (onClick)="removePollOption(i)"></ap-icon-button> }
+                                </div>
+                                @if (opt.length > pollLimits.optionMax) { <ap-form-message messageType="error" message="Maximum character length is 30"></ap-form-message> }
+                            </ap-form-field>
+                        }
+                        @if (o.pollOptions.length < pollLimits.maxOptions) {
+                            <ap-button class="add-option" [config]="{ style: 'ghost', color: 'blue' }" symbolId="plus" symbolPosition="left" (click)="set({ pollOptions: [...o.pollOptions, ''] })">Add option</ap-button>
+                        }
+                        <span class="option-label">Poll Duration</span>
+                        <ap-button class="owner-trigger" [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="durationMenu">{{ pollDurationLabel() }}</ap-button>
+                        <ap-action-dropdown #durationMenu [items]="durationItems" (itemClick)="set({ pollDuration: $any($event.name) })"></ap-action-dropdown>
+                    </div>
+                }
                 <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: li() }"></ng-container>
                 <ng-container *ngTemplateOutlet="targeting"></ng-container>
             }
@@ -245,7 +284,9 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
         .post-type-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
         .option-row.column { flex-direction: column; align-items: stretch; .field-textarea-wrap { width: 100%; } }
         .sub-row { padding-top: 0; border-top: none; gap: var(--ref-spacing-xxs); }
-        .owner-trigger { align-self: flex-start; }
+        .owner-trigger, .add-option { align-self: flex-start; }
+        .poll-option { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
+        .poll-option ap-input-group { flex: 1; }
         .counters { display: inline-flex; gap: var(--ref-spacing-xs); }
         .with-icon { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); }
         .char-counter {
@@ -340,6 +381,14 @@ export class NetworkOptionsComponent {
         if (typeof value !== 'boolean') return;
         this.set({ mobileNotif: value, ...(value && !this.ig().mobileOwner ? { mobileOwner: MOBILE_OWNERS.find(m => !m.disabled)!.id } : {}) });
     }
+
+    readonly pollLimits = LINKEDIN_POLL;
+    readonly durationItems: ActionDropdownItem[] = POLL_DURATIONS.map(d => ({ name: d.id, label: d.label }));
+    pollDurationLabel = computed(() => POLL_DURATIONS.find(d => d.id === this.li().pollDuration)!.label);
+    /** Prod: no poll once the post has media (an existing poll can still be turned off). */
+    pollBlocked = computed(() => !this.li().poll && (this.profileId() ? this.state.getDisplayMedia(this.profileId()!) : this.state.mediaItems()).length > 0);
+    setPollOption(i: number, v: string): void { this.set({ pollOptions: this.li().pollOptions.map((x, j) => (j === i ? v : x)) }); }
+    removePollOption(i: number): void { this.set({ pollOptions: this.li().pollOptions.filter((_, j) => j !== i) }); }
 
     /** Prod: tags need exactly one image. */
     tagDisabledReason = computed(() => this.igMedia().length === 1 ? '' : 'Tags can only be applied when there is one image');

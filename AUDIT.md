@@ -142,8 +142,8 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 5.10 | IG : collaborators | ok (3 max) | max 3 | « × » faits main → `ap-tag` (U13). |
 | 5.11 | IG : share Reel to feed | **fait (6b)** | « Also share to Feed », défaut on, Reel seulement | Désactivé quand la notif mobile est on (tooltip prod). |
 | 5.12 | IG : Story via notif mobile | **fait (6b)** | « Publish via Mobile notification » + « Select a Mobile Owner » ; exclusif avec first comment / PulseLink | Sélecteur de propriétaire mocké, exclusions et tooltips prod. |
-| 5.13 | LI : poll + durée | absent | question 140, 2-4 options de 30, durée 1 day / 3 days (défaut) / 1 week / 2 weeks, interdit avec un média | Toggle « Poll » → formulaire DS ; aperçu poll LinkedIn ; validations prod. |
-| 5.14 | LI : titre de document | absent | max 58, requis | Upload PDF accepté (LinkedIn seulement), champ « Document title », aperçu document. |
+| 5.13 | LI : poll + durée | fait (6c) | question 140, 2-4 options de 30, durée 1 day / 3 days (défaut) / 1 week / 2 weeks, interdit avec un média | Toggle « Poll » → formulaire DS ; aperçu poll LinkedIn ; validations prod. |
+| 5.14 | LI : titre de document | absent (reporté : le proto n'accepte pas de PDF) | max 58, requis | Upload PDF accepté (LinkedIn seulement), champ « Document title », aperçu document. |
 | 5.15 | X : thread | partiel (toggle seul) | « X (Twitter) thread », items « #2 Post »…, « Add new Post », 280 par item | Liste d'items éditables (texte, compteur), aperçu en fil. |
 | 5.16 | X : tag users | absent | photo seulement, max 10 | Réutilise la modale de tags (handles X). |
 | 5.17 | Location | factice | icône dans la barre d'outils, FB + IG | Popover « Location » : recherche dans une liste de lieux mockée par réseau ; affiché dans l'aperçu FB (cf. D8). |
@@ -491,3 +491,16 @@ le sélecteur avant son séparateur. Écart de densité voulu par rapport à la 
   public accounts » / « Click anywhere on the image to tag products ».
 - **Aperçu IG** : badge utilisateur en bas à gauche de la photo ; un clic affiche les tags à leur position.
 - Écart : pas de product tags sur un Reel (30 en prod), le proto ne gère pas de couverture de Reel taggable.
+
+### Lot 6c — options LinkedIn (2026-12-04)
+
+- **Poll** comme `publishing-linkedin-poll-options` : toggle « Poll » / « Publish a Poll », « Poll Question »
+  (max. 140), l'avertissement LinkedIn sur les données sensibles, « Answer Options » (Option 1* à 4*, max. 30,
+  corbeille à partir de la 3e, « Add option » jusqu'à 4), « Poll Duration » 1 day / 3 days (défaut) / 1 week /
+  2 weeks. Durée par `ap-action-dropdown` (le select DS repose sur `@ng-select`).
+- Toggle désactivé s'il y a un média, tooltip prod. Un poll déjà actif reste désactivable ; s'il coexiste avec un
+  média, erreur « You can't select both a media and a poll for the same post ». Erreurs question vide / trop
+  longue, option vide / trop longue.
+- **Aperçu LinkedIn** : carte de sondage à la place du média (« You can see how people vote », options en
+  pilules, « 0 votes · 3 days poll »).
+- **Document title (5.14) reporté** : il faut d'abord l'upload PDF, absent du proto. À trancher avec Matthieu.

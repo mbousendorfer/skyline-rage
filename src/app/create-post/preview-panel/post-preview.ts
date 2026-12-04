@@ -3,7 +3,7 @@ import { DotStepperComponent } from '@agorapulse/ui-components/dot-stepper';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { ComposeStateService, Profile } from '../compose-state';
+import { ComposeStateService, POLL_DURATIONS, Profile } from '../compose-state';
 import { cropStyle, ratioOf } from '../media-rules';
 
 /** The faux network card of one profile. Reads the effective state (customization, else base). */
@@ -65,7 +65,16 @@ import { cropStyle, ratioOf } from '../media-rules';
                         {{ text().substring(0, 700) }}
                         @if (text().length > 700) { <span class="see-more">… see more</span> }
                     </div>
-                    <ng-container *ngTemplateOutlet="carousel"></ng-container>
+                    @if (liPoll(); as poll) {
+                        <div class="li-poll">
+                            <span class="li-poll-hint">You can see how people vote</span>
+                            <div class="li-poll-question">{{ poll.question || 'No Poll question' }}</div>
+                            @for (opt of poll.options; track $index) { <span class="li-poll-option">{{ opt || 'Option ' + ($index + 1) }}</span> }
+                            <span class="li-poll-hint">0 votes · {{ poll.duration }}</span>
+                        </div>
+                    } @else {
+                        <ng-container *ngTemplateOutlet="carousel"></ng-container>
+                    }
                     <div class="li-social">
                         <span class="li-reactions"><ap-symbol symbolId="ns-linkedin_like" size="xs" color="linkedin"></ap-symbol> 88</span>
                         <span class="li-counts">14 comments · 6 reposts</span>
@@ -188,6 +197,11 @@ export class PostPreviewComponent {
 
     index = signal(0);
     showTags = signal(false);
+    liPoll = computed(() => {
+        if (this.profile().network !== 'linkedin') return null;
+        const o = this.state.optionsFor('linkedin', this.profile().id);
+        return o.poll ? { question: o.pollQuestion, options: o.pollOptions, duration: POLL_DURATIONS.find(d => d.id === o.pollDuration)!.preview } : null;
+    });
     /** Users first, then products (named as in the catalog, users with their @). */
     igPins = computed(() => {
         const e = this.igEff();

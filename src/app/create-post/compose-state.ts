@@ -55,7 +55,19 @@ export interface InstagramOptions {
     /** Product tags on the first image (max 5, prod's per-picture limit). */
     productTags: TaggedUser[];
 }
-export interface LinkedinOptions { firstComment: boolean; firstCommentText: string; }
+export type PollDuration = 'ONE_DAY' | 'THREE_DAYS' | 'SEVEN_DAYS' | 'FOURTEEN_DAYS';
+export interface LinkedinOptions {
+    firstComment: boolean; firstCommentText: string;
+    poll: boolean; pollQuestion: string; pollOptions: string[]; pollDuration: PollDuration;
+}
+/** Prod's poll form: question 140, 2 to 4 options of 30, 3 days by default. */
+export const LINKEDIN_POLL = { questionMax: 140, optionMax: 30, minOptions: 2, maxOptions: 4 };
+export const POLL_DURATIONS: { id: PollDuration; label: string; preview: string }[] = [
+    { id: 'ONE_DAY', label: '1 day', preview: '1 day poll' },
+    { id: 'THREE_DAYS', label: '3 days', preview: '3 days poll' },
+    { id: 'SEVEN_DAYS', label: '1 week', preview: '1 week poll' },
+    { id: 'FOURTEEN_DAYS', label: '2 weeks', preview: '2 weeks poll' },
+];
 export interface TwitterOptions { card: boolean; thread: boolean; }
 export interface NetworkOptions { facebook: FacebookOptions; instagram: InstagramOptions; linkedin: LinkedinOptions; twitter: TwitterOptions; }
 
@@ -170,7 +182,7 @@ export class ComposeStateService {
     networkOptions = signal<NetworkOptions>({
         facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '', collaborators: [] },
         instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [], mobileOwner: null, stickerLink: '', pulseLinkUrl: '', productTags: [] },
-        linkedin: { firstComment: false, firstCommentText: '' },
+        linkedin: { firstComment: false, firstCommentText: '', poll: false, pollQuestion: '', pollOptions: ['', ''], pollDuration: 'THREE_DAYS' },
         twitter: { card: false, thread: false },
     });
 
@@ -554,6 +566,14 @@ export class ComposeStateService {
         if (n === 'facebook') {
             const title = this.facebookVideoTitle(id).length;
             if (title > FACEBOOK_VIDEO_TITLE_MAX) add('VIDEO_TITLE_CHAR_LIMIT', 'error', 'Video title is too long', `${fmt(title)} characters, limit is ${fmt(FACEBOOK_VIDEO_TITLE_MAX)}`);
+        }
+        if (n === 'linkedin' && this.optionsFor('linkedin', id).poll) {
+            const o = this.optionsFor('linkedin', id);
+            if (this.getDisplayMedia(id).length) add('POLL_WITH_MEDIA', 'error', 'Poll and media together', "You can't select both a media and a poll for the same post, please remove one");
+            if (!o.pollQuestion.trim()) add('POLL_QUESTION_BLANK', 'error', 'Poll question is empty', 'Write the question in the LinkedIn options');
+            else if (o.pollQuestion.length > LINKEDIN_POLL.questionMax) add('POLL_QUESTION_CHAR_LIMIT', 'error', 'Poll question is too long', `Maximum character length is ${LINKEDIN_POLL.questionMax}`);
+            if (o.pollOptions.some(x => !x.trim())) add('POLL_OPTION_BLANK', 'error', 'A poll option is empty', 'Fill in every option or remove the extra ones');
+            if (o.pollOptions.some(x => x.length > LINKEDIN_POLL.optionMax)) add('POLL_OPTION_CHAR_LIMIT', 'error', 'A poll option is too long', `Maximum character length is ${LINKEDIN_POLL.optionMax}`);
         }
         // D2: tips invented by the proto, kept as additions (prod has no "info" issues).
         if (n === 'linkedin' && len > 700 && len <= max) add('LI_SEE_MORE', 'info', 'Text will be collapsed', 'LinkedIn shows about 700 characters before "see more"');
