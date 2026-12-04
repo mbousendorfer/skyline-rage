@@ -60,7 +60,7 @@ import { PostEditorComponent } from './post-editor';
                         @for (item of baseMedia(); track item.id) {
                             <div class="media-thumb">
                                 @if (item.type === 'video') {
-                                    <video [src]="item.url" muted preload="metadata" aria-hidden="true"></video>
+                                    <video [src]="item.url" [muted]="true" preload="metadata" aria-hidden="true"></video>
                                 } @else {
                                     <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
                                 }

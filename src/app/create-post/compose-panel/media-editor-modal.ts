@@ -119,7 +119,7 @@ const NO_CROP: MediaCrop = { ratio: null, x: 50, y: 50, zoom: 1 };
                         </div>
                         <span class="ap-textarea-counter ed-counter" [class.warning]="altLeft() < 50">{{ (draft().alt ?? '').length }} / {{ altMax() }} characters</span>
                         @if (mixedLimits()) {
-                            <ap-infobox type="info">Character limit is set to the minimum of the selected networks.</ap-infobox>
+                            <ap-infobox type="info">{{ minLimitText() }}</ap-infobox>
                         }
                     }
                 </div>
@@ -231,6 +231,11 @@ export class MediaEditorModalComponent {
     altMax = computed(() => Math.min(...this.data.networks.map(n => ALT_TEXT_MAX[n])));
     altLeft = computed(() => this.altMax() - (this.draft().alt ?? '').length);
     mixedLimits = computed(() => new Set(this.data.networks.map(n => ALT_TEXT_MAX[n])).size > 1);
+    // Prod wording (publishing-composer), with the network that sets the limit.
+    minLimitText = computed(() => {
+        const n = this.data.networks.find(x => ALT_TEXT_MAX[x] === this.altMax())!;
+        return `Character limit is set to the minimum supported across selected networks (${NETWORK_RULES[n].label}: ${this.altMax()}). You can customize per profile in Previews.`;
+    });
     altNetworksText = computed(() => `Alternative text is available only on these networks: ${this.data.networks.map(n => NETWORK_RULES[n].label).join(', ')}`);
 
     rule = (n: Network) => RATIO_RULES[n];

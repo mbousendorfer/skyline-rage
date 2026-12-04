@@ -205,7 +205,8 @@ export class ComposeStateService {
 
     /** Q3: a profile shows the base media until "Customize media" copies them (alt text and crop included). */
     customizeMedia(profileId: string): void {
-        this.setMediaOf(profileId, this.mediaItems().map(m => ({ ...m })));
+        // An upload in flight finishes on the base only: the copy takes the media as it will be.
+        this.setMediaOf(profileId, this.mediaItems().map(({ upload, ...m }) => m));
     }
 
     useBaseMedia(profileId: string): void {

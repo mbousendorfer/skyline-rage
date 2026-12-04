@@ -144,7 +144,8 @@ import { cropStyle, ratioOf } from '../media-rules';
                             <div class="carousel-slide">
                                 <div class="media-frame" [style.width.%]="s.w" [style.height.%]="s.h">
                                     @if (s.item.type === 'video') {
-                                        <video [src]="s.item.url" muted playsinline controls preload="metadata" [attr.aria-label]="s.item.alt || 'Video'"></video>
+                                        <!-- Feeds autoplay muted; [muted] binds the property, the bare attribute doesn't. -->
+                                        <video [src]="s.item.url" [muted]="true" autoplay loop playsinline [attr.aria-label]="s.item.alt || 'Video'"></video>
                                     } @else {
                                         <img [src]="s.item.url" [alt]="s.item.alt ?? ''" [style]="s.style" />
                                     }

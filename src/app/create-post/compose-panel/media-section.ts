@@ -80,7 +80,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                      (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
                                     <div class="drag-placeholder" *cdkDragPlaceholder></div>
                                     @if (item.type === 'video') {
-                                        <video [src]="item.url" muted preload="metadata" [attr.aria-label]="item.name ?? 'Video ' + ($index + 1)"></video>
+                                        <video [src]="item.url" [muted]="true" preload="metadata" [attr.aria-label]="item.name ?? 'Video ' + ($index + 1)"></video>
                                         @if (!item.upload) {
                                             <span class="play-badge" aria-hidden="true"><ap-symbol symbolId="play-fill" size="xs" color="white"></ap-symbol></span>
                                             @if (item.durationSec !== undefined) {
@@ -113,7 +113,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                     } @else {
                                         <div class="media-overlay">
                                             <ap-icon-button class="media-overlay-btn" type="flat" symbolId="more" ariaLabel="Media options" [apActionDropdownTrigger]="mediaMenu"></ap-icon-button>
-                                            <ap-action-dropdown #mediaMenu [items]="item.type === 'video' ? videoMenuItems : imageMenuItems" (itemClick)="onMediaMenu(item, $event)"></ap-action-dropdown>
+                                            <ap-action-dropdown #mediaMenu [items]="item.type === 'video' ? videoMenuItems : imageMenuItems()" (itemClick)="onMediaMenu(item, $event)"></ap-action-dropdown>
                                             <ap-icon-button class="media-overlay-btn" type="flat" symbolId="trash" [ariaLabel]="item.type === 'video' ? 'Delete video' : 'Delete image'" (onClick)="state.removeMedia(target(), item.id)"></ap-icon-button>
                                         </div>
                                     }
@@ -271,11 +271,16 @@ export class MediaSectionComponent {
             { name: 'canva', label: 'Import from Canva', startSymbolId: 'canva-official', disabled: true, itemTooltipText: NOT_IN_PROTO },
         ];
     });
-    readonly imageMenuItems: ActionDropdownItem[] = [
-        { name: 'crop', label: 'Edit image', startSymbolId: 'cropper' },
-        { name: 'alt', label: 'Add alternative text', startSymbolId: 'alt-text' },
-        { name: 'delete', label: 'Delete image', startSymbolId: 'trash', redModeEnabled: true },
-    ];
+    /** Crop presets and the alt text limit come from the selected networks: none selected, nothing to edit against. */
+    imageMenuItems = computed<ActionDropdownItem[]>(() => {
+        const none = this.networks().length === 0;
+        const tip = none ? 'Select a social profile first' : undefined;
+        return [
+            { name: 'crop', label: 'Edit image', startSymbolId: 'cropper', disabled: none, itemTooltipText: tip },
+            { name: 'alt', label: 'Add alternative text', startSymbolId: 'alt-text', disabled: none, itemTooltipText: tip },
+            { name: 'delete', label: 'Delete image', startSymbolId: 'trash', redModeEnabled: true },
+        ];
+    });
     readonly videoMenuItems: ActionDropdownItem[] = [
         { name: 'delete', label: 'Delete video', startSymbolId: 'trash', redModeEnabled: true },
     ];
