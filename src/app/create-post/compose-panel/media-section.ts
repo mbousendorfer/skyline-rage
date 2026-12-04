@@ -7,8 +7,10 @@ import { InfoboxComponent } from '@agorapulse/ui-components/infobox';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
+import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
 import { MatDialog } from '@angular/material/dialog';
+import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
 import { formatDuration, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { MediaLibraryModalComponent } from './media-library-modal';
@@ -26,7 +28,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    imports: [ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
+    imports: [CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
         <div class="ap-accordion" [class.collapsed]="!expanded()" [class.drag-over]="dragActive()"
@@ -62,8 +64,18 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                     <ap-symbol symbolId="plus" size="sm" color="basic-grey"></ap-symbol>
                                 </button>
                             </span>
+                            <div class="thumbs" role="list" [attr.aria-label]="'Media, in publishing order'"
+                                 cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="uploading()"
+                                 (cdkDropListDropped)="onDropped($event)">
                             @for (item of list(); track item.id) {
-                                <div class="media-thumb" [class.uploading]="item.upload">
+                                @let issue = issuesByMedia().get(item.id);
+                                <div class="media-thumb" role="listitem" tabindex="0" cdkDrag
+                                     [attr.data-media-id]="item.id"
+                                     [attr.aria-label]="thumbLabel(item, $index) + (issue ? '. ' + issue.text : '')"
+                                     [attr.aria-describedby]="helpId()"
+                                     [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id"
+                                     (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
+                                    <div class="drag-placeholder" *cdkDragPlaceholder></div>
                                     @if (item.type === 'video') {
                                         <video [src]="item.url" muted preload="metadata" [attr.aria-label]="item.name ?? 'Video ' + ($index + 1)"></video>
                                         @if (!item.upload) {
@@ -73,7 +85,15 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                             }
                                         }
                                     } @else {
-                                        <img [src]="item.url" [alt]="item.alt || item.name || 'Image ' + ($index + 1)" />
+                                        <img [src]="item.url" [alt]="item.alt ?? ''" />
+                                    }
+                                    @if (issue) {
+                                        <span class="issue-badge" [class]="'sev-' + issue.type" [apTooltip]="issue.text" apTooltipPosition="top">
+                                            <ap-symbol [symbolId]="issue.type === 'error' ? 'error-fill' : 'warning-fill'" size="sm" [color]="issue.type === 'error' ? 'red' : ''"></ap-symbol>
+                                        </span>
+                                    }
+                                    @if (item.alt) {
+                                        <span class="alt-badge" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom">ALT</span>
                                     }
                                     @if (item.upload; as up) {
                                         <div class="upload-state" role="status">
@@ -89,8 +109,11 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                     }
                                 </div>
                             }
+                            </div>
                         </div>
-                        <p class="media-meta">{{ summary() }}@if (limitHint()) { · {{ limitHint() }}}</p>
+                        <p class="media-meta">{{ summary() }} · Drag to reorder@if (limitHint()) { · {{ limitHint() }}}</p>
+                        <span [id]="helpId()" class="visually-hidden">Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
+                        <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
                     }
                     <ap-action-dropdown #uploadMenu [items]="uploadMenuItems()" (itemClick)="onUploadMenu($event)"></ap-action-dropdown>
 
@@ -128,7 +151,14 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         .media-meta { margin: 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
 
         /* Prod: a 102px dashed "+" tile, then 102px thumbnails 8px apart. */
-        .media-list { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
+        .media-list { display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs); }
+        .thumbs { flex: 1; display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); min-height: 102px; }
+        .drag-placeholder {
+            width: 102px; height: 102px; border-radius: var(--sys-border-radius-md);
+            border: 1.5px dashed var(--ref-color-electric-blue-100); background: var(--ref-color-electric-blue-05);
+        }
+        .cdk-drag-animating, .thumbs.cdk-drop-list-dragging .media-thumb:not(.cdk-drag-placeholder) { transition: transform 200ms ease; }
+        .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .add-tile {
             width: 102px; height: 102px; display: flex; align-items: center; justify-content: center; cursor: pointer;
             background: var(--ref-color-white); border: 1.5px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
@@ -138,7 +168,9 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         }
         .media-thumb {
             position: relative; width: 102px; height: 102px; border-radius: var(--sys-border-radius-md); overflow: hidden;
-            background: var(--ref-color-grey-05);
+            background: var(--ref-color-grey-05); cursor: grab;
+            &:focus-visible, &.grabbed { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
+            &.cdk-drag-preview { cursor: grabbing; }
             img, video { width: 100%; height: 100%; object-fit: cover; display: block; }
             &.uploading img, &.uploading video { filter: blur(2px); opacity: 0.5; }
             .media-overlay {
@@ -148,6 +180,17 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
             }
             &:hover .media-overlay, &:focus-within .media-overlay { opacity: 1; }
             @media (hover: none), (max-width: 1024px) { .media-overlay { opacity: 1; } }
+        }
+        .issue-badge, .alt-badge {
+            position: absolute; display: flex; align-items: center; justify-content: center;
+            background: var(--ref-color-white); border-radius: var(--sys-border-radius-sm);
+        }
+        .issue-badge { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); border-radius: 50%; }
+        .sev-warning { color: var(--ref-color-tag-orange-150); }
+        .alt-badge {
+            left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs);
+            font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight);
+            line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-default);
         }
         .upload-state {
             position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
@@ -177,12 +220,14 @@ export class MediaSectionComponent {
     state = inject(ComposeStateService);
     private dialog = inject(MatDialog);
     private host = inject(ElementRef<HTMLElement>);
+    private cdr = inject(ChangeDetectorRef);
     private fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
     private timers = new Set<ReturnType<typeof setInterval>>();
 
     /** null = the base post; else the customized profile whose media this card edits. */
     profileId = input<string | null>(null);
     target = computed(() => this.profileId());
+    helpId = computed(() => `media-reorder-help-${this.target() ?? 'base'}`);
 
     expanded = signal(true);
     dragActive = signal(false);
@@ -225,6 +270,90 @@ export class MediaSectionComponent {
     }
 
     duration = formatDuration;
+
+    /**
+     * Rule badges (MEDIA.md §3.1): for the base, every selected profile that shows the base media;
+     * for a profile, its own. One entry per media: worst severity + "Network: title" lines.
+     */
+    issuesByMedia = computed(() => {
+        const pid = this.target();
+        const profiles = pid ? [pid] : this.state.selectedProfiles().filter(p => this.state.mediaOf(p.id).length === 0).map(p => p.id);
+        const acc = new Map<number, { type: 'error' | 'warning'; lines: Set<string> }>();
+        for (const id of profiles) {
+            const label = NETWORK_RULES[this.state.profileNetwork(id)].label;
+            for (const issue of this.state.mediaIssuesFor(id)) {
+                for (const mid of issue.mediaIds) {
+                    const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Set<string>() };
+                    if (issue.type === 'error') e.type = 'error';
+                    e.lines.add(`${label}: ${issue.title}`);
+                    acc.set(mid, e);
+                }
+            }
+        }
+        return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: [...e.lines].join(' · ') }]));
+    });
+
+    thumbLabel(item: MediaItem, index: number): string {
+        const kind = item.type === 'video' ? 'Video' : 'Image';
+        return `${kind} ${index + 1} of ${this.list().length}${item.name ? ', ' + item.name : ''}`;
+    }
+
+    // ── Reorder: mouse (CDK) and keyboard (Space / arrows / Escape, announced) ──
+    grabbed = signal<number | null>(null);
+    announcement = signal('');
+    private grabOrigin = 0;
+
+    onDropped(e: CdkDragDrop<unknown>): void {
+        this.state.reorderMedia(this.target(), e.previousIndex, e.currentIndex);
+    }
+
+    onThumbKey(e: KeyboardEvent, item: MediaItem, index: number): void {
+        if (e.target !== e.currentTarget || this.uploading()) return;
+        const total = this.list().length;
+        const name = item.type === 'video' ? 'Video' : 'Image';
+        if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            if (this.grabbed() === item.id) {
+                this.grabbed.set(null);
+                this.announcement.set(`${name} dropped at position ${index + 1} of ${total}`);
+            } else {
+                this.grabbed.set(item.id);
+                this.grabOrigin = index;
+                this.announcement.set(`${name} ${index + 1} of ${total} picked up. Use the arrow keys to move it, Space to drop, Escape to cancel.`);
+            }
+            return;
+        }
+        if (this.grabbed() !== item.id) return;
+        const step = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : 0;
+        if (step) {
+            e.preventDefault();
+            const to = index + step;
+            if (to < 0 || to >= total) return;
+            this.state.reorderMedia(this.target(), index, to);
+            this.announcement.set(`Moved to position ${to + 1} of ${total}`);
+            this.refocus(item.id);
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            this.state.reorderMedia(this.target(), index, this.grabOrigin);
+            this.grabbed.set(null);
+            this.announcement.set(`Reorder cancelled, ${name.toLowerCase()} back at position ${this.grabOrigin + 1}`);
+            this.refocus(item.id);
+        }
+    }
+
+    onThumbBlur(item: MediaItem): void {
+        // Moving the node in the DOM blurs it: only drop when focus really left.
+        setTimeout(() => {
+            const el = this.host.nativeElement.querySelector(`[data-media-id="${item.id}"]`);
+            if (this.grabbed() === item.id && document.activeElement !== el) this.grabbed.set(null);
+        });
+    }
+
+    // Render now and refocus in the same task, so a fast key burst never lands on <body>.
+    private refocus(id: number): void {
+        this.cdr.detectChanges();
+        (this.host.nativeElement.querySelector(`[data-media-id="${id}"]`) as HTMLElement | null)?.focus();
+    }
 
     onUploadMenu(item: ActionDropdownItem): void {
         if (item.name === 'computer') this.fileInput().nativeElement.click();
