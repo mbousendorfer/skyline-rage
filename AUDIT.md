@@ -204,8 +204,10 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 
 ### Changement de périmètre (Matthieu, 2026-12-04)
 
-- **Labels obligatoires : dans le périmètre**, faits par une autre session sous forme de composant autonome, branché
-  en une ligne (sans doute dans le footer). Le lot 2e laisse un emplacement simple dans le footer de `create-post.ts`.
+- **Labels obligatoires : dans le périmètre**, faits par une autre session sous forme de composant autonome,
+  `labels/labels-select.ts`. Matthieu a choisi le placement de la prod : bouton icône `tag` dans la ligne de titre
+  (« Your Post », et aussi « Customized posts »), pas dans le footer. Le lot 2e n'a donc pas d'emplacement à prévoir.
+  Voir « Labels obligatoires » plus bas.
 - **Lot média délégué** à une session dédiée : upload, réordonner, alt text, recadrage, stubs Library / Canva / Drive
   et refonte de `media-section.ts`. Ce plan n'y touche plus.
 - Les deux sessions partent de `claude/composer-audit-parity-2fc0be`, écrivent chacune dans un bloc séparé de
@@ -305,6 +307,30 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
   customisations et profils ; l'état ajouté par les sessions labels / média n'y est pas.
 
 ---
+
+### Labels obligatoires (fait, session mandatory-labels)
+
+- **Prod** (`ap-tags` dans commons `content-ui/tags`, règle `TagPolicy`, `composer-validation.feature.ts`) : bouton
+  icône `tag` stroked à droite du titre, qui ouvre le `ap-selection-dropdown` DS (« Apply labels », recherche,
+  « Create label "x" »). Rouge tant qu'une règle active n'est pas satisfaite, bleu si le post a des labels. Une
+  règle est satisfaite dès qu'un de ses labels est sur le post. Les labels s'appliquent au post entier.
+- **Ce que fait le proto** :
+  - Un bloc additif « Labels » dans `compose-state.ts` : catalogue, deux règles mockées (Campaign, Content type),
+    `postLabelIds`, `unsatisfiedLabelRules` et `labelsBlocking`. `labelsBlocking` est faux en brouillon, comme en
+    prod.
+  - Une seule ligne d'erreur dans le panneau d'issues, au niveau du post, avec tous les profils en avatars et le
+    wording prod. Un clic sur la ligne ouvre le dropdown. L'erreur n'est pas mise dans `buildValidations` : sinon
+    elle ferait une ligne par réseau et ajouterait « Needs attention » sur chaque carte.
+  - Le CTA principal est désactivé (D1, `ctaBlockers` du lot 2e) avec la raison prod « Add the required labels
+    before posting. N mandatory label rule(s) are not satisfied. ». En brouillon, rien n'est bloqué.
+- **Écarts assumés** :
+  - En-têtes de groupe en casse phrase (« Required - Campaign ») : la prod écrit « REQUIRED - Campaign », ce qui
+    va contre la règle maison sur les majuscules.
+  - Pas de « Manage labels » ni d'écran de réglage.
+  - Pas de couleur par label : ni la prod ni le label DS n'en ont.
+  - Plan Custom considéré comme acquis.
+  - Les labels choisis n'apparaissent qu'au survol, dans le tooltip du bouton (`ap-overflow-list` n'existe pas en
+    21.1.17).
 
 ## 4. Lots
 
