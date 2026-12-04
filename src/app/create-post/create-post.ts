@@ -397,6 +397,7 @@ export class CreatePostComponent {
     submit(): void {
         const { snackbarText, snackbarType } = generateCodeStatus(this.state.isDraft() ? 'Draft saved' : 'Post published', 'success');
         this.snackbars.add({ snackbarText, snackbarType }, 4000);
+        this.initialSnapshot = this.snapshot(); // what was just saved is no longer a pending change
     }
 
     /** Prod's close confirmation. There is no shell to return to, so discarding reloads a fresh composer. */

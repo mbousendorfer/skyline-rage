@@ -296,8 +296,8 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
 - Désactivés avec la raison prod : approbation (hors périmètre ; en brouillon « It's not possible to assign a draft
   post… »), Date & time (lot 8 ; « No profile selected », « You cannot perform this action on a draft »), advocacy en
   brouillon.
-- Retiré (D1) : le bouton rouge « n to fix » et le chip « Draft » ; la navigation vers les erreurs reste dans le
-  panneau d'issues.
+- Retiré : le bouton rouge « n to fix » (D1 ; la navigation vers les erreurs reste dans le panneau d'issues) et le
+  chip « Draft » du footer (absent en prod).
 - Emplacement des labels : une ligne commentée en tête du footer dans `create-post.ts`.
 - Fermeture (U6) : si rien n'a changé depuis l'ouverture, le × ferme directement ; sinon modale DS « Discard your
   changes? » / Cancel / « Discard changes ». Sans shell autour, fermer recharge un composer neuf. Texte prod amputé
