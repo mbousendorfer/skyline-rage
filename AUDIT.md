@@ -342,7 +342,7 @@ jamais en markup recopié. La base et le customize rendent les mêmes composants
 - `app-media-section` : une seule carte Media ; en customize, mode hérité en lecture seule puis mode propre au profil
   (voir MEDIA.md §3.6). La grille de vignettes recopiée et le mode `.flat` du customize sont supprimés.
 - `app-post-editor` : déjà partagé ; le customize ne l'enveloppe plus d'un padding à lui.
-- La personnalisation n'est plus une carte encadrée qui en contient d'autres : une ligne profil (avatar, nom, reset,
+- **Validé par Matthieu (2026-12-04, « Oui, valide »)** : la personnalisation n'est plus une carte encadrée qui en contient d'autres : une ligne profil (avatar, nom, reset,
   retrait) puis les mêmes blocs que la base, avec le même rythme (16 / 24 / 16). Le surlignage du crayon passe en
   contour bleu autour de la section.
 - Une seule `title-row` dans `compose-panel`, titre et sous-titre calculés selon l'onglet.
