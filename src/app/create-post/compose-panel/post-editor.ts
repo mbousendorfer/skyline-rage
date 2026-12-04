@@ -1,37 +1,35 @@
 import { ButtonComponent } from '@agorapulse/ui-components/button';
-import { AutosizeTextareaDirective } from '@agorapulse/ui-components/directives';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { captionLength, Network, NETWORK_RULES, NETWORKS } from '../network-rules';
 import { ComposeStateService, Mentionable } from '../compose-state';
 import { AvatarComponent } from '@agorapulse/ui-components/avatar';
 import { EmojiPickerComponent } from './emoji-picker';
 import { CustomFieldPickerComponent } from './custom-field-picker';
 import { HashtagPickerComponent } from './hashtag-picker';
-import { insertAtCaret } from './insert-at-caret';
+import { ChipLookup, nodesToText, renderText, textToNodes } from './rich-text';
 
-/** Text editor shared by the base post and every customization: textarea, toolbar, per-network counters. */
+/** Text editor shared by the base post and every customization: chip-aware text field, toolbar, per-network counters. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-post-editor',
-    imports: [AvatarComponent, EmojiPickerComponent, CustomFieldPickerComponent, HashtagPickerComponent, ButtonComponent, AutosizeTextareaDirective, IconButtonComponent, TooltipDirective, SymbolComponent],
+    imports: [AvatarComponent, EmojiPickerComponent, CustomFieldPickerComponent, HashtagPickerComponent, ButtonComponent, IconButtonComponent, TooltipDirective, SymbolComponent],
     template: `
         <div class="text-editor" [class.focused]="focused()">
-            <textarea #ta
-                apAutosize
-                class="post-textarea"
-                [value]="text()"
-                (input)="onInput($event)"
-                (keydown)="onKeydown($event)"
-                role="combobox" aria-autocomplete="list" [attr.aria-expanded]="mention() !== null"
+            <!-- Contenteditable, not a textarea, so mentions and custom fields show as chips (DS .ap-tag). The text
+                 model is unchanged: rich-text.ts converts between the string and the DOM. -->
+            <div #editor class="post-textarea" contenteditable="plaintext-only" spellcheck="true"
+                role="textbox" aria-multiline="true" [attr.aria-label]="placeholder()" [attr.data-placeholder]="placeholder()"
+                [class.is-empty]="!text()"
+                aria-autocomplete="list" [attr.aria-expanded]="mention() !== null"
                 [attr.aria-controls]="mention() !== null ? listId : null"
                 [attr.aria-activedescendant]="mention() !== null && mentionResults().length ? listId + '-' + mentionIndex() : null"
+                (input)="onInput()"
+                (keydown)="onKeydown($event)"
                 (focus)="focused.set(true)"
-                (blur)="focused.set(false); mention.set(null)"
-                [placeholder]="placeholder()">
-            </textarea>
+                (blur)="focused.set(false); mention.set(null)"></div>
             <!-- Prod: "@" + 2 characters searches mentions; Loading / No result; avatar + name (+ handles). -->
             @if (mention(); as m) {
                 <ul class="mention-list" role="listbox" [id]="listId" aria-label="Mentions">
@@ -82,8 +80,6 @@ import { insertAtCaret } from './insert-at-caret';
             background: var(--comp-input-fill-color); transition: border-color 0.15s;
             &:hover:not(.focused) { border-color: var(--comp-input-border-hover-color); }
             &.focused { border-color: var(--comp-input-border-focused-color); }
-            /* apAutosize grows the field with its content; this is just the floor. */
-            textarea { min-height: 144px; }
         }
         .post-textarea {
             width: 100%; padding: var(--ref-spacing-xxs) var(--comp-input-padding-horizontal); border: none; outline: none; resize: none;
@@ -91,7 +87,20 @@ import { insertAtCaret } from './insert-at-caret';
             font-family: var(--comp-input-text-font-family); font-weight: var(--comp-input-text-font-weight);
             background: transparent; line-height: var(--comp-input-text-line-height);
             box-sizing: border-box;
-            &::placeholder { color: var(--comp-input-text-placeholder-color); }
+            /* The field grows with its content; 144px is the floor. pre-wrap keeps the string's spaces and newlines. */
+            min-height: 144px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text;
+            &.is-empty::before { content: attr(data-placeholder); color: var(--comp-input-text-placeholder-color); pointer-events: none; position: absolute; }
+        }
+        /* Chips are built outside Angular's templates (no scoping attribute) and npm projects have no CSS-UI layer:
+           this is the DS ap-tag "mini" recipe, on its own --comp-tag-* tokens. */
+        .post-textarea ::ng-deep .post-chip {
+            display: inline-flex; align-items: center; vertical-align: middle; margin: 0 1px; box-sizing: border-box;
+            height: var(--comp-tag-mini-height); padding: 0 var(--comp-tag-mini-padding-right) 0 var(--comp-tag-mini-padding-left);
+            border: 1px solid; border-radius: var(--comp-tag-border-radius); white-space: nowrap; cursor: default; user-select: all;
+            font-family: var(--comp-tag-text-style-font-family); font-size: var(--comp-tag-text-style-size);
+            font-weight: var(--comp-tag-text-style-font-weight); line-height: var(--comp-tag-text-style-line-height);
+            &.blue { background-color: var(--comp-tag-blue-background-color); border-color: var(--comp-tag-blue-border-color); color: var(--comp-tag-blue-text-color); }
+            &.grey { background-color: var(--comp-tag-grey-background-color); border-color: var(--comp-tag-grey-border-color); color: var(--comp-tag-grey-text-color); }
         }
         .text-editor { position: relative; }
         .mention-list {
@@ -144,10 +153,59 @@ export class PostEditorComponent {
     textChange = output<string>();
 
     focused = signal(false);
-    private ta = viewChild.required<ElementRef<HTMLTextAreaElement>>('ta');
+    private editor = viewChild.required<ElementRef<HTMLDivElement>>('editor');
+    /** What this editor last wrote to (or read from) the model: the DOM is rebuilt only for a change from outside. */
+    private lastText: string | null = null;
+    /** The last caret inside the editor; popovers move focus away, inserts restore it. */
+    private savedRange: Range | null = null;
+    private readonly lookup: ChipLookup = {
+        isMention: name => this.state.mentionables.some(m => m.name === name),
+        isField: key => this.state.customFields.some(f => f.key === key),
+    };
 
-    insert(str: string, from?: number): void {
-        insertAtCaret(this.ta().nativeElement, str, from);
+    constructor() {
+        afterRenderEffect(() => {
+            const t = this.text();
+            if (t === this.lastText) return; // our own input: leave the DOM (and the caret) alone
+            renderText(this.editor().nativeElement, t, this.lookup);
+            this.lastText = t;
+        });
+        const onSelection = () => {
+            const sel = document.getSelection();
+            if (sel?.rangeCount && this.editor().nativeElement.contains(sel.anchorNode)) this.savedRange = sel.getRangeAt(0).cloneRange();
+        };
+        document.addEventListener('selectionchange', onSelection);
+        inject(DestroyRef).onDestroy(() => document.removeEventListener('selectionchange', onSelection));
+    }
+
+    /**
+     * The one insert path of this editor (emoji, hashtags, custom fields, mentions): at the saved caret, or over
+     * `replace` when given; tokens in `str` become chips. Then the same path as typing.
+     */
+    insert(str: string, replace?: Range): void {
+        const el = this.editor().nativeElement;
+        el.focus();
+        const range = replace ?? this.caretRange(el);
+        range.deleteContents();
+        const frag = textToNodes(document, str, this.lookup);
+        const last = frag.lastChild;
+        range.insertNode(frag);
+        if (last) { range.setStartAfter(last); range.collapse(true); }
+        // A final newline needs a <br> after it to show its empty line (nodesToText skips that last <br>).
+        if (el.lastChild?.nodeName !== 'BR' && nodesToText(el).endsWith('\n')) el.append(document.createElement('br'));
+        const sel = document.getSelection()!;
+        sel.removeAllRanges();
+        sel.addRange(range);
+        this.savedRange = range.cloneRange();
+        this.onInput();
+    }
+
+    private caretRange(el: HTMLElement): Range {
+        if (this.savedRange && el.contains(this.savedRange.startContainer)) return this.savedRange.cloneRange();
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        r.collapse(false);
+        return r;
     }
 
     counters = computed(() => {
@@ -183,19 +241,22 @@ export class PostEditorComponent {
         return Math.max(...ids.map(id => captionLength(this.state.resolveText(this.text(), id), n)));
     }
 
-    onInput(event: Event): void {
-        const el = event.target as HTMLTextAreaElement;
-        this.textChange.emit(el.value);
-        // An "@" at a word start, followed by 2+ characters up to the caret, opens the mention search.
-        const m = /(^|\s)@([^\s@\[]{2,})$/.exec(el.value.slice(0, el.selectionStart));
-        this.mention.set(m ? { from: el.selectionStart - m[2].length - 1, query: m[2].toLowerCase() } : null);
+    onInput(): void {
+        const t = nodesToText(this.editor().nativeElement);
+        this.lastText = t;
+        this.textChange.emit(t);
+        // An "@" at a word start, followed by 2+ characters up to the caret (in the caret's text node), opens the mention search.
+        const sel = document.getSelection();
+        const node = sel?.anchorNode;
+        const m = node?.nodeType === Node.TEXT_NODE ? /(^|\s)@([^\s@\[]{2,})$/.exec((node.nodeValue ?? '').slice(0, sel!.anchorOffset)) : null;
+        this.mention.set(m ? { node: node as Text, from: sel!.anchorOffset - m[2].length - 1, to: sel!.anchorOffset, query: m[2].toLowerCase() } : null);
         this.mentionIndex.set(0);
     }
 
     // ── Mentions ──
     readonly listId = `mentions-${PostEditorComponent.nextId++}`;
     private static nextId = 0;
-    mention = signal<{ from: number; query: string } | null>(null);
+    mention = signal<{ node: Text; from: number; to: number; query: string } | null>(null);
     mentionIndex = signal(0);
     mentionResults = computed(() => {
         const m = this.mention();
@@ -207,17 +268,28 @@ export class PostEditorComponent {
     }
 
     onKeydown(e: KeyboardEvent): void {
+        if (this.mentionKey(e)) return;
+        // Chrome's own Enter writes "\n\n" at the end of a plaintext-only field: one newline, through the insert path.
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); this.insert('\n'); }
+    }
+
+    /** Arrow, Enter, Tab and Escape drive the open mention list; true when the key was used. */
+    private mentionKey(e: KeyboardEvent): boolean {
         const results = this.mentionResults();
-        if (this.mention() === null) return;
-        if (e.key === 'Escape') { e.preventDefault(); this.mention.set(null); return; }
-        if (!results.length) return;
+        if (this.mention() === null) return false;
+        if (e.key === 'Escape') { e.preventDefault(); this.mention.set(null); return true; }
+        if (!results.length) return false;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
             this.mentionIndex.update(i => (i + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length);
-        } else if (e.key === 'Enter' || e.key === 'Tab') {
+            return true;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
             e.preventDefault();
             this.chooseMention(results[this.mentionIndex()].name);
+            return true;
         }
+        return false;
     }
 
     /** Replaces "@query" with the mention token, resolved per network in previews and counters. */
@@ -225,6 +297,9 @@ export class PostEditorComponent {
         const m = this.mention();
         if (!m) return;
         this.mention.set(null);
-        insertAtCaret(this.ta().nativeElement, `@[${name}] `, m.from);
+        const r = document.createRange();
+        r.setStart(m.node, m.from);
+        r.setEnd(m.node, m.to);
+        this.insert(`@[${name}] `, r);
     }
 }
