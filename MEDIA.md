@@ -4,7 +4,7 @@ Branche `claude/media-uploader-rework-0c9b36`, base `a64d758` (`claude/composer-
 Absorbe le **lot 5 (Média)** d'AUDIT.md : 4.1-4.5, U6a (tuile « + » sans nom), U23 (alt génériques), et la part
 média de 5.14 et 6.2.
 
-**Statut : proposition, en attente de validation. Aucun code écrit.**
+**Statut : Q1-Q4 tranchées (§4), en attente du feu vert sur l'ensemble avant M1. Aucun code écrit.**
 
 ---
 
@@ -206,6 +206,15 @@ Voir **Q1**. Trash immédiat dans les deux cas ; la vignette disparaît, l'aper�
 | **Q2** | Ratio Instagram : D2 (b) a gardé l'avertissement « landscape » inventé. La vraie règle prod (erreur hors 9:16–1.91:1, warning hors 4:5 / 3:4) le remplacerait. | (a) règle prod pour IG, l'avertissement FB inventé reste (marqué ajout proto) ; (b) garder les deux avertissements inventés tels quels ; (c) règles prod seulement, FB n'a plus rien. | (a). Même titre, plus juste, et corrigeable par le recadrage. |
 | **Q3** | Médias d'un profil personnalisé. Aujourd'hui « override vide = hérite de la base ». La prod copie les médias de base à la création de la customisation, puis ils vivent seuls. | (a) comme la prod : copie à la création ; (b) hérite de la base jusqu'au clic « Customize media », puis copie ; retour possible par « Use base media ». | (b) : un profil qui ne change que le texte suit les médias de base ; la personnalisation des médias devient un geste explicite et réversible. |
 | **Q4** | Profondeur du recadrage. | (a) vrai éditeur : presets des réseaux, glisser pour cadrer, zoom, non destructif, un recadrage par média ; (b) presets de ratio seulement (cadrage centré), règles visibles. | (a). Un recadrage par média, comme la prod ; un recadrage différent par réseau passe par les médias personnalisés du profil (Q3). |
+
+### Décisions prises (Matthieu, 2026-12-04)
+
+| # | Réponse | Conséquence |
+|---|---|---|
+| Q1 | (a) undo | Trash immédiat + snackbar « Undo » (8 s, comme la customisation). Remplace D6 pour les médias ; motif à arbitrer en revue design. |
+| Q2 | (c) prod seulement | Instagram : règles prod (erreur hors 9:16–1.91:1, warning hors 4:5 / 3:4). L'avertissement « landscape » inventé de Facebook est retiré (révise D2 pour le ratio). |
+| Q3 | (b) | Hérite de la base jusqu'à « Customize media », qui copie ; « Use base media » pour revenir. |
+| Q4 | (a) | Vrai éditeur : presets, glisser, zoom, non destructif, un recadrage par média. |
 
 Choix par défaut que je prends sauf avis contraire : éditeur unique avec pellicule (§3.4, option B), Library en stub
 vivant et Drive / Canva verrouillés (§3.5), réordonnancement clavier Espace / flèches (§3.3).
