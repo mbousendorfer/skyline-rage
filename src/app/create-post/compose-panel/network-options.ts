@@ -119,13 +119,15 @@ import { TagModalComponent } from './tag-modal.component';
         ap-segmented-control { display: block; padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0; }
         .option-row {
             display: flex; align-items: flex-start; justify-content: space-between;
-            padding: var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); gap: var(--ref-spacing-sm);
-            &.toggle-row, &.action-row { align-items: center; }
+            /* Prod: 24px 16px, divider between rows, control top-aligned with the title. */
+            padding: var(--ref-spacing-md) var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); gap: var(--ref-spacing-sm);
+            &:first-child { border-top: none; }
+            &.action-row { align-items: center; }
         }
-        .option-info { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
+        .option-info { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); flex: 1; }
         .option-info-row { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex: 1; }
-        .option-label { font-size: var(--sys-text-style-body-size); font-weight: var(--sys-text-style-body-weight); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-default); }
-        .option-hint { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); line-height: var(--sys-text-style-caption-line-height); }
+        .option-label { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+        .option-hint { font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-light); line-height: var(--sys-text-style-body-line-height); }
         /* Padded band around a DS .ap-textarea-field (css-ui). */
         .first-comment-editor {
             padding: var(--ref-spacing-xxs) var(--ref-spacing-xs) var(--ref-spacing-xs);

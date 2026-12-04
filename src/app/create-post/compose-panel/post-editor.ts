@@ -68,21 +68,25 @@ import { Network, NETWORK_RULES } from '../network-rules';
         }
         .editor-toolbar {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs);
+            /* Prod: 0 8px 4px. */
+            padding: 0 var(--ref-spacing-xxs) var(--ref-spacing-xxxs);
         }
         .toolbar-icons { display: flex; }
         /* Per-network counters. Typography + warning/error colours come from the DS
            .ap-textarea-counter class (css-ui/_textarea); we only add the row layout
            and the network icon, which that class does not cover. */
         .editor-footer {
-            display: flex; align-items: center; gap: var(--ref-spacing-xs);
+            display: flex; align-items: center; gap: var(--ref-spacing-xxxs);
             padding: var(--ref-spacing-xxs);
             border: 1px solid var(--ref-color-grey-20); border-top: none;
             border-radius: 0 0 var(--sys-border-radius-lg) var(--sys-border-radius-lg);
             background: var(--ref-color-grey-05);
         }
         .ap-textarea-counter {
+            /* Prod: 14px figures, 12px network icon, 2px 6px around each counter. */
             display: flex; align-items: center; gap: var(--ref-spacing-xxxs);
+            padding: calc(var(--ref-spacing-xxxs) / 2) calc(var(--ref-spacing-xxxs) * 1.5);
+            font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); font-weight: var(--sys-text-style-body-weight);
             /* :not() so the DS .warning / .error modifiers keep winning. */
             &:not(.warning):not(.error) { color: var(--sys-text-color-light); }
         }

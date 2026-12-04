@@ -66,18 +66,21 @@ import { ComposeStateService } from '../compose-state';
         /* The DS header is a <button> here so it is reachable and announces state. */
         button.ap-accordion-header {
             width: 100%; text-align: left; cursor: pointer;
-            border: none; font-family: var(--ref-font-family);
-            /* Prod: white 50px header, 16px padding. */
+            border: none; border-bottom: 1px solid var(--ref-color-grey-20); font-family: var(--ref-font-family);
+            /* Prod: white 50px header, 16px padding, divider under it. */
             background: var(--ref-color-white); padding: var(--ref-spacing-sm);
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); outline-offset: -2px; }
         }
-        .ap-accordion-header .ap-accordion-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
+        .ap-accordion.collapsed button.ap-accordion-header { border-bottom: none; }
+        .ap-accordion-header .ap-accordion-title { margin: 0; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
         .section-count { font-size: var(--sys-text-style-caption-size); font-weight: var(--sys-text-style-caption-weight); color: var(--sys-text-color-light); }
         .media-grid { display: flex; gap: var(--ref-spacing-xxs); flex-wrap: wrap; }
         .drop-hint {
             display: flex; flex-direction: column; align-items: center; gap: var(--ref-spacing-xs);
-            padding: var(--ref-spacing-md); border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md);
-            font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-light);
+            /* Prod: 24px inside a dashed 8px-radius zone; text then button 28px apart. */
+            gap: var(--ref-spacing-md);
+            padding: var(--ref-spacing-md); border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
+            font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-default);
         }
         .media-thumb {
             position: relative; width: 96px; height: 96px; border-radius: var(--sys-border-radius-md); overflow: hidden;

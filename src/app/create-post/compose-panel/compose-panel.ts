@@ -85,11 +85,12 @@ import { PostEditorComponent } from './post-editor';
             border-bottom: 1px solid var(--ref-color-grey-20);
             ::ng-deep .ap-tabs__content { display: none; }
         }
-        /* Prod: a 500px column centred in the panel. */
+        /* Kept from the proto (3453339): sections fill the column up to 640px, centred.
+           Prod's fixed 500px is deliberately not taken. */
         .compose-content {
             flex: 1; min-height: 0; overflow-y: auto;
-            padding: var(--ref-spacing-md) var(--ref-spacing-md) var(--ref-spacing-lg);
-            > * { max-width: 500px; margin-left: auto; margin-right: auto; }
+            padding: var(--ref-spacing-md) var(--ref-spacing-sm) var(--ref-spacing-lg);
+            > * { max-width: 640px; margin-left: auto; margin-right: auto; }
         }
         .title-row { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
         .compose-title {
@@ -97,21 +98,24 @@ import { PostEditorComponent } from './post-editor';
             line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default);
         }
         .compose-subtitle { margin: var(--ref-spacing-xxxs) auto 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
-        app-post-editor { display: block; margin-top: var(--ref-spacing-xs); }
+        /* Prod rhythm: 16 under the title, 8 above the draft toggle, 24 before Media, 16 between cards. */
+        app-post-editor { display: block; margin-top: var(--ref-spacing-sm); }
         .draft-row { display: flex; justify-content: flex-end; padding-top: var(--ref-spacing-xxs); }
         .block { display: block; margin-top: var(--ref-spacing-sm); }
+        app-media-section.block { margin-top: var(--ref-spacing-md); }
         /* Shell, border, radius and collapse come from the DS .ap-accordion. */
         /* D5: every border grey-20 (the DS accordion ships grey-10). */
         .options-card { overflow: hidden; border-color: var(--ref-color-grey-20); }
         /* The DS header is a <button> here so it is reachable and announces state. */
         button.ap-accordion-header {
             width: 100%; text-align: left; cursor: pointer;
-            border: none; font-family: var(--ref-font-family);
-            /* Prod: white 50px header, 16px padding. */
+            border: none; border-bottom: 1px solid var(--ref-color-grey-20); font-family: var(--ref-font-family);
+            /* Prod: white 50px header, 16px padding, divider under it. */
             background: var(--ref-color-white); padding: var(--ref-spacing-sm);
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); outline-offset: -2px; }
         }
-        .ap-accordion-header .ap-accordion-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
+        .ap-accordion.collapsed button.ap-accordion-header { border-bottom: none; }
+        .ap-accordion-header .ap-accordion-title { margin: 0; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
     `],
 })
 export class ComposePanelComponent {

@@ -226,7 +226,9 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
   v21.1.17) : on passe par `aria-labelledby` vers le titre de la ligne.
 - Aussi désactivés + tooltip : emoji et Writing Assistant du titre vidéo Facebook, « Tag products » Instagram ;
   « From Library » désactivé dans le menu d'upload (seul « From computer » est actif).
-- Mesures à 1440×900 (proto / beta) : contenu 500 / 500 ; titre 18/700 / 18/700 ; en-têtes de cartes 52 / 50 ;
+- Largeur : on garde la décision du proto (3453339) : sections jusqu'à 640px, centrées, 16px de marge ; pas les 500px fixes de la prod.
+- Rythme et typo relevés sur la beta : titres de ligne 14/700, sous-titres 14/400 grey-60, lignes 24px 16px, compteurs 14px.
+- Mesures à 1440×900 (proto / beta) : contenu jusqu'à 640 / 500 fixe ; titre 18/700 / 18/700 ; en-têtes de cartes 52 / 50 ;
   bandeau de compteurs 33 / 38 ; textarea plafonnée à 200px par `apAutosize` (DS) contre ~160 en prod.
 - Écart visible restant, pour le lot 3 : la carte Facebook affiche Post/Reel/Story et « Video title » sans vidéo,
   ce que la beta ne fait pas. Également au lot 3 : Poll LinkedIn (absent du store), parité fine des options.
