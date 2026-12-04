@@ -4,6 +4,9 @@ import { captionLength, Network, NETWORK_RULES, NETWORKS } from './network-rules
 import type { TaggedUser } from './compose-panel/tag-modal.component';
 import { MediaCrop, mediaIssues } from './media-rules';
 
+/** features-by-service: facebook.videoTitleMaxLength. */
+export const FACEBOOK_VIDEO_TITLE_MAX = 200;
+
 export interface Profile {
     id: string;
     name: string;
@@ -19,7 +22,9 @@ export interface ProfileGroup {
 
 export type PostType = 'post' | 'reel' | 'story';
 
-export interface FacebookOptions { postType: PostType; videoTitle: string; firstComment: boolean; firstCommentText: string; }
+/** A Facebook Page invited to collaborate on a Reel (prod: 1 max, FACEBOOK_REEL_MAX_COLLABORATORS). */
+export type FacebookPage = { id: string; name: string };
+export interface FacebookOptions { postType: PostType; videoTitle: string; firstComment: boolean; firstCommentText: string; collaborators: FacebookPage[]; }
 export interface InstagramOptions {
     postType: PostType; mobileNotif: boolean; shareToFeed: boolean; firstComment: boolean; firstCommentText: string;
     pulseLink: boolean; userTags: TaggedUser[]; collaborators: Collaborator[];
@@ -137,7 +142,7 @@ export class ComposeStateService {
 
     /** Base options, applied to every profile of a network unless it is customized. */
     networkOptions = signal<NetworkOptions>({
-        facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '' },
+        facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '', collaborators: [] },
         instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [] },
         linkedin: { firstComment: false, firstCommentText: '' },
         twitter: { card: false, thread: false },
@@ -270,7 +275,7 @@ export class ComposeStateService {
     mediaIssuesFor(profileId: string) {
         const n = this.profileNetwork(profileId);
         const o = this.optionsFor(n, profileId) as Partial<InstagramOptions>;
-        return mediaIssues(n, this.getDisplayMedia(profileId), { postType: o.postType, mobileNotif: o.mobileNotif });
+        return mediaIssues(n, this.getDisplayMedia(profileId), { postType: this.postTypeFor(n, profileId), mobileNotif: o.mobileNotif });
     }
 
     mediaOf(target: string | null): MediaItem[] {
@@ -334,6 +339,32 @@ export class ComposeStateService {
     // ── Network options ──────────────────────────────────────────────────────
     private baseOptionsCopy(profileId: string): NetworkOptions[Network] {
         return structuredClone(this.networkOptions()[this.profileNetwork(profileId)]);
+    }
+
+    /**
+     * Post types the media allow. Facebook, as prod's options panel: one video → Post / Reel / Story,
+     * images only → Post / Story, anything else (no media, image + video) → Post, with no selector.
+     * ponytail: Instagram keeps all three until lot 6b brings calculateInstagramPostTypes.
+     */
+    postTypesFor(network: Network, profileId: string | null): PostType[] {
+        if (network !== 'facebook') return ['post', 'reel', 'story'];
+        const media = profileId ? this.getDisplayMedia(profileId) : this.mediaItems();
+        const videos = media.filter(m => m.type === 'video').length;
+        if (videos === 1 && media.length === 1) return ['post', 'reel', 'story'];
+        if (videos === 0 && media.length > 0) return ['post', 'story'];
+        return ['post'];
+    }
+
+    /** The post type in effect: the stored one if the media still allow it, else Post (prod resets the tab). */
+    postTypeFor(network: Network, profileId: string | null): PostType {
+        const stored = (this.optionsFor(network, profileId) as { postType?: PostType }).postType ?? 'post';
+        return this.postTypesFor(network, profileId).includes(stored) ? stored : 'post';
+    }
+
+    /** Facebook video title, read only where it shows: a video posted as a Post. */
+    facebookVideoTitle(profileId: string): string {
+        const hasVideo = this.getDisplayMedia(profileId).some(m => m.type === 'video');
+        return hasVideo && this.postTypeFor('facebook', profileId) === 'post' ? this.optionsFor('facebook', profileId).videoTitle : '';
     }
 
     /** Effective options: the profile's customization if any, else the base. `profileId` null = base. */
@@ -455,6 +486,10 @@ export class ComposeStateService {
             out.push({ key: `${kind}-${n}-${id}`, kind, type, title, detail });
         if (len > max) add('CHAR_LIMIT_REACHED', 'error', 'Post is too long', `${fmt(len)} characters, limit is ${fmt(max)}`);
         for (const m of this.mediaIssuesFor(id)) add(m.kind, m.type, m.title, m.detail);
+        if (n === 'facebook') {
+            const title = this.facebookVideoTitle(id).length;
+            if (title > FACEBOOK_VIDEO_TITLE_MAX) add('VIDEO_TITLE_CHAR_LIMIT', 'error', 'Video title is too long', `${fmt(title)} characters, limit is ${fmt(FACEBOOK_VIDEO_TITLE_MAX)}`);
+        }
         // D2: tips invented by the proto, kept as additions (prod has no "info" issues).
         if (n === 'linkedin' && len > 700 && len <= max) add('LI_SEE_MORE', 'info', 'Text will be collapsed', 'LinkedIn shows about 700 characters before "see more"');
         if (n === 'instagram' && len > 125 && len <= max) add('IG_TRUNCATED', 'info', 'Caption will be truncated in the feed', `${fmt(len)} characters, the first 125 show before "more"`);

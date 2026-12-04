@@ -62,6 +62,7 @@
 .fb-card .post-author { font-size: 15px; font-weight: 600; color: var(--fb-text); line-height: 1.2; }
 .fb-card .post-date { font-size: 13px; color: var(--fb-text-muted); }
 .fb-card .post-text { font-size: 15px; color: var(--fb-text); line-height: 1.3333; padding: 4px 12px 10px; }
+.fb-card .fb-video-title { margin: 0; padding: 4px 12px 0; font-size: 15px; font-weight: 600; color: var(--fb-text); line-height: 1.3333; }
 .fb-engagement { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; font-size: 13px; color: var(--fb-text-muted); border-bottom: 1px solid var(--fb-divider); }
 .fb-reactions { display: flex; align-items: center; gap: 5px; }
 .fb-actions { display: flex; padding: 4px; }

@@ -1,4 +1,7 @@
 import { EmojiPickerComponent } from './emoji-picker';
+import { FbCollabModalComponent } from './fb-collab-modal';
+import { ActionDropdownComponent, ActionDropdownItem, ActionDropdownTriggerDirective } from '@agorapulse/ui-components/action-dropdown';
+import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { insertAtCaret } from './insert-at-caret';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
@@ -9,7 +12,7 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { NgTemplateOutlet } from '@angular/common';
-import { ComposeStateService, NetworkOptions, PostType } from '../compose-state';
+import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, NetworkOptions, PostType } from '../compose-state';
 import { Network } from '../network-rules';
 import { CollabModalComponent } from './collab-modal.component';
 import { TagModalComponent } from './tag-modal.component';
@@ -21,28 +24,60 @@ import { TagModalComponent } from './tag-modal.component';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-network-options',
-    imports: [EmojiPickerComponent, ButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
+    imports: [EmojiPickerComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, IconButtonComponent, ButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
     template: `
         @switch (network()) {
             @case ('facebook') {
                 @let o = fb();
-                <ap-segmented-control [options]="postTypeOptions" [value]="o.postType" (valueChange)="set({ postType: asPostType($event) })"></ap-segmented-control>
-                <div class="field-group">
-                    <label class="field-label" [for]="uid('fbVideoTitle')">Video title</label>
-                    <div class="field-textarea-wrap">
-                        <textarea #videoTitle class="field-textarea" [id]="uid('fbVideoTitle')" [value]="o.videoTitle" (input)="set({ videoTitle: value($event) })" placeholder="This is the title of the video" rows="3"></textarea>
-                        <div class="field-textarea-footer">
-                            <app-emoji-picker (pick)="insertAt(videoTitle, $event)"></app-emoji-picker>
-                            <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left" [disabled]="true">Writing Assistant</ap-button></span>
-                        </div>
+                @let type = fbType();
+                @if (fbTypes().length > 1) {
+                    <div class="post-type">
+                        <span class="post-type-title">Post type</span>
+                        <ap-segmented-control [options]="fbTypeOptions()" [value]="type" (valueChange)="set({ postType: asPostType($event) })"></ap-segmented-control>
                     </div>
-                </div>
-                <div class="option-row toggle-row">
-                    <div class="option-info"><span class="option-label">Boost this post</span><span class="option-hint">Sponsor this post to reach a wider audience</span></div>
-                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="ad" symbolPosition="left" [disabled]="true">Boost Post</ap-button></span>
-                </div>
-                <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
-                <ng-container *ngTemplateOutlet="targeting"></ng-container>
+                }
+                @switch (type) {
+                    @case ('post') {
+                        @if (fbHasVideo()) {
+                            <div class="option-row column">
+                                <div class="option-info"><label class="option-label" [for]="uid('fbVideoTitle')">Video Title</label><span class="option-hint">Improve your video’s distribution with a title.</span></div>
+                                <div class="field-textarea-wrap">
+                                    <textarea #videoTitle class="field-textarea" [id]="uid('fbVideoTitle')" [value]="o.videoTitle" (input)="set({ videoTitle: value($event) })" placeholder="This is the title of the video" rows="2"></textarea>
+                                    <div class="field-textarea-footer">
+                                        <app-emoji-picker (pick)="insertAt(videoTitle, $event)"></app-emoji-picker>
+                                        <span class="char-counter" [class.limit-reached]="videoTitleLeft() < 0" [attr.aria-label]="videoTitleLeft() + ' characters left for the video title'">
+                                            <ap-symbol symbolId="facebook-official" size="nano" color="facebook"></ap-symbol>{{ videoTitleLeft() }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="option-row toggle-row">
+                            <div class="option-info"><span class="option-label">Boost this post</span><span class="option-hint">Sponsor this post to reach a wider audience</span></div>
+                            <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="ad" symbolPosition="left" [disabled]="true">Boost Post</ap-button></span>
+                        </div>
+                        <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
+                        <ng-container *ngTemplateOutlet="targeting"></ng-container>
+                    }
+                    @case ('reel') {
+                        <div class="option-row action-row">
+                            <div class="option-info">
+                                <span class="option-label">Invite collaborators</span>
+                                <span class="option-hint with-icon"><ap-symbol symbolId="user" size="sm" color="basic-grey"></ap-symbol>{{ o.collaborators.length ? o.collaborators.length + ' Page(s) will receive a collaboration request' : 'No collaborators' }}</span>
+                            </div>
+                            @if (o.collaborators.length === 0) {
+                                <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openFbCollabModal()">Invite collaborators</ap-button>
+                            } @else {
+                                <ap-icon-button symbolId="more" type="stroked" color="none" ariaLabel="Collaborators actions" [apActionDropdownTrigger]="fbCollabMenu"></ap-icon-button>
+                                <ap-action-dropdown #fbCollabMenu [items]="fbCollabMenuItems" (itemClick)="$event.name === 'edit' ? openFbCollabModal() : set({ collaborators: [] })"></ap-action-dropdown>
+                            }
+                        </div>
+                        <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
+                    }
+                    @case ('story') {
+                        <div class="option-row"><span class="option-hint">No options available for Facebook Stories</span></div>
+                    }
+                }
             }
             @case ('instagram') {
                 @let o = ig();
@@ -66,12 +101,12 @@ import { TagModalComponent } from './tag-modal.component';
                     @if (o.postType === 'post') {
                         <div class="option-row action-row">
                             <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag users</span><span class="option-hint">No users</span></div></div>
-                            <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user--plus" symbolPosition="left" (click)="openTagModal()">{{ o.userTags.length ? 'Tag users · ' + o.userTags.length : 'Tag users' }}</ap-button>
+                            <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openTagModal()">{{ o.userTags.length ? 'Tag users · ' + o.userTags.length : 'Tag users' }}</ap-button>
                         </div>
                     }
                     <div class="option-row action-row">
                         <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Invite collaborator(s)</span><span class="option-hint">No collaborator(s)</span></div></div>
-                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user--plus" symbolPosition="left" (click)="openCollabModal()">{{ o.collaborators.length ? 'Invite Collaborators (' + o.collaborators.length + ')' : 'Invite Collaborators' }}</ap-button>
+                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openCollabModal()">{{ o.collaborators.length ? 'Invite Collaborators (' + o.collaborators.length + ')' : 'Invite Collaborators' }}</ap-button>
                     </div>
                     <div class="option-row action-row">
                         <div class="option-info-row"><ap-symbol symbolId="product-tag" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag products</span><span class="option-hint">No products</span></div></div>
@@ -119,6 +154,18 @@ import { TagModalComponent } from './tag-modal.component';
     styles: [`
         :host { display: block; }
         ap-segmented-control { display: block; padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0; }
+        .post-type {
+            display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0;
+            ap-segmented-control { padding: 0; }
+        }
+        .post-type-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+        .option-row.column { flex-direction: column; align-items: stretch; .field-textarea-wrap { width: 100%; } }
+        .with-icon { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); }
+        .char-counter {
+            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); padding-right: var(--ref-spacing-xxs);
+            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light);
+            &.limit-reached { color: var(--sys-text-color-error); }
+        }
         .option-row {
             display: flex; align-items: flex-start; justify-content: space-between;
             /* Prod: 24px 16px, divider between rows, control top-aligned with the title. */
@@ -138,9 +185,7 @@ import { TagModalComponent } from './tag-modal.component';
             > textarea { min-width: 0; }
             app-emoji-picker { margin-top: var(--ref-spacing-xxxs); }
         }
-        .field-group {
-            padding: var(--ref-spacing-xs);
-            .field-label { display: block; font-family: var(--comp-forms-label-font-family); font-size: var(--comp-forms-label-size); font-weight: var(--comp-forms-label-font-weight); line-height: var(--comp-forms-label-line-height); color: var(--comp-forms-label-text-color); margin-bottom: var(--comp-forms-label-spacing-vertical); }
+        .option-row.column {
             .field-textarea {
                 width: 100%; padding: var(--ref-spacing-xxs) var(--comp-input-padding-horizontal); border: 1px solid var(--comp-input-border-default-color);
                 border-radius: var(--comp-input-border-radius); font-size: var(--comp-input-text-size); color: var(--comp-input-text-default-color);
@@ -172,6 +217,27 @@ export class NetworkOptionsComponent {
     ig = computed(() => this.state.optionsFor('instagram', this.profileId()));
     li = computed(() => this.state.optionsFor('linkedin', this.profileId()));
     x = computed(() => this.state.optionsFor('twitter', this.profileId()));
+
+    fbTypes = computed(() => this.state.postTypesFor('facebook', this.profileId()));
+    fbType = computed(() => this.state.postTypeFor('facebook', this.profileId()));
+    fbHasVideo = computed(() => {
+        const pid = this.profileId();
+        return (pid ? this.state.getDisplayMedia(pid) : this.state.mediaItems()).some(m => m.type === 'video');
+    });
+    videoTitleLeft = computed(() => FACEBOOK_VIDEO_TITLE_MAX - this.fb().videoTitle.length);
+    /** Prod: Post (view-grid), Reel (meta-reel), Story (meta-story), only those the media allow. */
+    fbTypeOptions = computed<SegmentedControlOption[]>(() => {
+        const all: SegmentedControlOption[] = [
+            { value: 'post', label: 'Post', symbolId: 'view-grid' },
+            { value: 'reel', label: 'Reel', symbolId: 'meta-reel' },
+            { value: 'story', label: 'Story', symbolId: 'meta-story' },
+        ];
+        return all.filter(t => this.fbTypes().includes(t.value as PostType));
+    });
+    readonly fbCollabMenuItems: ActionDropdownItem[] = [
+        { name: 'edit', label: 'Edit collaborators', startSymbolId: 'pen' },
+        { name: 'remove', label: 'Remove all collaborators', startSymbolId: 'trash', redModeEnabled: true },
+    ];
 
     readonly postTypeOptions: SegmentedControlOption[] = [
         { value: 'post', label: 'Post' },
@@ -208,6 +274,15 @@ export class NetworkOptionsComponent {
             { matDialogConfig: { data: { imageUrl: media.find(m => m.type === 'image')?.url ?? null, tags: this.ig().userTags } } },
             TagModalComponent,
         ).afterClosed().subscribe(result => { if (result) this.state.updateOptions('instagram', pid, { userTags: result }); });
+    }
+
+    openFbCollabModal(): void {
+        const pid = this.profileId();
+        ModalComponent.openDialog(
+            this.dialog,
+            { matDialogConfig: { data: { collaborators: this.fb().collaborators } } },
+            FbCollabModalComponent,
+        ).afterClosed().subscribe(result => { if (result) this.state.updateOptions('facebook', pid, { collaborators: result }); });
     }
 
     openCollabModal(): void {

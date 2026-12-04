@@ -21,12 +21,17 @@ import { cropStyle, ratioOf } from '../media-rules';
                         <ap-avatar [username]="p.name" [size]="40"></ap-avatar>
                         <div class="post-meta">
                             <div class="post-author">{{ p.name }}</div>
-                            <div class="post-date">27 November at 13:37 · <ap-symbol symbolId="web" size="xs" color="basic-grey"></ap-symbol></div>
+                            <div class="post-date">@if (fbType() === 'reel') { Reels · } @else if (fbType() === 'story') { Story · }27 November at 13:37 · <ap-symbol symbolId="web" size="xs" color="basic-grey"></ap-symbol></div>
                         </div>
                         <ap-symbol class="net-more" symbolId="more" size="sm" color="basic-grey"></ap-symbol>
                     </div>
-                    <div class="post-text">{{ text() }}</div>
+                    <!-- Prod: a story shows its media alone; a video posted as a Post shows its title above the text. -->
+                    @if (fbType() !== 'story') {
+                        @if (videoTitle()) { <p class="fb-video-title">{{ videoTitle() }}</p> }
+                        <div class="post-text">{{ text() }}</div>
+                    }
                     <ng-container *ngTemplateOutlet="carousel"></ng-container>
+                    @if (fbType() !== 'story') {
                     <div class="fb-engagement">
                         <span class="fb-reactions"><ap-symbol symbolId="ns-facebook_like" size="xs" color="facebook"></ap-symbol> 128</span>
                         <span class="fb-counts">12 comments · 3 shares</span>
@@ -36,6 +41,7 @@ import { cropStyle, ratioOf } from '../media-rules';
                         <span class="fb-btn"><ap-symbol symbolId="ns-facebook_comment" size="sm" color="basic-grey"></ap-symbol> Comment</span>
                         <span class="fb-btn"><ap-symbol symbolId="ns-facebook_share" size="sm" color="basic-grey"></ap-symbol> Share</span>
                     </div>
+                    }
                     @if (firstComment()) {
                         <div class="first-comment-preview">
                             <ap-avatar [username]="p.name" network="facebook" [size]="24"></ap-avatar>
@@ -178,6 +184,7 @@ export class PostPreviewComponent {
     frameRatio = computed(() => {
         const first = this.media()[0];
         if (!first) return 1;
+        if (this.fbType() === 'reel' || this.fbType() === 'story') return 9 / 16;
         const max = this.profile().network === 'twitter' ? 2 : 1.91;
         return Math.min(max, Math.max(0.8, ratioOf(first)));
     });
@@ -191,9 +198,14 @@ export class PostPreviewComponent {
     });
     xHandle = computed(() => this.profile().name.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''));
 
+    /** Facebook post type in effect (null on other networks). */
+    fbType = computed(() => (this.profile().network === 'facebook' ? this.state.postTypeFor('facebook', this.profile().id) : null));
+    videoTitle = computed(() => (this.profile().network === 'facebook' ? this.state.facebookVideoTitle(this.profile().id) : ''));
+
     firstComment = computed(() => {
         const p = this.profile();
         if (p.network !== 'facebook' && p.network !== 'instagram') return '';
+        if (this.fbType() === 'story') return ''; // prod: no first comment on a story
         const o = this.state.optionsFor(p.network, p.id);
         return o.firstComment ? o.firstCommentText : '';
     });

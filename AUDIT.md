@@ -130,10 +130,10 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 4.4 | Recadrage / règle de crop | **fait (lot média)** | cropper `libs/publishing-cropper/*`, ratios par réseau | « Edit image » : modale de recadrage simple (ratios prod : FB 1.91:1 / 1:1, IG 4:5 / 1:1 / 9:16, X 2:1, LI 1.91:1), recadrage en `object-position`/ratio, pas de vrai traitement d'image. |
 | 4.5 | Library / Drive / Canva | **fait (lot média)** | menu source prod (« Upload from Library », « Upload from Google Drive », « Import from Canva ») | Stubs honnêtes : désactivés + tooltip. |
 | **5. Options réseau** | | | | |
-| 5.1 | FB : Post / Reel / Story | partiel (local, non lu) | `publishing-facebook-options.component.html:17-156` | Segments selon le type de média (Reel seulement pour une vidéo) ; lu par l'aperçu et la validation. |
-| 5.2 | FB : first comment | ok (base) / partiel (custom) | « First comment » / « Publish a first comment with your post. » ; pas sur Story | Affiché dans l'aperçu FB ; masqué en Story. |
-| 5.3 | FB : titre vidéo | partiel | « Video Title », max 200, erreur `facebookVideoTitleCharLimitReached` | Visible seulement pour une vidéo non-Reel ; compteur 200. |
-| 5.4 | FB : collaborators | absent | Reel seulement, 1 Page max | Bouton « Invite collaborators » → modale (Pages mockées), Reel uniquement. |
+| 5.1 | FB : Post / Reel / Story | **fait (6a)** | `publishing-facebook-options.component.html:17-156` | Segments selon le type de média (Reel seulement pour une vidéo) ; lu par l'aperçu et la validation. |
+| 5.2 | FB : first comment | **fait (6a)** | « First comment » / « Publish a first comment with your post. » ; pas sur Story | Affiché dans l'aperçu FB ; masqué en Story. |
+| 5.3 | FB : titre vidéo | **fait (6a)** | « Video Title », max 200, erreur `facebookVideoTitleCharLimitReached` | Visible seulement pour une vidéo non-Reel ; compteur 200. |
+| 5.4 | FB : collaborators | **fait (6a)** | Reel seulement, 1 Page max | Bouton « Invite collaborators » → modale (Pages mockées), Reel uniquement. |
 | 5.5 | IG : Post / Reel / Story | partiel (local, non lu) | `calculateInstagramPostTypes` : 1 vidéo → Reel ou Story ; sinon Post ou Story | Idem, lu par l'aperçu (cadre Reel / Story). |
 | 5.6 | IG : first comment | partiel | max 2200, 30 hashtags, pas sur Story, incompatible avec la notif mobile | Règles + messages prod. |
 | 5.7 | IG : PulseLink in bio | partiel (toggle seul) | « PulseLink in bio » + champ URL, erreur « PulseLink must be a valid URL » | Champ URL + validation. |
@@ -428,3 +428,25 @@ chemin d'insertion au dernier curseur connu. Retour arrière supprime un chip en
 (Chrome en écrit deux en fin de champ). Le collage passe en texte brut par le même chemin (un `@[Nom]` collé devient
 un chip). Annuler / rétablir (Cmd+Z, Cmd+Shift+Z, menu Édition) : historique propre à l'éditeur, une entrée par pause de
 frappe, car nos insertions vident la pile native du navigateur.
+
+### Lot 6a — options Facebook (2026-12-04)
+
+- **Type de post** (`postTypesFor` / `postTypeFor` dans compose-state, lus par le panneau, l'aperçu, les règles média et
+  la validation) : comme `publishing-facebook-options`, « Post type » n'apparaît que si le média le permet. Une vidéo
+  seule donne Post / Reel / Story, des images seules donnent Post / Story, et sans média ou avec un mélange image +
+  vidéo il n'y a pas de sélecteur (Post). Un type que le média n'autorise plus repasse en Post. Écart : le choix
+  stocké revient si le média le permet de nouveau, alors que la prod remet l'onglet à zéro.
+- **Post** : « Video Title » (vidéo seule), sous-titre prod, compteur restant 200 avec le logo Facebook, rouge sous
+  zéro. Erreur `VIDEO_TITLE_CHAR_LIMIT` « Video title is too long » si > 200. Titre en gras au-dessus du texte dans
+  l'aperçu. Puis Boost (désactivé, D9), First comment, Targeting (désactivé).
+- **Reel** : « Invite collaborators » (1 Page max, `FACEBOOK_REEL_MAX_COLLABORATORS`). Modale prod : recherche
+  « Facebook Page » sur 5 Pages mockées, ligne avatar + retirer, infobox d'invitation, « Save list of collaborators ».
+  Une fois une Page choisie, menu « … » : « Edit collaborators » / « Remove all collaborators ». Puis First comment.
+  Collaborateurs et first comment sur Reel sont derrière des feature switches en prod, ici considérés actifs.
+  Aperçu : « Reels · » dans l'en-tête, cadre 9:16.
+- **Story** : « No options available for Facebook Stories ». Aperçu : média seul en 9:16, ni texte, ni actions, ni
+  first comment.
+- Écarts : le texte du Reel reste sous la vidéo (la prod le superpose) ; le compte « n Page(s)… » reste gris (la prod
+  le passe en bleu, ce qui va contre la règle maison « bleu = interactif ») ; Album et « AI-generated content » ne
+  sont pas faits.
+- Corrigé au passage : l'icône `user--plus` (inexistante, rendue vide) des boutons Instagram devient `user-plus`.
