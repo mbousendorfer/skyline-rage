@@ -34,6 +34,35 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
     imports: [ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
+        @if (inherited()) {
+            <!-- A customized profile that uses the base media: one row, read-only (Matthieu: condense the group). -->
+            @let pid = profileId()!;
+            <div class="inherited-row">
+                <ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>
+                <span class="inherited-title">Media</span>
+                <span class="media-meta">Same as base post</span>
+                @if (list().length) {
+                    <div class="mini-thumbs" role="list" [attr.aria-label]="summary()">
+                        @for (item of list().slice(0, 4); track item.id) {
+                            <span class="mini-thumb" role="listitem" [apTooltip]="item.name ?? ''" apTooltipPosition="top">
+                                @if (item.type === 'video') {
+                                    <video [src]="item.url" [muted]="true" preload="metadata" [attr.aria-label]="item.name ?? 'Video ' + ($index + 1)"></video>
+                                } @else {
+                                    <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
+                                }
+                            </span>
+                        }
+                        @if (list().length > 4) { <span class="media-meta">+{{ list().length - 4 }}</span> }
+                    </div>
+                    @if (firstIssue(); as issue) {
+                        <span [apTooltip]="issue.text" apTooltipPosition="top" [attr.aria-label]="issue.text"><app-severity-icon [type]="issue.type"></app-severity-icon></span>
+                    }
+                }
+                <span class="push" [apTooltip]="list().length ? '' : noBaseMedia" apTooltipPosition="top">
+                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="!list().length" (click)="state.customizeMedia(pid)">Customize media</ap-button>
+                </span>
+            </div>
+        } @else {
         <div (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
         <app-composer-card cardTitle="Media" symbolId="multiple-images" [meta]="list().length ? '(' + list().length + ')' : ''"
             [highlight]="dragActive()" [(expanded)]="expanded">
@@ -142,10 +171,21 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                 </div>
         </app-composer-card>
         </div>
+        }
     `,
     styles: [`
         :host { display: block; }
         .media-body { position: relative; }
+        .inherited-row {
+            display: flex; align-items: center; gap: var(--ref-spacing-xxs); min-height: 52px;
+            padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
+            background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md);
+        }
+        .inherited-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); margin-left: var(--ref-spacing-xxs); }
+        .mini-thumb { width: 32px; height: 32px; border-radius: var(--ref-border-radius-sm); overflow: hidden; flex-shrink: 0; }
+        .mini-thumb img, .mini-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .push { margin-left: auto; }
         .source-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-xs); margin-bottom: var(--ref-spacing-xs); }
         .drop-zone {
             display: flex; flex-direction: column; align-items: center; gap: var(--ref-spacing-md);
@@ -309,6 +349,13 @@ export class MediaSectionComponent {
             }
         }
         return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: [...e.lines].join(' · '), cropFix: e.cropFix }]));
+    });
+
+    /** One-row (inherited) mode: one severity icon for all thumbnails, errors first. */
+    firstIssue = computed(() => {
+        const all = [...this.issuesByMedia().values()];
+        if (!all.length) return null;
+        return { type: all.some(i => i.type === 'error') ? 'error' as const : 'warning' as const, text: [...new Set(all.map(i => i.text))].join(' · ') };
     });
 
     thumbLabel(item: MediaItem, index: number): string {
