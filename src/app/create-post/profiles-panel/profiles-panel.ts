@@ -61,24 +61,31 @@ export class ProfilesPanelComponent {
         { value: 'queues', label: 'Queues', disabled: true },
     ];
 
-    /** Structure only (no checked state), so a selection change doesn't rebuild the tree. */
-    entries = computed<NavSelectorEntry[]>(() => [
-        ...this.state.groups().map(g => ({
-            uid: g.id, alias: g.name, type: 'GROUP' as const, folded: false,
-            children: g.profiles.map(leaf),
-        })),
-        ...this.state.ungroupedProfiles().map(leaf),
-    ], { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+    /** Structure only, plus the X limit, so a selection change rarely rebuilds the tree. */
+    entries = computed<NavSelectorEntry[]>(() => {
+        // Prod (composer-nav-accounts-selector): once an X profile is checked, the other X profiles are disabled.
+        const x = this.state.selectedProfiles().find(p => p.network === 'twitter')?.id;
+        const toLeaf = (p: Profile) => leaf(p, x && p.network === 'twitter' && p.id !== x ? X_LIMIT : null);
+        return [
+            ...this.state.groups().map(g => ({
+                uid: g.id, alias: g.name, type: 'GROUP' as const, folded: false,
+                children: g.profiles.map(toLeaf),
+            })),
+            ...this.state.ungroupedProfiles().map(toLeaf),
+        ];
+    }, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
 
     selectedIds = computed(() => this.state.selectedProfiles().map(p => p.id), {
         equal: (a, b) => a.length === b.length && a.every(id => b.includes(id)),
     });
 }
 
-function leaf(p: Profile): NavSelectorLeaf {
+const X_LIMIT = 'X (Twitter) does not allow simultaneous posting of identical content to multiple profiles.';
+
+function leaf(p: Profile, disableReason: string | null): NavSelectorLeaf {
     return {
         uid: p.id, alias: p.name, type: 'LEAF', network: p.network as NavSelectorLeaf['network'],
-        pictureUrl: null, counter: null, missingPermission: false, disableReason: null,
+        pictureUrl: null, counter: null, missingPermission: false, disableReason,
         tokenInvalid: false, featureLocked: false, startSymbolId: null, startDotColor: null,
         details: [], actions: [],
     };

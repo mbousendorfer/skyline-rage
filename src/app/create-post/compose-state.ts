@@ -513,12 +513,11 @@ export class ComposeStateService {
     /** ap-nav-selector's selection. A no-op when the checked set is unchanged, so the DS echo can't loop. */
     setSelected(ids: string[]): void {
         const current = this.selectedProfiles().map(p => p.id);
-        // Prod (publishing-composer.service filterTwitterAccounts): never two X profiles. Prod silently keeps the
-        // first in list order; here the one just checked replaces the other, so the click always shows an effect.
+        // Prod: never two X profiles. The profile column disables the other X profiles (with prod's tooltip); this
+        // guard covers Select all (filterTwitterAccounts): keep the X already checked, else the first in the list.
         const xs = ids.filter(id => this.profileNetwork(id) === 'twitter');
         if (xs.length > 1) {
-            const added = xs.filter(id => !current.includes(id));
-            const keep = added.length === 1 ? added[0] : (xs.find(id => current.includes(id)) ?? xs[0]);
+            const keep = xs.find(id => current.includes(id)) ?? xs[0];
             ids = ids.filter(id => this.profileNetwork(id) !== 'twitter' || id === keep);
         }
         const next = new Set(ids);
