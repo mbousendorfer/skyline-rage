@@ -15,6 +15,7 @@ import { PostPreviewComponent } from './post-preview';
 
 /** Prod labels the card with the capitalised service name, not the brand label. */
 const SERVICE_NAME: Record<Network, string> = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'Linkedin', twitter: 'Twitter' };
+const LABELS_KEY = 'MANDATORY_LABELS_REQUIRED';
 const SEVERITY_ORDER: Validation['type'][] = ['error', 'warning', 'info'];
 
 interface IssueGroup {
@@ -61,7 +62,7 @@ interface IssueGroup {
                                     <div class="issue-row">
                                         <ap-symbol [class]="'sev-' + g.type" [symbolId]="severitySymbol(g.type)" size="sm" [color]="severityColor(g.type)"></ap-symbol>
                                         <span class="issue-stack">
-                                            <button type="button" class="issue-headline" (click)="land(g)" [apTooltip]="'Show the post'" apTooltipPosition="left" [apTooltipShowDelay]="400">
+                                            <button type="button" class="issue-headline" (click)="land(g)" [apTooltip]="g.key === labelsKey ? 'Apply labels' : 'Show the post'" apTooltipPosition="left" [apTooltipShowDelay]="400">
                                                 <span class="issue-title">{{ g.title }}</span>
                                                 <ap-symbol symbolId="chevron-right" size="sm" color="basic-grey"></ap-symbol>
                                             </button>
@@ -185,6 +186,7 @@ export class PreviewPanelComponent {
 
     readonly rules = NETWORK_RULES;
     readonly serviceName = SERVICE_NAME;
+    readonly labelsKey = LABELS_KEY;
 
     panelOpen = signal(true);
     landedId = signal<string | null>(null);
@@ -203,6 +205,16 @@ export class PreviewPanelComponent {
                 g.avatars.push({ username: p.name, network: p.network, caption: SERVICE_NAME[p.network] });
                 groups.set(key, g);
             }
+        }
+        // Mandatory labels: one post-level row covering every selected profile, as prod.
+        const rules = this.state.unsatisfiedLabelRules();
+        if (this.state.labelsBlocking()) {
+            const profiles = this.state.selectedProfiles();
+            groups.set(LABELS_KEY, {
+                key: LABELS_KEY, type: 'error', title: 'Add the required mandatory labels',
+                detail: `Posts must include at least one label for each of these rules: ${rules.map(r => r.name).join(', ')}`,
+                profiles, avatars: profiles.map(p => ({ username: p.name, network: p.network, caption: SERVICE_NAME[p.network] })),
+            });
         }
         return [...groups.values()].sort((a, b) => SEVERITY_ORDER.indexOf(a.type) - SEVERITY_ORDER.indexOf(b.type));
     });
@@ -231,6 +243,7 @@ export class PreviewPanelComponent {
 
     /** Scroll to the next affected card and outline it; repeated clicks cycle through the profiles. */
     land(g: IssueGroup): void {
+        if (g.key === LABELS_KEY) { this.state.labelsPickerRequested.update(n => n + 1); return; }
         const prev = this.cycle()[g.key];
         const i = prev === undefined ? 0 : (prev + 1) % g.profiles.length;
         this.cycle.update(c => ({ ...c, [g.key]: i }));

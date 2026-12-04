@@ -51,7 +51,10 @@ export interface Validation {
     detail: string;
 }
 
-const isLandscape = (m: MediaItem) => m.width / m.height > 1.1;
+export interface Label { id: string; name: string; }
+export interface LabelRule { id: string; name: string; labelIds: string[]; }
+
+const isLandscape =(m: MediaItem) => m.width / m.height > 1.1;
 
 export interface Collaborator {
     handle: string;
@@ -331,6 +334,52 @@ export class ComposeStateService {
         if (n === 'instagram' && len > 125 && len <= max) add('IG_TRUNCATED', 'info', 'Caption will be truncated in the feed', `${fmt(len)} characters, the first 125 show before "more"`);
         if (n === 'twitter' && len > 100 && len <= max) add('X_LENGTH', 'info', 'Shorter posts get more engagement', `${fmt(len)} characters, under 100 performs best`);
         return out;
+    }
+
+    // ── Labels (mandatory label rules) ───────────────────────────────────────
+    /**
+     * Prod: labels are workspace-level ({ uid, value }, no colour) and apply to the whole
+     * post. A mandatory label rule (Settings › Publishing › Mandatory labels) is met when
+     * the post carries at least one of its labels. Post-level, so it stays out of
+     * buildValidations: one issue row, one CTA blocker, drafts are exempt.
+     */
+    labels = signal<Label[]>([
+        { id: 'black-friday-2026', name: 'Black Friday 2026' },
+        { id: 'product-launch', name: 'Product launch' },
+        { id: 'spring-webinar', name: 'Spring webinar' },
+        { id: 'educational', name: 'Educational' },
+        { id: 'promotional', name: 'Promotional' },
+        { id: 'behind-the-scenes', name: 'Behind the scenes' },
+        { id: 'customer-story', name: 'Customer story' },
+        { id: 'employer-brand', name: 'Employer brand' },
+    ]);
+
+    /** Enabled rules only (prod skips disabled ones). Mocked: no settings screen in the proto. */
+    labelRules = signal<LabelRule[]>([
+        { id: 'campaign', name: 'Campaign', labelIds: ['black-friday-2026', 'product-launch', 'spring-webinar'] },
+        { id: 'content-type', name: 'Content type', labelIds: ['educational', 'promotional', 'behind-the-scenes'] },
+    ]);
+
+    postLabelIds = signal<string[]>([]);
+
+    unsatisfiedLabelRules = computed(() => {
+        const applied = new Set(this.postLabelIds());
+        return this.labelRules().filter(r => !r.labelIds.some(id => applied.has(id)));
+    });
+
+    /** Prod's `policy.unsatisfied`: disables the main CTA (D1); drafts are exempt. */
+    labelsBlocking = computed(() =>
+        !this.isDraft() && this.selectedProfiles().length > 0 && this.unsatisfiedLabelRules().length > 0
+    );
+
+    /** Bumped by the issue panel row: the labels control opens its dropdown. */
+    labelsPickerRequested = signal(0);
+
+    /** « Create label "x" »: adds it to the workspace catalogue and applies it to the post. */
+    createLabel(name: string): void {
+        const id = `label-${Date.now()}`;
+        this.labels.update(l => [...l, { id, name }]);
+        this.postLabelIds.update(ids => [...ids, id]);
     }
 
     // ── Profile mutations ────────────────────────────────────────────────────

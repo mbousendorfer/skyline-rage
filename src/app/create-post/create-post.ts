@@ -168,7 +168,6 @@ import { ComposeStateService } from './compose-state';
 
             <!-- Prod's composer toolbar (publishing-composer › composer-toolbar), creation mode: everything on the right. -->
             <footer class="modal-footer">
-                <!-- Mandatory labels: the labels session plugs its component here, in one line. -->
 
                 <div class="labelled">
                     <span class="section-label">Advocacy campaign</span>
@@ -360,7 +359,7 @@ export class CreatePostComponent {
     private errorCount = computed(() => new Set(this.state.selectedProfiles().flatMap(p =>
         this.state.validations(p.id).filter(v => v.type === 'error').map(v => `${v.kind}-${p.network}`))).size);
 
-    /** Prod's disabled reasons for the main CTA, in order. Other blockers (mandatory labels) add a line here. */
+    /** Prod's disabled reasons for the main CTA, in order (mandatory labels last). */
     ctaBlockers = computed(() => {
         const reasons: string[] = [];
         if (this.state.selectedProfiles().length === 0) reasons.push('At least one valid profile must be configured to perform the action');
@@ -369,6 +368,8 @@ export class CreatePostComponent {
         } else if (this.errorCount() > 0) {
             reasons.push(`You can't perform this action. The post has ${this.errorCount()} error(s) that must to be fixed first.`);
         }
+        // Prod's `policy.unsatisfied` (publishing.composer.toolbar.error.policy.unsatisfied); drafts are exempt.
+        if (this.state.labelsBlocking()) reasons.push(`Add the required labels before posting. ${this.state.unsatisfiedLabelRules().length} mandatory label rule(s) are not satisfied.`);
         return reasons;
     });
 
@@ -387,6 +388,7 @@ export class CreatePostComponent {
     private snapshot = () => JSON.stringify([
         this.state.baseText(), this.state.mediaItems(), this.state.isDraft(), this.state.activeCampaign(),
         this.state.networkOptions(), this.state.customizations(), this.state.selectedProfiles().map(p => p.id),
+        this.state.postLabelIds(),
     ]);
 
     constructor() {
