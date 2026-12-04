@@ -19,7 +19,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, MOBILE_OWNERS, NetworkOptions, PostType } from '../compose-state';
 import { Network } from '../network-rules';
 import { CollabModalComponent } from './collab-modal.component';
-import { TagModalComponent } from './tag-modal.component';
+import { TagModalComponent, TagModalData } from './tag-modal.component';
 
 /** Prod: Post (view-grid), Reel (meta-reel), Story (meta-story); each network shows those its media allow. */
 const TYPE_OPTIONS: SegmentedControlOption[] = [
@@ -169,8 +169,13 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
                     }
                     @if (e.type === 'post' && igHasImage()) {
                         <div class="option-row action-row">
-                            <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag users</span><span class="option-hint">No users</span></div></div>
-                            <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openTagModal()">{{ o.userTags.length ? 'Tag users · ' + o.userTags.length : 'Tag users' }}</ap-button>
+                            <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag users</span><span class="option-hint">{{ e.userTags.length ? e.userTags.length + ' user(s)' : 'No users' }}</span></div></div>
+                            @if (e.userTags.length === 0) {
+                                <span [apTooltip]="tagDisabledReason()" [apTooltipDisabled]="!tagDisabledReason()" apTooltipPosition="top"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user" symbolPosition="left" [disabled]="!!tagDisabledReason()" (click)="openTagModal('users')">Tag users</ap-button></span>
+                            } @else {
+                                <ap-icon-button symbolId="more" type="stroked" color="none" ariaLabel="Tagged users actions" [apActionDropdownTrigger]="userTagMenu"></ap-icon-button>
+                                <ap-action-dropdown #userTagMenu [items]="tagMenuItems" (itemClick)="$event.name === 'edit' ? openTagModal('users') : set({ userTags: [] })"></ap-action-dropdown>
+                            }
                         </div>
                     }
                     <div class="option-row action-row">
@@ -180,10 +185,17 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
                         </div>
                         <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openCollabModal()">{{ o.collaborators.length ? 'Edit collaborators' : 'Invite collaborators' }}</ap-button>
                     </div>
-                    <div class="option-row action-row">
-                        <div class="option-info-row"><ap-symbol symbolId="product-tag" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag products</span><span class="option-hint">No products</span></div></div>
-                        <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="product-tag" symbolPosition="left" [disabled]="true">Tag products</ap-button></span>
-                    </div>
+                    @if (e.type === 'post' && igHasImage()) {
+                        <div class="option-row action-row">
+                            <div class="option-info-row"><ap-symbol symbolId="product-tag" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag products</span><span class="option-hint">{{ e.productTags.length ? e.productTags.length + ' product(s)' : 'No products' }}</span></div></div>
+                            @if (e.productTags.length === 0) {
+                                <span [apTooltip]="productDisabledReason()" [apTooltipDisabled]="!productDisabledReason()" apTooltipPosition="top"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="product-tag" symbolPosition="left" [disabled]="!!productDisabledReason()" (click)="openTagModal('products')">Tag products</ap-button></span>
+                            } @else {
+                                <ap-icon-button symbolId="more" type="stroked" color="none" ariaLabel="Tagged products actions" [apActionDropdownTrigger]="productTagMenu"></ap-icon-button>
+                                <ap-action-dropdown #productTagMenu [items]="tagMenuItems" (itemClick)="$event.name === 'edit' ? openTagModal('products') : set({ productTags: [] })"></ap-action-dropdown>
+                            }
+                        </div>
+                    }
                 }
             }
             @case ('linkedin') {
@@ -329,6 +341,18 @@ export class NetworkOptionsComponent {
         this.set({ mobileNotif: value, ...(value && !this.ig().mobileOwner ? { mobileOwner: MOBILE_OWNERS.find(m => !m.disabled)!.id } : {}) });
     }
 
+    /** Prod: tags need exactly one image. */
+    tagDisabledReason = computed(() => this.igMedia().length === 1 ? '' : 'Tags can only be applied when there is one image');
+    /** Prod: product tags are also off on the base when several Instagram profiles share it. */
+    productDisabledReason = computed(() => {
+        const several = this.profileId() === null && this.state.selectedProfiles().filter(p => p.network === 'instagram' && !this.state.getCustomization(p.id)).length > 1;
+        return several ? 'Multiple Instagram accounts selected, you need to customize posts to be able to tag products' : this.tagDisabledReason();
+    });
+    readonly tagMenuItems: ActionDropdownItem[] = [
+        { name: 'edit', label: 'Edit tagging', startSymbolId: 'pen' },
+        { name: 'remove', label: 'Remove all', startSymbolId: 'trash', redModeEnabled: true },
+    ];
+
     readonly fbCollabMenuItems: ActionDropdownItem[] = [
         { name: 'edit', label: 'Edit collaborators', startSymbolId: 'pen' },
         { name: 'remove', label: 'Remove all collaborators', startSymbolId: 'trash', redModeEnabled: true },
@@ -356,14 +380,17 @@ export class NetworkOptionsComponent {
     value(event: Event): string { return (event.target as HTMLTextAreaElement).value; }
     asPostType(v: string): PostType { return v as PostType; }
 
-    openTagModal(): void {
+    openTagModal(mode: 'users' | 'products'): void {
         const pid = this.profileId();
-        const media = pid ? this.state.getDisplayMedia(pid) : this.state.mediaItems();
-        ModalComponent.openDialog(
-            this.dialog,
-            { matDialogConfig: { data: { imageUrl: media.find(m => m.type === 'image')?.url ?? null, tags: this.ig().userTags } } },
-            TagModalComponent,
-        ).afterClosed().subscribe(result => { if (result) this.state.updateOptions('instagram', pid, { userTags: result }); });
+        const key = mode === 'users' ? 'userTags' : 'productTags';
+        const data: TagModalData = {
+            mode,
+            imageUrl: this.igMedia().find(m => m.type === 'image')?.url ?? null,
+            tags: this.ig()[key],
+            max: mode === 'users' ? INSTAGRAM.maxUserTags : INSTAGRAM.maxProductTags,
+        };
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data } }, TagModalComponent)
+            .afterClosed().subscribe(result => { if (result) this.state.updateOptions('instagram', pid, { [key]: result }); });
     }
 
     openFbCollabModal(): void {

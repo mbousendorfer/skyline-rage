@@ -137,8 +137,8 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 5.5 | IG : Post / Reel / Story | **fait (6b)** | `calculateInstagramPostTypes` : 1 vidéo → Reel ou Story ; sinon Post ou Story | Idem, lu par l'aperçu (cadre Reel / Story). |
 | 5.6 | IG : first comment | **fait (6b)** | max 2200, 30 hashtags, pas sur Story, incompatible avec la notif mobile | Règles + messages prod. |
 | 5.7 | IG : PulseLink in bio | **fait (6b)** | « PulseLink in bio » + champ URL, erreur « PulseLink must be a valid URL » | Champ URL + validation. |
-| 5.8 | IG : tag users | partiel (6b : photo seulement, max 20 ; pins à venir) | max 20, photo seulement | État dans le store, pins dans l'aperçu IG. |
-| 5.9 | IG : product tags | factice | max 5, modale | Modale avec catalogue mocké (5 max). |
+| 5.8 | IG : tag users | fait (6b) | max 20, photo seulement | État dans le store, pins dans l'aperçu IG. |
+| 5.9 | IG : product tags | fait (6b, photo seulement) | max 5, modale | Modale avec catalogue mocké (5 max). |
 | 5.10 | IG : collaborators | ok (3 max) | max 3 | « × » faits main → `ap-tag` (U13). |
 | 5.11 | IG : share Reel to feed | **fait (6b)** | « Also share to Feed », défaut on, Reel seulement | Désactivé quand la notif mobile est on (tooltip prod). |
 | 5.12 | IG : Story via notif mobile | **fait (6b)** | « Publish via Mobile notification » + « Select a Mobile Owner » ; exclusif avec first comment / PulseLink | Sélecteur de propriétaire mocké, exclusions et tooltips prod. |
@@ -477,3 +477,17 @@ frappe, car nos insertions vident la pile native du navigateur.
 **Options plus compactes (Matthieu, 2026-12-04 : « le séparateur est vraiment collé… plus compact »).** Lignes
 d'options à 12px 16px au lieu des 24px 16px de la prod, titre et sous-titre à 4px. Le bloc « Post type » a 12px sous
 le sélecteur avant son séparateur. Écart de densité voulu par rapport à la prod.
+
+### Lot 6b — options Instagram, 2e partie (2026-12-04)
+
+- **Tag users / Tag products** comme `publishing-tag-users-options` : ligne « Tag users » / « Tag products » avec
+  « n user(s) » / « No users », « n product(s) » / « No products ». Bouton stroked tant qu'il n'y a pas de tag,
+  puis menu « more » : « Edit tagging » / « Remove all ».
+- Une seule image exigée (« Tags can only be applied when there is one image »), sur un Post. Les tags hors de ces
+  conditions ne partent pas (`instagramEffective`). Product tags : désactivé sur le post de base avec plusieurs
+  profils Instagram non customisés (tooltip prod).
+- **Modale** : la même pour les deux, en mode users (max 20, « Save tagged users ») ou products (catalogue mocké,
+  max 5 par photo, « Search for a product », « Save tags »). Consignes prod « Click on the image to start tagging
+  public accounts » / « Click anywhere on the image to tag products ».
+- **Aperçu IG** : badge utilisateur en bas à gauche de la photo ; un clic affiche les tags à leur position.
+- Écart : pas de product tags sur un Reel (30 en prod), le proto ne gère pas de couverture de Reel taggable.

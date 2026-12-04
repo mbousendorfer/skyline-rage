@@ -7,9 +7,22 @@ import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { AutocompleteComponent } from '@agorapulse/ui-components/autocomplete';
 import { TagComponent } from '@agorapulse/ui-components/tag';
 
+/** A pin on the image: a username, or a product name when tagging products. */
 export interface TaggedUser { id: string; x: number; y: number; username: string; }
 
-const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_social', 'lucas_brand'];
+export const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_social', 'lucas_brand'];
+/** The connected catalog (mocked). */
+export const CATALOG_PRODUCTS = ['Linen apron', 'Cast iron pot', 'Chef knife', 'Olive wood board', 'Ceramic bowl set', 'Copper pan'];
+
+/** What the modal tags: users (default) or products, with prod's wording and limits. */
+export interface TagModalData {
+    imageUrl?: string | null;
+    tags?: TaggedUser[];
+    mode?: 'users' | 'products';
+    max?: number;
+    /** Usernames for users mode, catalog products for products mode. */
+    options?: string[];
+}
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,10 +30,14 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
     imports: [ModalComponent, ButtonComponent, AutocompleteComponent, TagComponent],
     template: `
         <ng-template #headerTemplate>
-            <h2 class="tag-modal-title">Tag users</h2>
+            <h2 class="tag-modal-title">{{ products ? 'Tag products' : 'Tag users' }}</h2>
         </ng-template>
 
         <ng-template #mainTemplate>
+            <p class="tag-modal-hint">
+                @if (tags().length >= max) { You can tag up to {{ max }} {{ products ? 'products on a single picture' : 'users' }} }
+                @else { {{ products ? 'Click anywhere on the image to tag products' : 'Click on the image to start tagging public accounts' }} }
+            </p>
             <div class="tag-modal-image-area" (click)="onImageClick($event)">
                 @if (imageUrl) {
                     <img class="tag-modal-img" [src]="imageUrl" alt="Post image" />
@@ -32,7 +49,7 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
                     <div class="tag-pin" [style.left.%]="tag.x" [style.top.%]="tag.y">
                         <div class="tag-pin-dot"></div>
                         <div class="tag-pin-badge">
-                            <span>&#64;{{ tag.username }}</span>
+                            <span>{{ products ? '' : '@' }}{{ tag.username }}</span>
                         </div>
                     </div>
                 }
@@ -41,7 +58,7 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
                     <div class="tag-pin" [style.left.%]="pin.x" [style.top.%]="pin.y" (click)="$event.stopPropagation()">
                         <div class="tag-pin-dot"></div>
                         <div class="tag-pin-autocomplete">
-                            <ap-autocomplete placeholder="Search username…" [searchFn]="searchFn" (selectOption)="onSelect($event)"></ap-autocomplete>
+                            <ap-autocomplete [placeholder]="products ? 'Search for a product' : 'Search username…'" [searchFn]="searchFn" (selectOption)="onSelect($event)"></ap-autocomplete>
                         </div>
                     </div>
                 }
@@ -49,7 +66,7 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
             @if (tags().length > 0) {
                 <div class="tag-list">
                     @for (tag of tags(); track tag.id) {
-                        <ap-tag color="grey" [clearable]="true" (clear)="removeTag(tag.id)">&#64;{{ tag.username }}</ap-tag>
+                        <ap-tag color="grey" [clearable]="true" (clear)="removeTag(tag.id)">{{ products ? '' : '@' }}{{ tag.username }}</ap-tag>
                     }
                 </div>
             }
@@ -58,7 +75,7 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
         <ng-template #footerTemplate>
             <div class="tag-modal-footer">
                 <ap-button [config]="{ style: 'ghost', color: 'grey' }" (click)="cancel()">Cancel</ap-button>
-                <ap-button [config]="{ style: 'primary', color: 'orange' }" (click)="save()">Save tags</ap-button>
+                <ap-button [config]="{ style: 'primary', color: 'orange' }" (click)="save()">{{ products ? 'Save tags' : 'Save tagged users' }}</ap-button>
             </div>
         </ng-template>
 
@@ -74,6 +91,7 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
             font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight);
             line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); margin: 0;
         }
+        .tag-modal-hint { margin: 0 0 var(--ref-spacing-xs); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
         .tag-modal-image-area {
             position: relative; cursor: crosshair;
             background: var(--ref-color-grey-10);
@@ -115,16 +133,23 @@ export class TagModalComponent {
     tags = signal<TaggedUser[]>([]);
     pendingPin = signal<{ x: number; y: number } | null>(null);
     readonly imageUrl: string | null;
+    readonly products: boolean;
+    readonly max: number;
+    private readonly options: string[];
 
     constructor(
         public dialogRef: MatDialogRef<TagModalComponent, TaggedUser[]>,
-        @Inject(MAT_DIALOG_DATA) data: { imageUrl?: string | null; tags?: TaggedUser[] } | null,
+        @Inject(MAT_DIALOG_DATA) data: TagModalData | null,
     ) {
         this.imageUrl = data?.imageUrl ?? null;
+        this.products = data?.mode === 'products';
+        this.max = data?.max ?? 20;
+        this.options = data?.options ?? (this.products ? CATALOG_PRODUCTS : TAG_USERS);
         this.tags.set([...(data?.tags ?? [])]);
     }
 
     onImageClick(event: MouseEvent): void {
+        if (!this.imageUrl || this.tags().length >= this.max) return;
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
         const x = ((event.clientX - rect.left) / rect.width) * 100;
         const y = ((event.clientY - rect.top) / rect.height) * 100;
@@ -133,7 +158,8 @@ export class TagModalComponent {
 
     searchFn = (term: string): Observable<string[]> => {
         const q = term.toLowerCase();
-        return of(TAG_USERS.filter(u => u.includes(q)).slice(0, 5));
+        const taken = new Set(this.tags().map(t => t.username));
+        return of(this.options.filter(u => u.toLowerCase().includes(q) && !taken.has(u)).slice(0, 6));
     };
 
     onSelect(username: unknown): void {

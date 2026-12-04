@@ -161,6 +161,13 @@ import { cropStyle, ratioOf } from '../media-rules';
                                         <img [src]="s.item.url" [alt]="s.item.alt ?? ''" [style]="s.style" />
                                     }
                                     @if (x && s.item.alt) { <span class="x-alt-badge">ALT</span> }
+                                    @if (ig && igPins().length) {
+                                        @if (showTags()) {
+                                            @for (p of igPins(); track p.id) { <span class="ig-tag" [style.left.%]="p.x" [style.top.%]="p.y">{{ p.username }}</span> }
+                                        }
+                                        <!-- Instagram's tag badge: tapping the photo shows the tags. -->
+                                        <button class="ig-tag-badge" [attr.aria-label]="showTags() ? 'Hide tags' : 'Show tags'" [attr.aria-pressed]="showTags()" (click)="showTags.set(!showTags())"><ap-symbol symbolId="user" size="xs" color="white"></ap-symbol></button>
+                                    }
                                 </div>
                             </div>
                         }
@@ -180,6 +187,12 @@ export class PostPreviewComponent {
     profile = input.required<Profile>();
 
     index = signal(0);
+    showTags = signal(false);
+    /** Users first, then products (named as in the catalog, users with their @). */
+    igPins = computed(() => {
+        const e = this.igEff();
+        return e ? [...e.userTags.map(t => ({ ...t, username: '@' + t.username })), ...e.productTags] : [];
+    });
     text = computed(() => this.state.getDisplayText(this.profile().id));
     media = computed(() => this.state.getDisplayMedia(this.profile().id));
     /**

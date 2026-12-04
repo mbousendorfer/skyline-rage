@@ -7,7 +7,7 @@ import { MediaCrop, mediaIssues } from './media-rules';
 /** features-by-service: facebook.videoTitleMaxLength. */
 export const FACEBOOK_VIDEO_TITLE_MAX = 200;
 /** features-by-service: instagram limits. */
-export const INSTAGRAM = { firstCommentMax: 2200, maxHashtags: 30, maxUserTags: 20 };
+export const INSTAGRAM = { firstCommentMax: 2200, maxHashtags: 30, maxUserTags: 20, maxProductTags: 5 };
 
 export function hashtagCount(text: string): number {
     return text.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0;
@@ -52,6 +52,8 @@ export interface InstagramOptions {
     mobileOwner: string | null; stickerLink: string;
     /** "PulseLink in bio" URL. */
     pulseLinkUrl: string;
+    /** Product tags on the first image (max 5, prod's per-picture limit). */
+    productTags: TaggedUser[];
 }
 export interface LinkedinOptions { firstComment: boolean; firstCommentText: string; }
 export interface TwitterOptions { card: boolean; thread: boolean; }
@@ -167,7 +169,7 @@ export class ComposeStateService {
     /** Base options, applied to every profile of a network unless it is customized. */
     networkOptions = signal<NetworkOptions>({
         facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '', collaborators: [] },
-        instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [], mobileOwner: null, stickerLink: '', pulseLinkUrl: '' },
+        instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [], mobileOwner: null, stickerLink: '', pulseLinkUrl: '', productTags: [] },
         linkedin: { firstComment: false, firstCommentText: '' },
         twitter: { card: false, thread: false },
     });
@@ -402,7 +404,8 @@ export class ComposeStateService {
             firstComment: o.firstComment && !mobileNotif && type !== 'story',
             pulseLink: o.pulseLink && !mobileNotif && type !== 'story',
             shareToFeed: type === 'reel' && o.shareToFeed && !mobileNotif,
-            userTags: type === 'post' && media.some(m => m.type === 'image') ? o.userTags : [],
+            userTags: type === 'post' && media.length === 1 && media[0].type === 'image' ? o.userTags : [],
+            productTags: type === 'post' && media.length === 1 && media[0].type === 'image' ? o.productTags : [],
         };
     }
 
