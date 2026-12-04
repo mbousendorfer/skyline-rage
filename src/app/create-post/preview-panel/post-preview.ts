@@ -15,7 +15,7 @@ import { ComposeStateService, Profile } from '../compose-state';
         @let p = profile();
         @switch (p.network) {
             @case ('facebook') {
-                <div class="fb-card" [class.has-error]="hasError()">
+                <div class="fb-card">
                     <div class="post-header">
                         <ap-avatar [username]="p.name" [size]="40"></ap-avatar>
                         <div class="post-meta">
@@ -44,7 +44,7 @@ import { ComposeStateService, Profile } from '../compose-state';
                 </div>
             }
             @case ('linkedin') {
-                <div class="li-card" [class.has-error]="hasError()">
+                <div class="li-card">
                     <div class="post-header">
                         <ap-avatar [username]="p.name" [size]="48"></ap-avatar>
                         <div class="post-meta">
@@ -72,7 +72,7 @@ import { ComposeStateService, Profile } from '../compose-state';
                 </div>
             }
             @case ('instagram') {
-                <div class="ig-card" [class.has-error]="hasError()">
+                <div class="ig-card">
                     <div class="ig-header">
                         <ap-avatar [username]="p.name" [size]="32"></ap-avatar>
                         <span class="ig-author">{{ p.name }}</span>
@@ -108,7 +108,7 @@ import { ComposeStateService, Profile } from '../compose-state';
                 </div>
             }
             @case ('twitter') {
-                <div class="x-card" [class.has-error]="hasError()">
+                <div class="x-card">
                     <div class="x-header">
                         <ap-avatar [username]="p.name" [size]="40"></ap-avatar>
                         <div class="x-meta">
@@ -158,7 +158,6 @@ export class PostPreviewComponent {
     index = signal(0);
     text = computed(() => this.state.getDisplayText(this.profile().id));
     media = computed(() => this.state.getDisplayMedia(this.profile().id));
-    hasError = computed(() => this.state.profileHasError(this.profile().id));
     xHandle = computed(() => this.profile().name.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''));
 
     firstComment = computed(() => {

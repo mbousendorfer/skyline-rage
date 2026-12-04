@@ -1,268 +1,268 @@
-import { ButtonComponent } from '@agorapulse/ui-components/button';
+// mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
+import { AvatarGroupComponent } from '@agorapulse/ui-components/avatar-group';
+import { CounterComponent } from '@agorapulse/ui-components/counter';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
-import { InfoboxComponent } from '@agorapulse/ui-components/infobox';
-import { TagComponent } from '@agorapulse/ui-components/tag';
-import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
+import { ModalComponent } from '@agorapulse/ui-components/modal';
+import { StatusComponent } from '@agorapulse/ui-components/status';
+import { CustomTooltipAvatarItem, TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal } from '@angular/core';
-import { ComposeStateService } from '../compose-state';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { ComposeStateService, Profile, Validation } from '../compose-state';
 import { Network, NETWORK_RULES } from '../network-rules';
+import { CustomizeConfirmModalComponent, CustomizeConfirmResult } from './customize-confirm-modal';
 import { PostPreviewComponent } from './post-preview';
 
-/** Preview order (differs from the compose order on purpose: it follows the feed people check first). */
-const PREVIEW_ORDER: Network[] = ['facebook', 'linkedin', 'instagram', 'twitter'];
+/** Prod labels the card with the capitalised service name, not the brand label. */
+const SERVICE_NAME: Record<Network, string> = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'Linkedin', twitter: 'Twitter' };
+const SEVERITY_ORDER: Validation['type'][] = ['error', 'warning', 'info'];
 
+interface IssueGroup {
+    key: string;
+    type: Validation['type'];
+    title: string;
+    detail: string;
+    profiles: Profile[];
+    avatars: CustomTooltipAvatarItem[];
+}
+
+/**
+ * Right column, rebuilt on prod: title, issue panel (ap-composer-issue-panel), then one card
+ * per selected profile with its network label, statuses and the "Customize post" pencil.
+ */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-preview-panel',
-    imports: [ButtonComponent, IconButtonComponent, InfoboxComponent, TagComponent, TooltipDirective, SymbolComponent, PostPreviewComponent],
+    imports: [AvatarGroupComponent, CounterComponent, IconButtonComponent, StatusComponent, TooltipDirective, SymbolComponent, PostPreviewComponent],
     template: `
-        <aside class="preview-panel" aria-label="Social media previews">
-            <h3 class="panel-header">Social Media Previews</h3>
-
-            <!-- Status bar — summarises every card's state and is the only way to jump
-                 straight to a problem. -->
-            <div class="status-bar" role="group" aria-label="Preview validation summary">
-                @if (okCount() > 0) {
-                    <span class="status ready">
-                        <ap-symbol symbolId="rounded-check" size="xs" color="basic-grey"></ap-symbol>
-                        {{ okCount() }} ready
-                    </span>
-                }
-                @if (warnCount() > 0) {
-                    <button type="button" class="status warn clickable" (click)="scrollToFirstWarning()" [apTooltip]="'Jump to the first warning'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
-                        <ap-symbol symbolId="warning" size="xs" color="orange"></ap-symbol>
-                        {{ warnCount() }} warning{{ warnCount() !== 1 ? 's' : '' }}
-                        <ap-symbol symbolId="arrow-down" size="xs" color="orange"></ap-symbol>
-                    </button>
-                }
-                @if (errCount() > 0) {
-                    <button type="button" class="status err clickable" (click)="scrollToFirstError()" [apTooltip]="'Jump to the first error'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
-                        <ap-symbol symbolId="error" size="xs" color="red"></ap-symbol>
-                        {{ errCount() }} error{{ errCount() !== 1 ? 's' : '' }}
-                        <ap-symbol symbolId="arrow-down" size="xs" color="red"></ap-symbol>
-                    </button>
-                }
-                @if (dismissedCount() > 0) {
-                    <button type="button" class="status hidden-count clickable" (click)="dismissed.set(emptySet())" [apTooltip]="'Show the warnings you dismissed'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
-                        <ap-symbol symbolId="eye-off" size="xs" color="basic-grey"></ap-symbol>
-                        {{ dismissedCount() }} hidden
-                    </button>
+        <aside class="preview-panel" aria-label="Social Media Preview">
+            <div class="title-row">
+                <h2 class="title">Social Media Preview</h2>
+                @if (state.activeCustomizations().length > 0) {
+                    <span class="customized-count"><span class="sep">|</span>{{ state.activeCustomizations().length }} customized post(s)</span>
                 }
             </div>
 
-            @if (state.selectedProfiles().length === 0) {
-                <div class="empty-state">
-                    <ap-symbol symbolId="eye-on" size="lg" color="basic-grey"></ap-symbol>
-                    <p>Select profiles to see a preview of your post</p>
-                </div>
-            } @else {
-                <div class="previews-list">
-                    @for (n of networks(); track n) {
-                        @let profiles = state.profilesByNetwork()[n];
-                        <div class="network-section">
-                            <button type="button" class="network-header" [attr.aria-expanded]="expanded()[n]" (click)="setExpanded(n, !expanded()[n])">
-                                <div class="network-title">
-                                    @if (hasErrors(n)) { <span class="net-error-dot" [apTooltip]="'This network has validation errors'" apTooltipPosition="right" [apTooltipShowDelay]="200"></span> }
-                                    <ap-symbol [symbolId]="rules[n].symbol" size="sm" [color]="rules[n].color"></ap-symbol>
-                                    <span>{{ rules[n].label }}</span>
-                                </div>
-                                <div class="network-right">
-                                    <span class="posts-count">{{ profiles.length }} post(s)</span>
-                                    <ap-icon-button [symbolId]="expanded()[n] ? 'chevron-up' : 'chevron-down'" ariaLabel="Toggle" type="flat"></ap-icon-button>
-                                </div>
-                            </button>
-                            @if (expanded()[n]) {
-                                <div class="preview-cards">
-                                    @for (profile of profiles; track profile.id) {
-                                        @let customized = state.isCustomized(profile.id);
-                                        <div class="preview-card-wrapper" [id]="'pcard-' + profile.id" [class.is-customized]="customized">
-                                            <div class="customize-bar" [class.is-customized]="customized">
-                                                <ap-button [config]="{style:'ghost',color:'blue'}" (click)="state.openCustomization(profile.id)" [apTooltip]="customized ? 'Edit the customized post for this profile' : 'Write a different post for this profile'" apTooltipPosition="left" [apTooltipShowDelay]="600">{{ customized ? 'Edit customization' : 'Customize' }}</ap-button>
-                                                @if (customized) {
-                                                    <ap-tag color="blue">Customized</ap-tag>
+            @if (issueGroups().length > 0) {
+                <div class="issue-lane">
+                    <div class="issue-panel" [attr.data-severity]="topSeverity()">
+                        <button type="button" class="panel-header" [attr.aria-expanded]="panelOpen()" (click)="panelOpen.set(!panelOpen())">
+                            <ap-symbol [class]="'sev-' + topSeverity()" [symbolId]="severitySymbol(topSeverity())" size="sm" [color]="severityColor(topSeverity())"></ap-symbol>
+                            <span class="panel-counts">
+                                @for (seg of countSegments(); track seg; let last = $last) {
+                                    <span>{{ seg }}</span>@if (!last) { <span class="dot-sep">•</span> }
+                                }
+                            </span>
+                            <ap-symbol [symbolId]="panelOpen() ? 'chevron-up' : 'chevron-down'" size="sm" color="basic-grey"></ap-symbol>
+                        </button>
+                        @if (panelOpen()) {
+                            <div class="panel-body">
+                                @for (g of issueGroups(); track g.key) {
+                                    <div class="issue-row">
+                                        <ap-symbol [class]="'sev-' + g.type" [symbolId]="severitySymbol(g.type)" size="sm" [color]="severityColor(g.type)"></ap-symbol>
+                                        <span class="issue-stack">
+                                            <button type="button" class="issue-headline" (click)="land(g)" [apTooltip]="'Show the post'" apTooltipPosition="left" [apTooltipShowDelay]="400">
+                                                <span class="issue-title">{{ g.title }}</span>
+                                                <ap-symbol symbolId="chevron-right" size="sm" color="basic-grey"></ap-symbol>
+                                            </button>
+                                            <span class="issue-facts">
+                                                <ap-avatar-group [avatars]="g.avatars" [size]="24" [maxAvatars]="5"></ap-avatar-group>
+                                                @if (cycle()[g.key] !== undefined && g.profiles.length > 1) {
+                                                    <ap-counter color="grey" [background]="true">{{ cycle()[g.key]! + 1 }} / {{ g.profiles.length }}</ap-counter>
                                                 }
-                                            </div>
-                                            @for (v of state.validations(profile.id); track v.key) {
-                                                @if (!dismissed().has(v.key)) {
-                                                    <div class="validation-item">
-                                                        <ap-infobox
-                                                            [title]="v.title"
-                                                            [type]="v.type"
-                                                            [closable]="v.closable"
-                                                            [buttonLabel]="v.customizeProfileId ? 'Customize this profile' : ''"
-                                                            (buttonClicked)="v.customizeProfileId && openCustomization(v.customizeProfileId)"
-                                                            (closed)="dismiss(v.key)">
-                                                            {{ v.message }}
-                                                        </ap-infobox>
-                                                    </div>
-                                                }
-                                            }
-                                            <app-post-preview [profile]="profile"></app-post-preview>
-                                        </div>
-                                    }
-                                </div>
-                            }
-                        </div>
-                    }
+                                                <span class="issue-detail">{{ g.profiles.length === 1 ? '1 post' : g.profiles.length + ' posts' }} · {{ g.detail }}@if (g.type === 'info') { · Won't block publishing }</span>
+                                            </span>
+                                        </span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
             }
+
+            <div class="preview-list">
+                @if (state.selectedProfiles().length === 0) {
+                    <p class="empty">Hey 👋 ! Select a profile and start adding content in the left panel to start.</p>
+                }
+                @for (p of state.selectedProfiles(); track p.id) {
+                    <div class="service" [id]="'pcard-' + p.id" [class.landed]="landedId() === p.id">
+                        <div class="upper">
+                            <div class="net">
+                                <ap-symbol [symbolId]="rules[p.network].symbol" size="sm" [color]="rules[p.network].color"></ap-symbol>
+                                <p class="net-name">{{ serviceName[p.network] }}</p>
+                            </div>
+                            <div class="labels">
+                                @if (state.isCustomized(p.id)) {
+                                    <ap-status color="blue" [dot]="true">Customized</ap-status>
+                                }
+                                @if (needsAttention(p.id)) {
+                                    <ap-status color="red" [dot]="true">Needs attention</ap-status>
+                                }
+                            </div>
+                            <ap-icon-button class="edit-btn" type="stroked" symbolId="pen" ariaLabel="Customize post"
+                                [apTooltip]="'Customize post'" apTooltipPosition="left" [apTooltipShowDelay]="200"
+                                (onClick)="edit(p.id)"></ap-icon-button>
+                        </div>
+                        <app-post-preview [profile]="p"></app-post-preview>
+                    </div>
+                }
+            </div>
         </aside>
     `,
     styles: [`
-        :host { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-        .preview-panel {
-            display: flex; flex-direction: column;
-            flex: 1; min-height: 0; min-width: 0;
-            background: var(--ref-color-grey-bg); overflow: hidden;
-        }
-        .status-bar {
-            display: flex; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-xxs) var(--ref-spacing-sm); align-items: center;
-            background: var(--ref-color-grey-bg); border-bottom: 1px solid var(--ref-color-grey-20);
-            flex-shrink: 0;
-            /* Stays put while the preview list scrolls — it is the only way back to a problem. */
-            position: sticky; top: 0; z-index: 3;
-        }
-        .status {
-            display: flex; align-items: center; gap: var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); font-weight: var(--sys-text-style-caption-weight);
-            &.ready { color: var(--sys-text-color-light); }
-            &.warn  { color: var(--ref-color-orange-100); }
-            &.err   { color: var(--ref-color-red-100); }
-        }
-        button.status.clickable {
-            background: none; border: none; cursor: pointer;
-            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-radius: var(--sys-border-radius-sm);
-            font-family: var(--ref-font-family); font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight);
-            transition: background 0.15s;
-            &.err { color: var(--ref-color-red-100);    &:hover, &:focus-visible { background: var(--ref-color-red-10); } }
-            &.warn { color: var(--ref-color-orange-100); &:hover, &:focus-visible { background: var(--ref-color-orange-10); } }
-            &.hidden-count { color: var(--sys-text-color-light); &:hover, &:focus-visible { background: var(--ref-color-grey-05); } }
-        }
+        :host { display: flex; flex-direction: column; min-height: 0; flex: 1; min-width: 0; }
+        .preview-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; background: var(--ref-color-grey-bg); overflow: hidden; }
 
-        /* The one high-impact moment on this screen: the post breaking a network rule.
-           One shared entrance, applied to every validation the same way. */
-        @keyframes validationIn {
-            from { opacity: 0; transform: translateY(-4px); }
-            to   { opacity: 1; transform: none; }
+        /* Prod: 510px title row, 24px above, 16px below. */
+        .title-row {
+            flex-shrink: 0; display: flex; align-items: center; gap: var(--ref-spacing-xxs);
+            width: 100%; max-width: 510px; margin: 0 auto; padding: var(--ref-spacing-md) var(--ref-spacing-sm) var(--ref-spacing-sm); box-sizing: border-box;
         }
-        .empty-state {
-            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: var(--ref-spacing-xs); padding: var(--ref-spacing-md); text-align: center;
-            p { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); margin: 0; line-height: var(--sys-text-style-caption-line-height); }
+        .title { margin: 0; font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight); line-height: var(--ref-spacing-md); color: var(--sys-text-color-default); }
+        .customized-count { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--ref-color-electric-blue-150); }
+        .sep { color: var(--ref-color-grey-40); margin-right: var(--ref-spacing-xxs); }
+
+        /* Issue panel: 500px, 8px above, 24px below; stays put while the cards scroll. */
+        .issue-lane { flex-shrink: 0; padding: 0 var(--ref-spacing-sm); }
+        .issue-panel {
+            max-width: 500px; margin: var(--ref-spacing-xxs) auto var(--ref-spacing-md);
+            background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg); overflow: hidden;
         }
-        .previews-list {
-            flex: 1; min-height: 0; overflow-y: auto; background: var(--ref-color-grey-bg);
+        .panel-header {
+            display: flex; align-items: center; gap: var(--ref-spacing-xxs); width: 100%;
+            padding: var(--ref-spacing-xs); border: none; cursor: pointer; text-align: left; font-family: var(--ref-font-family);
+            background: var(--ref-color-red-10);
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: -2px; }
+        }
+        .issue-panel[data-severity='warning'] .panel-header { background: var(--ref-color-tag-orange-10); }
+        .issue-panel[data-severity='info'] .panel-header { background: var(--ref-color-electric-blue-05); }
+        .sev-warning { color: var(--ref-color-tag-orange-150); }
+        .sev-info { color: var(--ref-color-electric-blue-100); }
+        .panel-counts { flex: 1; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+        .dot-sep { margin: 0 var(--ref-spacing-xxs); }
+        .panel-body { max-height: 30vh; overflow-y: auto; }
+        .issue-row {
+            display: flex; align-items: flex-start; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
+            & + .issue-row { border-top: 1px solid var(--ref-color-grey-20); }
+            &:hover { background: var(--ref-color-grey-05); }
+        }
+        .issue-stack { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        .issue-headline {
+            display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-xxs);
+            padding: 0; border: none; background: none; cursor: pointer; text-align: left; font-family: var(--ref-font-family);
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
+        }
+        .issue-title { font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height); color: var(--sys-text-color-default); }
+        .issue-facts { display: flex; align-items: center; gap: var(--ref-spacing-xxs); min-height: var(--ref-spacing-md); }
+        .issue-detail { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
+
+        /* Cards: 500px, centred, 24px apart. */
+        .preview-list {
+            flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth;
             display: flex; flex-direction: column; align-items: center;
-            scroll-behavior: smooth; padding-bottom: var(--ref-spacing-md);
+            padding: 2px var(--ref-spacing-sm) var(--ref-spacing-md); /* 2px: room for the landed outline. */
         }
-        .network-section { width: 100%; max-width: 500px; padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0; }
-        button.network-header {
-            display: flex; align-items: center; justify-content: space-between;
-            width: 100%; padding: 0 0 var(--ref-spacing-xs);
-            background: none; border: none; cursor: pointer; font-family: var(--ref-font-family);
-            border-radius: var(--sys-border-radius-sm);
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); outline-offset: 2px; }
+        .empty { max-width: 500px; margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--ref-spacing-md); color: var(--sys-text-color-default); }
+        .service {
+            width: 100%; max-width: 500px; margin-bottom: var(--ref-spacing-md); border-radius: var(--sys-border-radius-lg);
+            outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--ref-animation-short, 150ms);
+            scroll-margin-top: var(--ref-spacing-xs);
+            &:last-child { margin-bottom: 0; }
+            &.landed { outline-color: var(--ref-color-electric-blue-100); }
         }
-        .network-title { display: flex; align-items: center; gap: var(--ref-spacing-xxs); font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
-        .network-right { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
-        .posts-count { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); }
-        /* Kept hand-built: Badge is blue/orange only and Status renders a pill, not a bare dot. */
-        .net-error-dot {
-            width: var(--ref-spacing-xxs); height: var(--ref-spacing-xxs); border-radius: 50%;
-            background: var(--ref-color-red-100); flex-shrink: 0;
-        }
-
-        .preview-cards { padding: 0 0 var(--ref-spacing-sm); }
-        .preview-card-wrapper {
-            margin-bottom: var(--ref-spacing-xxs); scroll-margin-top: var(--ref-spacing-xs); border-radius: var(--sys-border-radius-md);
-            &.is-customized {
-                background: var(--ref-color-electric-blue-05);
-                border-radius: var(--sys-border-radius-lg);
-                padding: 0 var(--ref-spacing-xxs) var(--ref-spacing-xxs);
-                margin-left: calc(-1 * var(--ref-spacing-xxs)); margin-right: calc(-1 * var(--ref-spacing-xxs));
-                margin-bottom: var(--ref-spacing-xxxs);
-            }
-        }
-
-        /* Customize bar */
-        .customize-bar {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxs) 0;
-            &.is-customized {
-                background: var(--ref-color-electric-blue-10);
-                border-radius: var(--sys-border-radius-lg) var(--sys-border-radius-lg) 0 0;
-                padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
-            }
-        }
-
-        /* Infoboxes */
-        .validation-item {
-            margin-bottom: var(--ref-spacing-xxxs);
-            animation: validationIn var(--ref-animation-short, 150ms) ease-out both;
-        }
-
+        /* Prod: 40px label row, network on the left, statuses then the pencil on the right. */
+        .upper { display: flex; align-items: center; gap: var(--ref-spacing-xxs); height: 40px; }
+        .net { display: flex; align-items: center; flex: 1; min-width: 0; }
+        .net-name { margin: 0; padding-left: var(--ref-spacing-xxs); font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--ref-spacing-md); color: var(--sys-text-color-default); }
+        .labels { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
     `],
 })
 export class PreviewPanelComponent {
     state = inject(ComposeStateService);
     private el = inject(ElementRef);
+    private dialog = inject(MatDialog);
 
     readonly rules = NETWORK_RULES;
-    networks = computed(() => PREVIEW_ORDER.filter(n => this.state.profilesByNetwork()[n].length > 0));
-    /** Selected profiles in preview order: the order "jump to first" walks. */
-    private ordered = computed(() => PREVIEW_ORDER.flatMap(n => this.state.profilesByNetwork()[n]));
+    readonly serviceName = SERVICE_NAME;
 
-    expanded = signal<Record<Network, boolean>>({ facebook: true, instagram: true, linkedin: true, twitter: true });
-    setExpanded(n: Network, open: boolean): void { this.expanded.update(e => ({ ...e, [n]: open })); }
+    panelOpen = signal(true);
+    landedId = signal<string | null>(null);
+    /** Which profile each issue row last landed on, to cycle through them. */
+    cycle = signal<Record<string, number>>({});
+    /** "Don't show this again" in the customize confirmation; lasts for the session. */
+    private skipConfirm = signal(false);
 
-    hasErrors(n: Network): boolean {
-        return this.state.profilesByNetwork()[n].some(p => this.state.profileHasError(p.id));
-    }
-
-    // Only non-blocking validations are closable, so dismissing never hides an error.
-    dismissed = signal(new Set<string>());
-    emptySet(): Set<string> { return new Set(); }
-    dismiss(key: string): void { this.dismissed.update(s => new Set([...s, key])); }
-
-    private visibleTips = computed(() => {
-        const d = this.dismissed();
-        return this.ordered().map(p => ({ id: p.id, tips: this.state.validations(p.id).filter(v => v.type !== 'error' && !d.has(v.key)) }));
+    issueGroups = computed<IssueGroup[]>(() => {
+        const groups = new Map<string, IssueGroup>();
+        for (const p of this.state.selectedProfiles()) {
+            for (const v of this.state.validations(p.id)) {
+                const key = `${v.kind}-${p.network}`;
+                const g = groups.get(key) ?? { key, type: v.type, title: v.title, detail: v.detail, profiles: [], avatars: [] };
+                g.profiles.push(p);
+                g.avatars.push({ username: p.name, network: p.network, caption: SERVICE_NAME[p.network] });
+                groups.set(key, g);
+            }
+        }
+        return [...groups.values()].sort((a, b) => SEVERITY_ORDER.indexOf(a.type) - SEVERITY_ORDER.indexOf(b.type));
     });
 
-    dismissedCount = computed(() => {
-        const d = this.dismissed();
-        return this.ordered().flatMap(p => this.state.validations(p.id)).filter(v => d.has(v.key)).length;
+    topSeverity = computed(() => this.issueGroups()[0]?.type ?? 'info');
+
+    /** Prod counts errors and warnings ("2 errors • 1 warning"); tips are a proto addition (D2). */
+    countSegments = computed(() => {
+        const count = (t: Validation['type']) => this.issueGroups().filter(g => g.type === t).length;
+        const seg = (n: number, one: string, many: string) => n === 0 ? [] : [n === 1 ? `1 ${one}` : `${n} ${many}`];
+        return [...seg(count('error'), 'error', 'errors'), ...seg(count('warning'), 'warning', 'warnings'), ...seg(count('info'), 'tip', 'tips')];
     });
-    warnCount = computed(() => this.visibleTips().reduce((n, p) => n + p.tips.length, 0));
-    errCount = computed(() => this.state.blockingErrors().length);
-    okCount = computed(() => Math.max(0, this.state.selectedProfiles().length - this.errCount()));
 
     constructor() {
-        // The footer CTA asks us to walk the user to the first blocking error.
+        // The footer "n to fix" button walks to the first blocking error.
         effect(() => {
             if (this.state.reviewErrorsRequested() === 0) return;
-            this.scrollToFirstError();
+            // untracked: land() reads and writes cycle(), which must not re-run this effect.
+            untracked(() => {
+                const first = this.issueGroups().find(g => g.type === 'error');
+                if (first) this.land(first);
+            });
         });
     }
 
-    /** Open customization in compose panel and keep the preview card in view. */
-    openCustomization(profileId: string): void {
-        this.state.openCustomization(profileId);
-        setTimeout(() => this.el.nativeElement.querySelector(`#pcard-${profileId}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
+    needsAttention(profileId: string): boolean {
+        return this.state.validations(profileId).some(v => v.type !== 'info');
     }
 
-    scrollToFirstWarning(): void {
-        const id = this.visibleTips().find(p => p.tips.length > 0)?.id;
-        if (id) this.scrollToCard(id);
+    severitySymbol(t: Validation['type']): string {
+        return t === 'error' ? 'error-fill' : t === 'warning' ? 'warning-fill' : 'info';
     }
 
-    scrollToFirstError(): void {
-        const id = this.ordered().find(p => this.state.profileHasError(p.id))?.id;
-        if (id) this.scrollToCard(id);
+    severityColor(t: Validation['type']): string {
+        // ap-symbol has no orange or blue: those two inherit the colour set by .sev-* below.
+        return t === 'error' ? 'red' : '';
     }
 
-    private scrollToCard(profileId: string): void {
-        this.setExpanded(this.state.profileNetwork(profileId), true);
-        setTimeout(() => this.el.nativeElement.querySelector(`#pcard-${profileId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    /** Scroll to the next affected card and outline it; repeated clicks cycle through the profiles. */
+    land(g: IssueGroup): void {
+        const prev = this.cycle()[g.key];
+        const i = prev === undefined ? 0 : (prev + 1) % g.profiles.length;
+        this.cycle.update(c => ({ ...c, [g.key]: i }));
+        const id = g.profiles[i].id;
+        this.landedId.set(id);
+        setTimeout(() => this.el.nativeElement.querySelector(`#pcard-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+        setTimeout(() => { if (this.landedId() === id) this.landedId.set(null); }, 2000);
+    }
+
+    /** Pencil: an already customized profile opens straight away, otherwise prod's confirmation first. */
+    edit(profileId: string): void {
+        if (this.state.isCustomized(profileId) || this.skipConfirm()) {
+            this.state.openCustomization(profileId);
+            return;
+        }
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: {} }, CustomizeConfirmModalComponent)
+            .afterClosed().subscribe((r?: CustomizeConfirmResult) => {
+                if (!r?.confirmed) return;
+                if (r.dontShowAgain) this.skipConfirm.set(true);
+                this.state.openCustomization(profileId);
+            });
     }
 }

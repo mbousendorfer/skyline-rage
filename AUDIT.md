@@ -233,6 +233,24 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
 - Écart visible restant, pour le lot 3 : la carte Facebook affiche Post/Reel/Story et « Video title » sans vidéo,
   ce que la beta ne fait pas. Également au lot 3 : Poll LinkedIn (absent du store), parité fine des options.
 
+**2d fait** (colonne d'aperçu, relevée sur la beta) :
+- Titre « Social Media Preview » + « | n customized post(s) » ; panneau d'issues 500px (en-tête red-10 / tag-orange-10,
+  « 1 error • 2 warnings », lignes groupées par type d'issue : titre, avatars, « n posts · détail ») ; cliquer une
+  ligne fait défiler jusqu'à la carte et l'entoure en bleu, les clics suivants parcourent les profils (« 1 / 2 »).
+  Le bouton « n to fix » du footer arrive sur la première erreur.
+- Une carte par profil, dans l'ordre de sélection : réseau (« Facebook », « Linkedin », « Twitter » comme en prod),
+  statuts « Customized » / « Needs attention », crayon « Customize post ». Bordure de carte neutre (la prod l'est
+  aussi en mode statut).
+- Crayon : modale prod « You are about to customize a post » (Cancel ne crée rien ; « Don't show this again » vaut
+  pour la session) ; un profil déjà personnalisé s'ouvre directement. L'édition reste dans l'onglet central.
+- Titres d'issues = wording prod (« Post is too long », « Image ratio isn't the recommended one », détails
+  « 870 characters, limit is 280 »). Les 3 conseils inventés (D2) restent, en « tips » non bloquants.
+- Retiré (validé par Matthieu) : barre « ready / warnings / errors », bandeau « Edit customization », infobox dans les
+  aperçus. Retiré aussi parce que la prod ne l'a pas : regroupement repliable par réseau avec « n post(s) », ordre
+  fixe FB/LI/IG/X, masquage des warnings.
+- Non repris : lien « Why is that? » (cible inconnue).
+- Bug DS repéré : `ap-avatar` avec réseau Instagram rend un symbole vide (`instagram-official` absent de ui-symbol 21.0.6).
+
 ---
 
 ## 4. Lots

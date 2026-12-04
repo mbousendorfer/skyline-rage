@@ -9,10 +9,9 @@
    ───────────────────────────────────────────────────────────────────── */
 .fb-card, .li-card, .ig-card, .x-card {
     border: 1px solid var(--ref-color-grey-20);
-    border-radius: var(--sys-border-radius-md); overflow: hidden; background: var(--ref-color-white);
+    /* Prod: the border stays neutral; the "Needs attention" status carries the issue. */
+    border-radius: var(--sys-border-radius-lg); overflow: hidden; background: var(--ref-color-white);
     font-family: var(--net-font-family);
-    transition: border-color var(--ref-animation-short, 150ms) ease-out;
-    &.has-error { border-color: var(--ref-color-red-60); }
 }
 /* Not interactive yet — do not fake the affordance. */
 .net-more { margin-left: auto; flex-shrink: 0; }

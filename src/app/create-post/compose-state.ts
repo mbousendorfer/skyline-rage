@@ -43,12 +43,13 @@ export interface Customization {
 
 export interface Validation {
     key: string;
+    /** Issue type, shared by every profile that has it: the issue panel groups on it. */
+    kind: string;
     type: 'error' | 'warning' | 'info';
+    /** Prod wording (publishing-composer.validation.<KIND>.title). */
     title: string;
-    message: string;
-    closable: boolean;
-    /** If set, the infobox offers to customize this profile. */
-    customizeProfileId?: string;
+    /** Short fact line, prod style ("2,350 characters, limit is 280"). */
+    detail: string;
 }
 
 const isLandscape = (m: MediaItem) => m.width / m.height > 1.1;
@@ -321,45 +322,23 @@ export class ComposeStateService {
 
     private buildValidations(profile: Profile): Validation[] {
         const id = profile.id;
-        const text = this.getDisplayText(id);
-        const len = text.length;
-        const max = NETWORK_RULES[profile.network].captionMax;
-        const landscape = this.getDisplayMedia(id).some(isLandscape);
+        const n = profile.network;
+        const len = this.getDisplayText(id).length;
+        const max = NETWORK_RULES[n].captionMax;
+        const fmt = (v: number) => v.toLocaleString('en-US');
+        const wide = this.getDisplayMedia(id).find(isLandscape);
         const out: Validation[] = [];
-        const tooLong = (title: string, tail = ' to publish, or customize this profile with a shorter version.'): Validation => ({
-            key: `${profile.network}-${id}-too-long`, type: 'error', closable: false, customizeProfileId: id,
-            title: `${title} (${len.toLocaleString()}/${max.toLocaleString()})`,
-            message: `Trim ${(len - max).toLocaleString()} characters${tail}`,
-        });
-        switch (profile.network) {
-            case 'facebook':
-                if (landscape) out.push({ key: `fb-${id}-landscape`, type: 'warning', closable: true,
-                    title: 'Image will be auto-cropped',
-                    message: 'Your media is 16:9 landscape. Facebook Feed crops to 1.91:1 — the left and right edges will be trimmed. Upload a 1.91:1 or square image for full control.' });
-                if (len > max) out.push(tooLong('Caption too long'));
-                break;
-            case 'linkedin':
-                if (len > 700 && len <= max) out.push({ key: `li-${id}-see-more`, type: 'info', closable: true, customizeProfileId: id,
-                    title: 'Text will be collapsed',
-                    message: 'LinkedIn shows only the first ~700 characters before a "see more" button. Move your key message to the opening lines — or customize this profile.' });
-                if (len > max) out.push(tooLong('Post too long'));
-                break;
-            case 'instagram':
-                if (landscape) out.push({ key: `ig-${id}-aspect-ratio`, type: 'warning', closable: true,
-                    title: 'Image will be cropped to square',
-                    message: 'Your media is 16:9 landscape. Instagram auto-crops to 1:1 in the feed. Upload a 1:1 or 4:5 portrait image for best reach.' });
-                if (len > 125 && len <= max) out.push({ key: `ig-${id}-truncated`, type: 'info', closable: true, customizeProfileId: id,
-                    title: 'Caption will be truncated in feed',
-                    message: `Only the first 125 characters show before a "more" button. Your caption is ${len} characters — lead with your hook, or customize for Instagram.` });
-                if (len > max) out.push(tooLong('Caption too long'));
-                break;
-            case 'twitter':
-                if (len > 100 && len <= max) out.push({ key: `x-${id}-length`, type: 'info', closable: true, customizeProfileId: id,
-                    title: 'Tip: shorter tweets get more engagement',
-                    message: 'Tweets under 100 characters typically get more retweets and replies. Consider trimming, or customize X with a punchier version.' });
-                if (len > max) out.push(tooLong('Tweet too long', ', split into a thread, or customize this profile with a shorter version.'));
-                break;
-        }
+        const add = (kind: string, type: Validation['type'], title: string, detail: string) =>
+            out.push({ key: `${kind}-${n}-${id}`, kind, type, title, detail });
+        if (len > max) add('CHAR_LIMIT_REACHED', 'error', 'Post is too long', `${fmt(len)} characters, limit is ${fmt(max)}`);
+        // Prod wording for the ratio warning; the recommended ratios are the proto's.
+        const ratio = wide ? `${(wide.width / wide.height).toFixed(2)}:1` : '';
+        if (wide && n === 'facebook') add('IMAGE_RECOMMENDED_RATIO', 'warning', "Image ratio isn't the recommended one", `${ratio}, recommended is 1.91:1`);
+        if (wide && n === 'instagram') add('IMAGE_RECOMMENDED_RATIO', 'warning', "Image ratio isn't the recommended one", `${ratio}, recommended is 1:1 or 4:5`);
+        // D2: tips invented by the proto, kept as additions (prod has no "info" issues).
+        if (n === 'linkedin' && len > 700 && len <= max) add('LI_SEE_MORE', 'info', 'Text will be collapsed', 'LinkedIn shows about 700 characters before "see more"');
+        if (n === 'instagram' && len > 125 && len <= max) add('IG_TRUNCATED', 'info', 'Caption will be truncated in the feed', `${fmt(len)} characters, the first 125 show before "more"`);
+        if (n === 'twitter' && len > 100 && len <= max) add('X_LENGTH', 'info', 'Shorter posts get more engagement', `${fmt(len)} characters, under 100 performs best`);
         return out;
     }
 

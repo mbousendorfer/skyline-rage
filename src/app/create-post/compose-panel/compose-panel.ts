@@ -76,7 +76,7 @@ import { PostEditorComponent } from './post-editor';
         :host { display: flex; flex: 1; min-width: 0; min-height: 0; max-width: 50%; }
         .compose-panel {
             display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0;
-            background: var(--ref-color-white);
+            background: var(--ref-color-grey-bg); /* Prod: composer body is grey-bg, the blocks are white. */
             border-right: 1px solid var(--ref-color-grey-20);
             overflow: hidden;
         }
