@@ -206,6 +206,26 @@ Lot 2 découpé en commits vérifiés : **2a** correctifs indépendants de la mi
 U21-U24, U7, suppression média sans undo D6) ; **2b** shell + colonne centrale ; **2c** sélecteur de profils ;
 **2d** colonne d'aperçu ; **2e** footer (D1, D7) + fermeture (U6).
 
+Référence complétée par une capture de la beta (app.beta, 1440×900, lecture seule, rien enregistré).
+
+**2b fait** (colonne centrale) :
+- Ordre prod : « Your Post » (h2, 18/700) ; sous-titre « Changes made below will only be applied to non customized
+  posts » dès qu'une personnalisation existe ; éditeur + bandeau de compteurs détaché (radius 8 8 0 0 / 0 0 8 8,
+  fond grey-05) ; toggle « This is a draft » sous l'éditeur, à droite ; carte Media (zone pointillée « Drag & drop
+  files anywhere » + « Browse files » qui ouvre le menu d'upload existant) ; une carte « <Réseau> options » par
+  réseau, en-tête blanc 16px de padding, lignes titre + sous-titre + contrôle à droite. Wording copié de `en.json`.
+- Seule divergence structurelle : les onglets Base post / Customized posts en tête de colonne.
+- Retiré (absent en prod) : titre « Compose your post », h4 « Base post », bloc « Network options » et son texte,
+  bandeau d'onglets jaune en mode brouillon, en-têtes d'options teintés.
+- D9 : Boost Post, Targeting (FB, LinkedIn) et X (Twitter) card désactivés + tooltip « Not available in this
+  prototype ». Les audiences LinkedIn inventées (Add industry…) remplacées par la ligne prod « Targeting options ».
+- Outils morts de l'éditeur (emoji, lieu, hashtag, variable, Writing Assistant) désactivés + même tooltip jusqu'au lot 4.
+- Écarts tokens : bordures grey-20 (D5) là où la prod et l'accordéon DS sont en grey-10.
+- Le toggle brouillon n'existe que sur l'onglet Base post ; le footer reflète l'état brouillon sur les deux onglets.
+- a11y : tous les toggles ont un nom accessible. `ap-toggle` ne transmet pas `aria-label` à son input (bug DS,
+  v21.1.17) : on passe par `aria-labelledby` vers le titre de la ligne.
+- Reporté au lot 3 : Poll LinkedIn (absent du store), parité fine des options par réseau.
+
 ---
 
 ## 4. Lots

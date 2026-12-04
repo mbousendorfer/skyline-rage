@@ -23,14 +23,18 @@ import { Network, NETWORK_RULES } from '../network-rules';
                 [placeholder]="placeholder()">
             </textarea>
             <div class="editor-toolbar">
-                <div class="toolbar-icons">
-                    <ap-icon-button symbolId="emoji" ariaLabel="Add emoji" type="flat" [apTooltip]="'Add an emoji'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"></ap-icon-button>
-                    <ap-icon-button symbolId="pin" ariaLabel="Location" type="flat" [apTooltip]="'Tag a location'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"></ap-icon-button>
-                    <ap-icon-button symbolId="hashtag" ariaLabel="Hashtag" type="flat" [apTooltip]="'Add hashtags'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"></ap-icon-button>
-                    <ap-icon-button symbolId="variable" ariaLabel="Variable" type="flat" [apTooltip]="'Insert a variable'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"></ap-icon-button>
+                <!-- Dead until the editor lot: disabled, the wrapper carries the tooltip. -->
+                <div class="toolbar-icons" [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
+                    <ap-icon-button symbolId="emoji" ariaLabel="Add emoji" type="flat" [disabled]="true"></ap-icon-button>
+                    <ap-icon-button symbolId="pin" ariaLabel="Location" type="flat" [disabled]="true"></ap-icon-button>
+                    <ap-icon-button symbolId="hashtag" ariaLabel="Hashtag" type="flat" [disabled]="true"></ap-icon-button>
+                    <ap-icon-button symbolId="variable" ariaLabel="Variable" type="flat" [disabled]="true"></ap-icon-button>
                 </div>
-                <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left">Writing Assistant</ap-button>
+                <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
+                    <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left" [disabled]="true">Writing Assistant</ap-button>
+                </span>
             </div>
+        </div>
             <div class="editor-footer">
                 @for (c of counters(); track c.symbol) {
                     <span class="ap-textarea-counter" [class.warning]="c.level === 'warning'" [class.error]="c.level === 'error'"
@@ -40,17 +44,19 @@ import { Network, NETWORK_RULES } from '../network-rules';
                     </span>
                 }
             </div>
-        </div>
     `,
     styles: [`
         :host { display: block; }
+        /* Prod: the editor box and the counters strip are two stacked blocks,
+           rounded 8 8 0 0 and 0 0 8 8. */
         .text-editor {
-            border: 1px solid var(--comp-input-border-default-color); border-radius: var(--comp-input-border-radius); overflow: hidden;
+            border: 1px solid var(--comp-input-border-default-color);
+            border-radius: var(--sys-border-radius-lg) var(--sys-border-radius-lg) 0 0;
             background: var(--comp-input-fill-color); transition: border-color 0.15s;
             &:hover:not(.focused) { border-color: var(--comp-input-border-hover-color); }
             &.focused { border-color: var(--comp-input-border-focused-color); }
-            /* apAutosize grows the field with its content; 96px is just the floor. */
-            textarea { min-height: 96px; }
+            /* apAutosize grows the field with its content; this is just the floor. */
+            textarea { min-height: 144px; }
         }
         .post-textarea {
             width: 100%; padding: var(--ref-spacing-xxs) var(--comp-input-padding-horizontal); border: none; outline: none; resize: none;
@@ -62,8 +68,7 @@ import { Network, NETWORK_RULES } from '../network-rules';
         }
         .editor-toolbar {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-top: 1px solid var(--ref-color-grey-20);
-            background: var(--ref-color-white);
+            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs);
         }
         .toolbar-icons { display: flex; }
         /* Per-network counters. Typography + warning/error colours come from the DS
@@ -71,7 +76,9 @@ import { Network, NETWORK_RULES } from '../network-rules';
            and the network icon, which that class does not cover. */
         .editor-footer {
             display: flex; align-items: center; gap: var(--ref-spacing-xs);
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); border-top: 1px solid var(--ref-color-grey-20);
+            padding: var(--ref-spacing-xxs);
+            border: 1px solid var(--ref-color-grey-20); border-top: none;
+            border-radius: 0 0 var(--sys-border-radius-lg) var(--sys-border-radius-lg);
             background: var(--ref-color-grey-05);
         }
         .ap-textarea-counter {

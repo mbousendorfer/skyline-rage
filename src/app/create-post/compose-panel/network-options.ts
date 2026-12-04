@@ -3,6 +3,7 @@ import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { SegmentedControlComponent, SegmentedControlOption } from '@agorapulse/ui-components/segmented-control';
 import { ToggleComponent } from '@agorapulse/ui-components/toggle';
+import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -19,7 +20,7 @@ import { TagModalComponent } from './tag-modal.component';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-network-options',
-    imports: [ButtonComponent, IconButtonComponent, SegmentedControlComponent, ToggleComponent, SymbolComponent, NgTemplateOutlet],
+    imports: [ButtonComponent, IconButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
     template: `
         @switch (network()) {
             @case ('facebook') {
@@ -35,30 +36,31 @@ import { TagModalComponent } from './tag-modal.component';
                         </div>
                     </div>
                 </div>
-                <div class="option-row">
-                    <div class="option-info"><span class="option-label">Boost this post</span><span class="option-hint">Text about what is post boosting</span></div>
-                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="ad" symbolPosition="left">Boost Post</ap-button>
+                <div class="option-row toggle-row">
+                    <div class="option-info"><span class="option-label">Boost this post</span><span class="option-hint">Sponsor this post to reach a wider audience</span></div>
+                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="ad" symbolPosition="left" [disabled]="true">Boost Post</ap-button></span>
                 </div>
                 <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
+                <ng-container *ngTemplateOutlet="targeting"></ng-container>
             }
             @case ('instagram') {
                 @let o = ig();
                 <ap-segmented-control [options]="postTypeOptions" [value]="o.postType" (valueChange)="set({ postType: asPostType($event) })"></ap-segmented-control>
                 <div class="option-row toggle-row">
-                    <div class="option-info"><span class="option-label">Publish via Mobile Notification</span><span class="option-hint">We'll send a push notification from our mobile app so the selected owner can complete the action from their smartphone.</span></div>
-                    <ap-toggle [name]="uid('igMobileNotif')" [checked]="o.mobileNotif" (change)="flag(\'mobileNotif\', $event)"></ap-toggle>
+                    <div class="option-info"><span class="option-label" [id]="uid('igMobileNotif') + '-label'">Publish via Mobile Notification</span><span class="option-hint">We'll send a push notification from our mobile app so the selected owner can complete the action from their smartphone.</span></div>
+                    <ap-toggle [name]="uid('igMobileNotif')" [aria-labelledby]="uid('igMobileNotif') + '-label'" [checked]="o.mobileNotif" (change)="flag(\'mobileNotif\', $event)"></ap-toggle>
                 </div>
                 @if (o.postType === 'reel') {
                     <div class="option-row toggle-row">
-                        <div class="option-info"><span class="option-label">Also share to Feed</span></div>
-                        <ap-toggle [name]="uid('igShareToFeed')" [checked]="o.shareToFeed" (change)="flag(\'shareToFeed\', $event)"></ap-toggle>
+                        <div class="option-info"><span class="option-label" [id]="uid('igShareToFeed') + '-label'">Also share to Feed</span></div>
+                        <ap-toggle [name]="uid('igShareToFeed')" [aria-labelledby]="uid('igShareToFeed') + '-label'" [checked]="o.shareToFeed" (change)="flag(\'shareToFeed\', $event)"></ap-toggle>
                     </div>
                 }
                 @if (o.postType !== 'story') {
                     <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
                     <div class="option-row toggle-row">
-                        <div class="option-info"><span class="option-label">PulseLink in Bio</span><span class="option-hint">Add a link to your content on your PulseLink</span></div>
-                        <ap-toggle [name]="uid('igPulseLink')" [checked]="o.pulseLink" (change)="flag(\'pulseLink\', $event)"></ap-toggle>
+                        <div class="option-info"><span class="option-label" [id]="uid('igPulseLink') + '-label'">PulseLink in Bio</span><span class="option-hint">Add a link to your content on your PulseLink</span></div>
+                        <ap-toggle [name]="uid('igPulseLink')" [aria-labelledby]="uid('igPulseLink') + '-label'" [checked]="o.pulseLink" (change)="flag(\'pulseLink\', $event)"></ap-toggle>
                     </div>
                     @if (o.postType === 'post') {
                         <div class="option-row action-row">
@@ -78,29 +80,25 @@ import { TagModalComponent } from './tag-modal.component';
             }
             @case ('linkedin') {
                 <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: li() }"></ng-container>
-                <div class="option-section-title">Target audience settings</div>
-                <div class="option-section-desc">Define the audience to display your post to</div>
-                <ap-button class="audience-btn" [config]="{style:'stroked',color:'grey'}" symbolId="plus" symbolPosition="left">Add industry</ap-button>
-                <ap-button class="audience-btn" [config]="{style:'stroked',color:'grey'}" symbolId="plus" symbolPosition="left">Add job function</ap-button>
-                <ap-button class="audience-btn" [config]="{style:'stroked',color:'grey'}" symbolId="plus" symbolPosition="left">Add seniority</ap-button>
+                <ng-container *ngTemplateOutlet="targeting"></ng-container>
             }
             @case ('twitter') {
                 @let o = x();
                 <div class="option-row toggle-row">
-                    <div class="option-info"><span class="option-label">X (Twitter) card</span><span class="option-hint">Post as an image instead of a X (Twitter) Card</span></div>
-                    <ap-toggle [name]="uid('xCard')" [checked]="o.card" (change)="flag(\'card\', $event)"></ap-toggle>
+                    <div class="option-info"><span class="option-label" [id]="uid('xCard') + '-label'">X (Twitter) card</span><span class="option-hint">Post as an image instead of a X (Twitter) Card</span></div>
+                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-toggle [name]="uid('xCard')" [aria-labelledby]="uid('xCard') + '-label'" [checked]="o.card" [disabled]="true"></ap-toggle></span>
                 </div>
                 <div class="option-row toggle-row">
-                    <div class="option-info"><span class="option-label">X (Twitter) Thread</span><span class="option-hint">Publish a thread attached to your post</span></div>
-                    <ap-toggle [name]="uid('xThread')" [checked]="o.thread" (change)="flag(\'thread\', $event)"></ap-toggle>
+                    <div class="option-info"><span class="option-label" [id]="uid('xThread') + '-label'">X (Twitter) thread</span><span class="option-hint">Publish a thread attached to your Post</span></div>
+                    <ap-toggle [name]="uid('xThread')" [aria-labelledby]="uid('xThread') + '-label'" [checked]="o.thread" (change)="flag(\'thread\', $event)"></ap-toggle>
                 </div>
             }
         }
 
         <ng-template #firstComment let-o>
             <div class="option-row toggle-row">
-                <div class="option-info"><span class="option-label">First comment</span><span class="option-hint">Publish a first comment with your post</span></div>
-                <ap-toggle [name]="uid('firstComment')" [checked]="o.firstComment" (change)="flag(\'firstComment\', $event)"></ap-toggle>
+                <div class="option-info"><span class="option-label" [id]="uid('firstComment') + '-label'">First comment</span><span class="option-hint">Publish a first comment with your post.</span></div>
+                <ap-toggle [name]="uid('firstComment')" [aria-labelledby]="uid('firstComment') + '-label'" [checked]="o.firstComment" (change)="flag(\'firstComment\', $event)"></ap-toggle>
             </div>
             @if (o.firstComment) {
                 <div class="first-comment-editor ap-textarea-field">
@@ -108,13 +106,20 @@ import { TagModalComponent } from './tag-modal.component';
                 </div>
             }
         </ng-template>
+
+        <ng-template #targeting>
+            <div class="option-row toggle-row">
+                <div class="option-info"><span class="option-label">Targeting options</span><span class="option-hint">Define your targeted audience</span></div>
+                <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="target" symbolPosition="left" [disabled]="true">Targeting</ap-button></span>
+            </div>
+        </ng-template>
     `,
     styles: [`
-        :host { display: block; padding: 0 0 var(--ref-spacing-xs); }
+        :host { display: block; }
         ap-segmented-control { display: block; padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0; }
         .option-row {
             display: flex; align-items: flex-start; justify-content: space-between;
-            padding: var(--ref-spacing-sm) var(--ref-spacing-xs); border-top: 1px solid var(--ref-color-grey-20); gap: var(--ref-spacing-sm);
+            padding: var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); gap: var(--ref-spacing-sm);
             &.toggle-row, &.action-row { align-items: center; }
         }
         .option-info { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
@@ -148,14 +153,6 @@ import { TagModalComponent } from './tag-modal.component';
             padding: var(--ref-spacing-xxxs); border-top: 1px solid var(--ref-color-grey-20);
             background: var(--ref-color-white);
         }
-        /* LinkedIn audience targeting */
-        .option-section-title {
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-xs) 0; font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height);
-            color: var(--sys-text-color-default);
-            border-top: 1px solid var(--ref-color-grey-20);
-        }
-        .option-section-desc { padding: 0 var(--ref-spacing-xs) var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); line-height: var(--sys-text-style-caption-line-height); }
-        .audience-btn { display: block; width: fit-content; margin: var(--ref-spacing-xxs) var(--ref-spacing-xs) 0; }
     `],
 })
 export class NetworkOptionsComponent {

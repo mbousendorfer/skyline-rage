@@ -1,3 +1,4 @@
+import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { ActionDropdownComponent, ActionDropdownItem, ActionDropdownTriggerDirective } from '@agorapulse/ui-components/action-dropdown';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
@@ -8,12 +9,13 @@ import { ComposeStateService } from '../compose-state';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    imports: [ActionDropdownComponent, ActionDropdownTriggerDirective, IconButtonComponent, SymbolComponent],
+    imports: [ButtonComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, IconButtonComponent, SymbolComponent],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
         <input #replaceInput type="file" accept="image/*,video/*" hidden (change)="onReplaceSelected($event)">
         <div class="ap-accordion" [class.collapsed]="!expanded()">
             <button type="button" class="ap-accordion-header" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+                <ap-symbol symbolId="image" size="sm" color="basic-grey"></ap-symbol>
                 <h4 class="ap-accordion-title">
                     Media
                     @if (!expanded() && state.mediaItems().length > 0) {
@@ -34,21 +36,24 @@ import { ComposeStateService } from '../compose-state';
                             <span>Drop files here</span>
                         </div>
                     }
-                    <div class="media-grid">
-                        <button class="add-media-btn" aria-label="Add media" [apActionDropdownTrigger]="uploadMenu">
-                            <ap-symbol symbolId="plus" size="sm" color="basic-grey"></ap-symbol>
-                        </button>
-                        <ap-action-dropdown #uploadMenu [items]="uploadMenuItems" (itemClick)="onUploadMenuAction($event)"></ap-action-dropdown>
-                        @for (item of state.mediaItems(); track item.id) {
-                            <div class="media-thumb">
-                                <img [src]="item.url" [alt]="'Media ' + ($index + 1)" />
-                                <div class="media-overlay">
-                                    <ap-icon-button class="media-overlay-btn" [apActionDropdownTrigger]="mediaMenu" type="flat" symbolId="more" ariaLabel="Media options"></ap-icon-button>
-                                    <ap-action-dropdown #mediaMenu [items]="mediaMenuItems" (itemClick)="onMediaMenuAction(item.id, $event)"></ap-action-dropdown>
-                                    <ap-icon-button class="media-overlay-btn" type="flat" symbolId="trash" ariaLabel="Remove media" (onClick)="state.removeMediaItem(item.id)"></ap-icon-button>
+                    @if (state.mediaItems().length > 0) {
+                        <div class="media-grid">
+                            @for (item of state.mediaItems(); track item.id) {
+                                <div class="media-thumb">
+                                    <img [src]="item.url" [alt]="'Media ' + ($index + 1)" />
+                                    <div class="media-overlay">
+                                        <ap-icon-button class="media-overlay-btn" [apActionDropdownTrigger]="mediaMenu" type="flat" symbolId="more" ariaLabel="Media options"></ap-icon-button>
+                                        <ap-action-dropdown #mediaMenu [items]="mediaMenuItems" (itemClick)="onMediaMenuAction(item.id, $event)"></ap-action-dropdown>
+                                        <ap-icon-button class="media-overlay-btn" type="flat" symbolId="trash" ariaLabel="Remove media" (onClick)="state.removeMediaItem(item.id)"></ap-icon-button>
+                                    </div>
                                 </div>
-                            </div>
-                        }
+                            }
+                        </div>
+                    }
+                    <div class="drop-hint">
+                        <span>Drag &amp; drop files anywhere</span>
+                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-up" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
+                        <ap-action-dropdown #uploadMenu [items]="uploadMenuItems" (itemClick)="onUploadMenuAction($event)"></ap-action-dropdown>
                     </div>
                 </div>
             }
@@ -56,20 +61,23 @@ import { ComposeStateService } from '../compose-state';
     `,
     styles: [`
         :host { display: block; }
+        /* D5: every border grey-20 (the DS accordion ships grey-10). */
+        .ap-accordion { border-color: var(--ref-color-grey-20); }
         /* The DS header is a <button> here so it is reachable and announces state. */
         button.ap-accordion-header {
             width: 100%; text-align: left; cursor: pointer;
             border: none; font-family: var(--ref-font-family);
+            /* Prod: white 50px header, 16px padding. */
+            background: var(--ref-color-white); padding: var(--ref-spacing-sm);
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); outline-offset: -2px; }
         }
         .ap-accordion-header .ap-accordion-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
         .section-count { font-size: var(--sys-text-style-caption-size); font-weight: var(--sys-text-style-caption-weight); color: var(--sys-text-color-light); }
         .media-grid { display: flex; gap: var(--ref-spacing-xxs); flex-wrap: wrap; }
-        .add-media-btn {
-            width: 96px; height: 96px; border: 2px dashed var(--ref-color-grey-20);
-            border-radius: var(--sys-border-radius-md); background: transparent; cursor: pointer;
-            display: flex; align-items: center; justify-content: center; transition: all 0.15s;
-            &:hover { background: var(--ref-color-grey-05); border-color: var(--ref-color-electric-blue-60); }
+        .drop-hint {
+            display: flex; flex-direction: column; align-items: center; gap: var(--ref-spacing-xs);
+            padding: var(--ref-spacing-md); border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md);
+            font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-light);
         }
         .media-thumb {
             position: relative; width: 96px; height: 96px; border-radius: var(--sys-border-radius-md); overflow: hidden;
@@ -109,7 +117,7 @@ export class MediaSectionComponent {
     private fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
     private replaceInput = viewChild.required<ElementRef<HTMLInputElement>>('replaceInput');
 
-    expanded = signal(this.state.mediaItems().length === 0);
+    expanded = signal(true);
     isDraggingOver = signal(false);
     private replaceTargetId: number | null = null;
 
