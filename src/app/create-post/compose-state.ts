@@ -2,6 +2,7 @@ import { SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thre
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { Network, NETWORK_RULES, NETWORKS } from './network-rules';
 import type { TaggedUser } from './compose-panel/tag-modal.component';
+import { MediaCrop, mediaIssues } from './media-rules';
 
 export interface Profile {
     id: string;
@@ -54,8 +55,6 @@ export interface Validation {
 export interface Label { id: string; name: string; }
 export interface LabelRule { id: string; name: string; labelIds: string[]; }
 
-const isLandscape =(m: MediaItem) => m.width / m.height > 1.1;
-
 export interface Collaborator {
     handle: string;
     name: string;
@@ -70,6 +69,17 @@ export interface MediaItem {
     /** Original height in pixels. */
     height: number;
     type: 'image' | 'video';
+    // ── Media lot (optional, additive) ──
+    /** File name, mime type and size of an uploaded file; seed media have none. */
+    name?: string;
+    mime?: string;
+    sizeBytes?: number;
+    /** Video duration, read from the file's metadata. */
+    durationSec?: number;
+    alt?: string;
+    crop?: MediaCrop;
+    /** Present while the (simulated) upload runs; removed when done. */
+    upload?: { progress: number };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -202,6 +212,47 @@ export class ComposeStateService {
         );
     }
 
+    // ── Media lot (MEDIA.md): target = null for the base, else a profile id ──
+    /** Media rules of one profile, on its effective media and format. Read by buildValidations and the thumbnails. */
+    mediaIssuesFor(profileId: string) {
+        const n = this.profileNetwork(profileId);
+        const o = this.optionsFor(n, profileId) as Partial<InstagramOptions>;
+        return mediaIssues(n, this.getDisplayMedia(profileId), { postType: o.postType, mobileNotif: o.mobileNotif });
+    }
+
+    mediaOf(target: string | null): MediaItem[] {
+        return target === null ? this.mediaItems() : (this.getCustomization(target)?.mediaItems ?? []);
+    }
+
+    private setMediaOf(target: string | null, list: MediaItem[]): void {
+        if (target === null) this.mediaItems.set(list);
+        else this.customizations.update(cs => cs.map(c => (c.profileId === target ? { ...c, mediaItems: list } : c)));
+    }
+
+    reorderMedia(target: string | null, from: number, to: number): void {
+        const list = [...this.mediaOf(target)];
+        if (from === to || !list[from] || to < 0 || to >= list.length) return;
+        list.splice(to, 0, ...list.splice(from, 1));
+        this.setMediaOf(target, list);
+    }
+
+    updateMedia(target: string | null, id: number, patch: Partial<MediaItem>): void {
+        this.setMediaOf(target, this.mediaOf(target).map(m => (m.id === id ? { ...m, ...patch } : m)));
+    }
+
+    /** Q1 of MEDIA.md: immediate, with an Undo that puts it back at its place (alt text and crop included). */
+    removeMedia(target: string | null, id: number): void {
+        const list = this.mediaOf(target);
+        const index = list.findIndex(m => m.id === id);
+        if (index === -1) return;
+        const removed = list[index];
+        this.setMediaOf(target, list.filter(m => m.id !== id));
+        this.offerUndo(removed.type === 'video' ? 'Video deleted' : 'Image deleted', () => {
+            const now = this.mediaOf(target);
+            this.setMediaOf(target, [...now.slice(0, index), removed, ...now.slice(index)]);
+        });
+    }
+
     // ── Network options ──────────────────────────────────────────────────────
     private baseOptionsCopy(profileId: string): NetworkOptions[Network] {
         return structuredClone(this.networkOptions()[this.profileNetwork(profileId)]);
@@ -294,8 +345,8 @@ export class ComposeStateService {
      * Single source of truth for what is publishable: the compose panel, the preview
      * panel and the footer CTA all read it. Built from the effective state of each
      * profile (its customization, else the base).
-     * Proto additions (D2 b, not prod rules): the landscape crop warnings and the
-     * LinkedIn 700 / Instagram 125 / X 100 tips.
+     * Proto additions (D2 b, not prod rules): the LinkedIn 700 / Instagram 125 / X 100 tips.
+     * Media rules come from media-rules.ts (prod; Q2 of MEDIA.md removed the invented landscape warnings).
      */
     private validationMap = computed(() =>
         new Map(this.selectedProfiles().map(p => [p.id, this.buildValidations(p)]))
@@ -320,15 +371,11 @@ export class ComposeStateService {
         const len = this.getDisplayText(id).length;
         const max = NETWORK_RULES[n].captionMax;
         const fmt = (v: number) => v.toLocaleString('en-US');
-        const wide = this.getDisplayMedia(id).find(isLandscape);
         const out: Validation[] = [];
         const add = (kind: string, type: Validation['type'], title: string, detail: string) =>
             out.push({ key: `${kind}-${n}-${id}`, kind, type, title, detail });
         if (len > max) add('CHAR_LIMIT_REACHED', 'error', 'Post is too long', `${fmt(len)} characters, limit is ${fmt(max)}`);
-        // Prod wording for the ratio warning; the recommended ratios are the proto's.
-        const ratio = wide ? `${(wide.width / wide.height).toFixed(2)}:1` : '';
-        if (wide && n === 'facebook') add('IMAGE_RECOMMENDED_RATIO', 'warning', "Image ratio isn't the recommended one", `${ratio}, recommended is 1.91:1`);
-        if (wide && n === 'instagram') add('IMAGE_RECOMMENDED_RATIO', 'warning', "Image ratio isn't the recommended one", `${ratio}, recommended is 1:1 or 4:5`);
+        for (const m of this.mediaIssuesFor(id)) add(m.kind, m.type, m.title, m.detail);
         // D2: tips invented by the proto, kept as additions (prod has no "info" issues).
         if (n === 'linkedin' && len > 700 && len <= max) add('LI_SEE_MORE', 'info', 'Text will be collapsed', 'LinkedIn shows about 700 characters before "see more"');
         if (n === 'instagram' && len > 125 && len <= max) add('IG_TRUNCATED', 'info', 'Caption will be truncated in the feed', `${fmt(len)} characters, the first 125 show before "more"`);

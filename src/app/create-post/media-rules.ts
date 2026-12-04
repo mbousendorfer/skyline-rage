@@ -1,0 +1,242 @@
+import type { MediaItem, PostType } from './compose-state';
+import type { Network } from './network-rules';
+
+/**
+ * Media rules per network, ported from the prod validators
+ * (`C/utils/services/{facebook,instagram,linkedin,twitter}-publishing-validation.service.ts`,
+ * limits in `publishing.service.ts`). Titles and details reuse the prod keys
+ * `publishing-composer.validation.<KIND>.*`.
+ *
+ * Only what a browser measures for free: count, type, mix, file size, dimensions,
+ * ratio (after crop) and video duration. Seed media (remote URLs) have no size or
+ * format, so those rules skip them. Pure functions, no runtime import: run
+ * `node --experimental-strip-types tools/media-rules.check.ts` to check them.
+ */
+
+/** Non-destructive crop. `ratio` null = original frame; x / y = focal point in %; zoom ≥ 1. */
+export interface MediaCrop {
+    ratio: number | null;
+    x: number;
+    y: number;
+    zoom: number;
+}
+
+export interface MediaIssue {
+    kind: string;
+    type: 'error' | 'warning';
+    title: string;
+    detail: string;
+    /** The media that break the rule: the thumbnails get the badge. */
+    mediaIds: number[];
+}
+
+export interface MediaContext {
+    postType?: PostType;
+    /** Instagram "Publish via Mobile notification": prod skips almost every media rule. */
+    mobileNotif?: boolean;
+}
+
+const KB = 1024;
+const MB = 1024 * KB;
+const GB = 1024 * MB;
+
+const NAMED_RATIOS: [number, string][] = [
+    [9 / 16, '9:16'], [1 / 4, '1:4'], [1 / 3, '1:3'], [4 / 5, '4:5'], [3 / 4, '3:4'], [1, '1:1'],
+    [4 / 3, '4:3'], [1.67, '1.67:1'], [16 / 9, '16:9'], [1.91, '1.91:1'], [2, '2:1'], [3, '3:1'], [4, '4:1'],
+];
+
+export const isVideo = (m: MediaItem) => m.type === 'video';
+/** Lowercase extension from the mime type or the file name; '' for seed media. */
+export function extOf(m: MediaItem): string {
+    const raw = m.mime?.split('/')[1] ?? m.name?.split('.').pop() ?? '';
+    const ext = raw.toLowerCase().replace('svg+xml', 'svg');
+    return ext === 'jpeg' ? 'jpg' : ext;
+}
+const isGif = (m: MediaItem) => extOf(m) === 'gif';
+
+/** Ratio as published: the crop's when there is one. */
+export const ratioOf = (m: MediaItem) => m.crop?.ratio ?? m.width / m.height;
+/** Prod compares ratios rounded to 2 decimals. */
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+export function formatRatio(r: number): string {
+    const named = NAMED_RATIOS.find(([v]) => Math.abs(v - r) < 0.01);
+    if (named) return named[1];
+    return r >= 1 ? `${r2(r)}:1` : `1:${r2(1 / r)}`;
+}
+
+export function formatSize(bytes: number): string {
+    if (bytes >= GB) return `${r2(bytes / GB)} GB`;
+    if (bytes >= MB) return `${Math.round((bytes / MB) * 10) / 10} MB`;
+    return `${Math.round(bytes / KB)} KB`;
+}
+
+export function formatDuration(sec: number): string {
+    if (sec < 60) return `${Math.round(sec * 10) / 10} s`;
+    const s = Math.round(sec);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Collects issues; one per kind and profile, listing every offending media. */
+class Issues {
+    readonly list: MediaIssue[] = [];
+    add(kind: string, type: MediaIssue['type'], title: string, detail: string, offenders: MediaItem[]): void {
+        if (offenders.length) this.list.push({ kind, type, title, detail, mediaIds: offenders.map(m => m.id) });
+    }
+    /** Items beyond `max` are the offenders: they are the ones to remove. */
+    count(kind: string, title: string, items: MediaItem[], max: number, noun: string): void {
+        if (items.length > max) this.add(kind, 'error', title, `${items.length} ${noun}, limit is ${max}`, items.slice(max));
+    }
+    mixed(images: MediaItem[], videos: MediaItem[]): boolean {
+        if (!images.length || !videos.length) return false;
+        this.add('MULTI_MEDIA_TYPE', 'error', "Mixed media aren't allowed", `${images.length} images, ${videos.length} videos`, [...images, ...videos]);
+        return true;
+    }
+    maxSize(kind: 'IMAGE_MAX_SIZE' | 'VIDEO_MAX_SIZE', items: MediaItem[], max: number): void {
+        const over = items.filter(m => (m.sizeBytes ?? 0) > max);
+        const title = kind === 'IMAGE_MAX_SIZE' ? 'Image file is too large' : 'Video file is too large';
+        if (over.length) this.add(kind, 'error', title, `${formatSize(over[0].sizeBytes!)}, limit is ${formatSize(max)}`, over);
+    }
+    minSize(items: MediaItem[], min: number): void {
+        const under = items.filter(m => m.sizeBytes !== undefined && m.sizeBytes < min);
+        if (under.length) this.add('VIDEO_MIN_SIZE', 'error', 'Video file is too small', `${formatSize(under[0].sizeBytes!)}, minimum is ${formatSize(min)}`, under);
+    }
+    maxDimension(items: MediaItem[], max: number): void {
+        const over = items.filter(m => m.width > max || m.height > max);
+        if (over.length) this.add('IMAGE_MAX_DIMENSION', 'error', 'Image resolution is too high', `${over[0].width}×${over[0].height}, maximum is ${max}×${max}`, over);
+    }
+    duration(videos: MediaItem[], min: number, max: number, maxExclusive = false): void {
+        const timed = videos.filter(m => m.durationSec !== undefined);
+        const long = timed.filter(m => (maxExclusive ? m.durationSec! >= max : m.durationSec! > max));
+        const short = timed.filter(m => m.durationSec! < min);
+        if (long.length) this.add('VIDEO_MAX_DURATION', 'error', 'Video is too long', `${formatDuration(long[0].durationSec!)}, limit is ${formatDuration(max)}`, long);
+        if (short.length) this.add('VIDEO_MIN_DURATION', 'error', 'Video is too short', `${formatDuration(short[0].durationSec!)}, minimum is ${formatDuration(min)}`, short);
+    }
+    /** Too wide / too narrow, as two kinds (prod VIDEO_MAX_RATIO / VIDEO_MIN_RATIO). */
+    videoRatio(videos: MediaItem[], min: number, max: number): void {
+        const wide = videos.filter(m => r2(ratioOf(m)) > r2(max));
+        const narrow = videos.filter(m => r2(ratioOf(m)) < r2(min));
+        if (wide.length) this.add('VIDEO_MAX_RATIO', 'error', 'Video ratio is too wide', `${formatRatio(ratioOf(wide[0]))}, maximum is ${formatRatio(max)}`, wide);
+        if (narrow.length) this.add('VIDEO_MIN_RATIO', 'error', 'Video ratio is too narrow', `${formatRatio(ratioOf(narrow[0]))}, minimum is ${formatRatio(min)}`, narrow);
+    }
+    /** One exact ratio (Reels, Stories). */
+    videoRatioExact(videos: MediaItem[], ratio: number): void {
+        const off = videos.filter(m => r2(ratioOf(m)) !== r2(ratio));
+        if (off.length) this.add('VIDEO_RATIO_RANGE', 'error', 'Video ratio is out of range', `${formatRatio(ratioOf(off[0]))}, must be ${formatRatio(ratio)}`, off);
+    }
+    gifNotAnimated(gifs: MediaItem[]): void {
+        this.add('GIF_NOT_ANIMATED', 'warning', "GIFs won't be animated", '', gifs);
+    }
+}
+
+function split(items: MediaItem[]) {
+    return { images: items.filter(m => !isVideo(m)), videos: items.filter(isVideo) };
+}
+
+function facebook(items: MediaItem[], ctx: MediaContext, out: Issues): void {
+    const { images, videos } = split(items);
+    if (out.mixed(images, videos)) return;
+    out.count('VIDEO_MAX_COUNT', 'Too many videos', videos, 1, 'videos');
+    if (ctx.postType === 'story') out.count('MEDIA_MAX_COUNT', 'Too many media', items, 1, 'media');
+    out.maxSize('IMAGE_MAX_SIZE', images, ctx.postType === 'story' ? 4 * MB : 30 * MB);
+    out.maxDimension(images, 30000);
+    if (images.length > 1) out.gifNotAnimated(images.filter(isGif));
+    if (ctx.postType === 'reel') out.duration(videos, 3, 90);
+    else if (ctx.postType === 'story') out.duration(videos, 3, 60);
+    else out.duration(videos, 1, 45 * 60);
+    if (ctx.postType === 'reel' || ctx.postType === 'story') out.videoRatioExact(videos, 9 / 16);
+    else out.videoRatio(videos, 1 / 4, 4);
+    out.maxSize('VIDEO_MAX_SIZE', videos, 10 * GB);
+}
+
+function instagram(items: MediaItem[], ctx: MediaContext, out: Issues): void {
+    if (!items.length) {
+        out.list.push({ kind: 'MEDIA_REQUIRED', type: 'error', title: 'An image or a video is required', detail: 'Instagram requires an image or a video', mediaIds: [] });
+        return;
+    }
+    if (ctx.mobileNotif) return;
+    const { images, videos } = split(items);
+    const single = ctx.postType === 'reel' || ctx.postType === 'story';
+    out.count('MEDIA_MAX_COUNT', 'Too many media', items, single ? 1 : 10, 'media');
+
+    const [min, max] = ctx.postType === 'story' ? [0.01, 10] : [9 / 16, 1.91];
+    const outOfRange = images.filter(m => r2(ratioOf(m)) < r2(min) || r2(ratioOf(m)) > r2(max));
+    if (outOfRange.length) {
+        out.add('IMAGE_RATIO_RANGE', 'error', 'Image ratio is out of range',
+            `${formatRatio(ratioOf(outOfRange[0]))}, must be within ${formatRatio(min)} and ${formatRatio(max)}`, outOfRange);
+    }
+    const recommended = ctx.postType === 'story' ? [9 / 16] : [4 / 5, 3 / 4];
+    const notRecommended = images.filter(m => !outOfRange.includes(m) && !recommended.some(r => r2(r) === r2(ratioOf(m))));
+    if (notRecommended.length) {
+        out.add('IMAGE_RECOMMENDED_RATIO', 'warning', "Image ratio isn't the recommended one",
+            `${formatRatio(ratioOf(notRecommended[0]))}, recommended is ${recommended.map(formatRatio).join(' or ')}`, notRecommended);
+    }
+    out.maxSize('IMAGE_MAX_SIZE', images, 8 * MB);
+    const svg = images.filter(m => extOf(m) === 'svg');
+    if (svg.length) out.add('IMAGE_FORMAT_UNSUPPORTED', 'error', "Image format isn't supported", "svg files aren't accepted", svg);
+    out.gifNotAnimated(images.filter(isGif));
+
+    if (ctx.postType === 'reel') {
+        out.duration(videos, 3, 900);
+        out.videoRatio(videos, 0.01, 10);
+        const off = videos.filter(m => r2(ratioOf(m)) !== r2(9 / 16));
+        if (off.length) out.add('VIDEO_RECOMMENDED_RATIO', 'warning', "Video ratio isn't the recommended one", `${formatRatio(ratioOf(off[0]))}, recommended is 9:16`, off);
+        out.maxSize('VIDEO_MAX_SIZE', videos, 1 * GB);
+    } else if (ctx.postType === 'story') {
+        out.duration(videos, 3, 60);
+        out.videoRatio(videos, 0.01, 10);
+        out.maxSize('VIDEO_MAX_SIZE', videos, 100 * MB);
+    } else {
+        // Prod: feed videos must be under 60 s (the check is >= 60).
+        out.duration(videos, 3, 60, true);
+        out.videoRatio(videos, 4 / 5, 16 / 9);
+        out.maxSize('VIDEO_MAX_SIZE', videos, 100 * MB);
+    }
+    const wide = videos.filter(m => m.width > 1920);
+    if (wide.length) out.add('VIDEO_MAX_WIDTH', 'error', 'Video is wider than allowed', `${wide[0].width} px, maximum is 1920 px`, wide);
+}
+
+function linkedin(items: MediaItem[], _ctx: MediaContext, out: Issues): void {
+    const { images, videos } = split(items);
+    if (out.mixed(images, videos)) return;
+    out.count('VIDEO_MAX_COUNT', 'Too many videos', videos, 1, 'videos');
+    out.count('IMAGE_MAX_COUNT', 'Too many images', images, 20, 'images');
+    out.maxSize('IMAGE_MAX_SIZE', images, 8 * MB);
+    out.maxDimension(images, 6012);
+    out.duration(videos, 3, 30 * 60);
+    out.maxSize('VIDEO_MAX_SIZE', videos, 500 * MB);
+    out.minSize(videos, 75 * KB);
+}
+
+function twitter(items: MediaItem[], _ctx: MediaContext, out: Issues): void {
+    const { images, videos } = split(items);
+    if (out.mixed(images, videos)) return;
+    out.count('VIDEO_MAX_COUNT', 'Too many videos', videos, 1, 'videos');
+    out.count('IMAGE_MAX_COUNT', 'Too many images', images, 4, 'images');
+    const gifs = images.filter(isGif);
+    const stills = images.filter(m => !isGif(m));
+    // Prod has no short title for this one: its full message stands in.
+    if (gifs.length && images.length > 1) out.add('TWITTER_TOO_MANY_GIFS', 'error', 'Posts with multiple images cannot contain GIF on X (Twitter).', '', gifs);
+    out.maxSize('IMAGE_MAX_SIZE', gifs, 15 * MB);
+    out.maxSize('IMAGE_MAX_SIZE', stills, 5 * MB);
+    const badFormat = images.filter(m => extOf(m) && !['png', 'jpg', 'gif'].includes(extOf(m)));
+    if (badFormat.length) out.add('IMAGE_FORMAT_UNSUPPORTED', 'error', "Image format isn't supported", `${extOf(badFormat[0])} files aren't accepted`, badFormat);
+    out.maxDimension(gifs, 2048);
+    out.maxDimension(stills, 8192);
+    const tiny = images.filter(m => m.width < 4 || m.height < 4);
+    if (tiny.length) out.add('IMAGE_MIN_DIMENSION', 'error', 'Image resolution is too low', `${tiny[0].width}×${tiny[0].height}, minimum is 4×4`, tiny);
+    out.duration(videos, 0.5, 140);
+    out.videoRatio(videos, 1 / 3, 3);
+    const small = videos.filter(m => m.width < 32 || m.height < 32);
+    if (small.length) out.add('VIDEO_MIN_RESOLUTION', 'error', 'Video resolution is too low', `${small[0].width}×${small[0].height}, minimum is 32×32`, small);
+    out.maxSize('VIDEO_MAX_SIZE', videos, 512 * MB);
+}
+
+const BY_NETWORK: Record<Network, (items: MediaItem[], ctx: MediaContext, out: Issues) => void> = { facebook, instagram, linkedin, twitter };
+
+/** Media issues of one profile's effective media. Items still uploading are not judged yet. */
+export function mediaIssues(network: Network, items: MediaItem[], ctx: MediaContext = {}): MediaIssue[] {
+    const out = new Issues();
+    BY_NETWORK[network](items.filter(m => !m.upload), ctx, out);
+    return out.list;
+}
