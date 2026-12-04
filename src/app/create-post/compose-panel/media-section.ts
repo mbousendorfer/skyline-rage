@@ -12,8 +12,9 @@ import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/
 import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
-import { formatDuration, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { cropStyle, formatDuration, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { MediaLibraryModalComponent } from './media-library-modal';
+import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, MediaEditorTab } from './media-editor-modal';
 
 const MB = 1024 * 1024;
 let nextId = Date.now();
@@ -85,12 +86,19 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                             }
                                         }
                                     } @else {
-                                        <img [src]="item.url" [alt]="item.alt ?? ''" />
+                                        <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
                                     }
                                     @if (issue) {
-                                        <span class="issue-badge" [class]="'sev-' + issue.type" [apTooltip]="issue.text" apTooltipPosition="top">
-                                            <ap-symbol [symbolId]="issue.type === 'error' ? 'error-fill' : 'warning-fill'" size="sm" [color]="issue.type === 'error' ? 'red' : ''"></ap-symbol>
-                                        </span>
+                                        @if (issue.cropFix && item.type === 'image') {
+                                            <button type="button" class="issue-badge fixable" [class]="'sev-' + issue.type" [apTooltip]="issue.text + ' · Click to crop'" apTooltipPosition="top"
+                                                    [attr.aria-label]="issue.text + '. Crop image'" (click)="openEditor(item, 'crop')">
+                                                <ap-symbol [symbolId]="issue.type === 'error' ? 'error-fill' : 'warning-fill'" size="sm" [color]="issue.type === 'error' ? 'red' : ''"></ap-symbol>
+                                            </button>
+                                        } @else {
+                                            <span class="issue-badge" [class]="'sev-' + issue.type" [apTooltip]="issue.text" apTooltipPosition="top">
+                                                <ap-symbol [symbolId]="issue.type === 'error' ? 'error-fill' : 'warning-fill'" size="sm" [color]="issue.type === 'error' ? 'red' : ''"></ap-symbol>
+                                            </span>
+                                        }
                                     }
                                     @if (item.alt) {
                                         <span class="alt-badge" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom">ALT</span>
@@ -186,6 +194,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
             background: var(--ref-color-white); border-radius: var(--sys-border-radius-sm);
         }
         .issue-badge { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); border-radius: 50%; }
+        button.issue-badge { border: none; padding: 0; cursor: pointer; }
         .sev-warning { color: var(--ref-color-tag-orange-150); }
         .alt-badge {
             left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs);
@@ -259,6 +268,8 @@ export class MediaSectionComponent {
         ];
     });
     readonly imageMenuItems: ActionDropdownItem[] = [
+        { name: 'crop', label: 'Edit image', startSymbolId: 'cropper' },
+        { name: 'alt', label: 'Add alternative text', startSymbolId: 'alt-text' },
         { name: 'delete', label: 'Delete image', startSymbolId: 'trash', redModeEnabled: true },
     ];
     readonly videoMenuItems: ActionDropdownItem[] = [
@@ -270,6 +281,7 @@ export class MediaSectionComponent {
     }
 
     duration = formatDuration;
+    cropStyle = cropStyle;
 
     /**
      * Rule badges (MEDIA.md §3.1): for the base, every selected profile that shows the base media;
@@ -278,19 +290,20 @@ export class MediaSectionComponent {
     issuesByMedia = computed(() => {
         const pid = this.target();
         const profiles = pid ? [pid] : this.state.selectedProfiles().filter(p => this.state.mediaOf(p.id).length === 0).map(p => p.id);
-        const acc = new Map<number, { type: 'error' | 'warning'; lines: Set<string> }>();
+        const acc = new Map<number, { type: 'error' | 'warning'; lines: Set<string>; cropFix: boolean }>();
         for (const id of profiles) {
             const label = NETWORK_RULES[this.state.profileNetwork(id)].label;
             for (const issue of this.state.mediaIssuesFor(id)) {
                 for (const mid of issue.mediaIds) {
-                    const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Set<string>() };
+                    const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Set<string>(), cropFix: false };
                     if (issue.type === 'error') e.type = 'error';
+                    if (issue.kind.startsWith('IMAGE_') && issue.kind.includes('RATIO')) e.cropFix = true;
                     e.lines.add(`${label}: ${issue.title}`);
                     acc.set(mid, e);
                 }
             }
         }
-        return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: [...e.lines].join(' · ') }]));
+        return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: [...e.lines].join(' · '), cropFix: e.cropFix }]));
     });
 
     thumbLabel(item: MediaItem, index: number): string {
@@ -362,6 +375,19 @@ export class MediaSectionComponent {
 
     onMediaMenu(media: MediaItem, item: ActionDropdownItem): void {
         if (item.name === 'delete') this.state.removeMedia(this.target(), media.id);
+        if (item.name === 'crop' || item.name === 'alt') this.openEditor(media, item.name);
+    }
+
+    /** Crop + alternative text for every image of this target (MEDIA.md §3.4). */
+    openEditor(media: MediaItem, tab: MediaEditorTab): void {
+        const target = this.target();
+        const ids = target ? [target] : this.state.selectedProfiles().map(p => p.id);
+        const cropLocked = ids.some(id => this.state.profileNetwork(id) === 'instagram'
+            && this.state.optionsFor('instagram', id).userTags.length > 0);
+        const data: MediaEditorData = { items: this.list(), startId: media.id, tab, networks: this.networks(), cropLocked };
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data } }, MediaEditorModalComponent)
+            .afterClosed().subscribe((result: MediaEditorResult | undefined) =>
+                result?.forEach(({ id, ...patch }) => this.state.updateMedia(target, id, patch)));
     }
 
     onFilesSelected(event: Event): void {

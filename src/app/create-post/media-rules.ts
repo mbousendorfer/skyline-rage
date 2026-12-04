@@ -59,6 +59,27 @@ export const ratioOf = (m: MediaItem) => m.crop?.ratio ?? m.width / m.height;
 /** Prod compares ratios rounded to 2 decimals. */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
+/**
+ * Non-destructive crop as CSS, shared by the editor stage and the previews: the frame takes `aspect-ratio`,
+ * the <img> fills it with `object-fit: cover`, these place and zoom it around the focal point (x, y in %).
+ */
+export function cropStyle(c?: MediaCrop): Record<string, string> {
+    if (!c) return {};
+    const pos = `${c.x}% ${c.y}%`;
+    return { 'object-position': pos, 'transform-origin': pos, transform: `scale(${c.zoom})` };
+}
+
+/** Output size in px of a crop on a width x height image. */
+export function cropSize(width: number, height: number, c?: MediaCrop): { width: number; height: number } {
+    const r = c?.ratio ?? width / height;
+    const [w, h] = width / height > r ? [height * r, height] : [width, width / r];
+    const zoom = c?.zoom ?? 1;
+    return { width: Math.round(w / zoom), height: Math.round(h / zoom) };
+}
+
+/** Alt text cap per network (prod); the editor uses the smallest among the selected networks. */
+export const ALT_TEXT_MAX: Record<Network, number> = { facebook: 50000, instagram: 1000, linkedin: 4086, twitter: 1000 };
+
 export function formatRatio(r: number): string {
     const named = NAMED_RATIOS.find(([v]) => Math.abs(v - r) < 0.01);
     if (named) return named[1];

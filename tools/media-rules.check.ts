@@ -1,6 +1,6 @@
 // Self-check of the media rules. Run: node --experimental-strip-types tools/media-rules.check.ts
 import assert from 'node:assert/strict';
-import { formatRatio, mediaIssues } from '../src/app/create-post/media-rules.ts';
+import { cropSize, formatRatio, mediaIssues } from '../src/app/create-post/media-rules.ts';
 
 let id = 0;
 const img = (width: number, height: number, extra = {}) => ({ id: ++id, url: '', type: 'image' as const, width, height, ...extra });
@@ -38,4 +38,9 @@ assert.deepEqual(mediaIssues('twitter', [...five, img(10, 10, { upload: { progre
 assert.equal(formatRatio(1.91), '1.91:1');
 assert.equal(formatRatio(1080 / 1920), '9:16');
 assert.equal(formatRatio(1.5), '1.5:1');
+// Crop: a 3000x1000 image cropped to 4:5 keeps the full height; zoom shrinks the output; a 4:5 crop fixes Instagram's ratio.
+assert.deepEqual(cropSize(3000, 1000, { ratio: 0.8, x: 50, y: 50, zoom: 1 }), { width: 800, height: 1000 });
+assert.deepEqual(cropSize(3000, 1000, { ratio: 0.8, x: 50, y: 50, zoom: 2 }), { width: 400, height: 500 });
+assert.deepEqual(cropSize(1080, 1350), { width: 1080, height: 1350 });
+assert.deepEqual(kinds(mediaIssues('instagram', [img(3000, 1000, { crop: { ratio: 0.8, x: 50, y: 50, zoom: 1 } })])), []);
 console.log('media-rules: all checks passed');
