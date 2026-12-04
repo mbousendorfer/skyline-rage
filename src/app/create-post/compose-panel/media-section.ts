@@ -29,6 +29,8 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
+    // In a customization card the card is the frame: no accordion border or header (MEDIA.md §3.6).
+    host: { '[class.flat]': 'profileId() !== null' },
     imports: [CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
@@ -137,6 +139,8 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
     `,
     styles: [`
         :host { display: block; }
+        :host(.flat) .ap-accordion { border: none; border-radius: 0; }
+        :host(.flat) button.ap-accordion-header { display: none; }
         /* D5: every border grey-20 (the DS accordion ships grey-10). */
         .ap-accordion { position: relative; border-color: var(--ref-color-grey-20); transition: border-color 0.15s; }
         .ap-accordion.drag-over { border: 1px dashed var(--ref-color-electric-blue-100); }

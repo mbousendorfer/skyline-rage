@@ -191,18 +191,6 @@ export class ComposeStateService {
         );
     }
 
-    addCustomizationMedia(profileId: string, item: MediaItem): void {
-        this.customizations.update(list =>
-            list.map(c => c.profileId === profileId ? { ...c, mediaItems: [...c.mediaItems, item] } : c)
-        );
-    }
-
-    removeCustomizationMedia(profileId: string, id: number): void {
-        this.customizations.update(list =>
-            list.map(c => c.profileId === profileId ? { ...c, mediaItems: c.mediaItems.filter(m => m.id !== id) } : c)
-        );
-    }
-
     // ── Media lot (MEDIA.md): target = null for the base, else a profile id ──
     /** Media rules of one profile, on its effective media and format. Read by buildValidations and the thumbnails. */
     mediaIssuesFor(profileId: string) {
@@ -213,6 +201,17 @@ export class ComposeStateService {
 
     mediaOf(target: string | null): MediaItem[] {
         return target === null ? this.mediaItems() : (this.getCustomization(target)?.mediaItems ?? []);
+    }
+
+    /** Q3: a profile shows the base media until "Customize media" copies them (alt text and crop included). */
+    customizeMedia(profileId: string): void {
+        this.setMediaOf(profileId, this.mediaItems().map(m => ({ ...m })));
+    }
+
+    useBaseMedia(profileId: string): void {
+        const previous = this.mediaOf(profileId);
+        this.setMediaOf(profileId, []);
+        this.offerUndo(`${this.nameOf(profileId)} uses the base media again`, () => this.setMediaOf(profileId, previous));
     }
 
     addMedia(target: string | null, items: MediaItem[]): void {
