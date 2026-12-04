@@ -4,7 +4,7 @@ Branche `claude/media-uploader-rework-0c9b36`, base `a64d758` (`claude/composer-
 Absorbe le **lot 5 (Média)** d'AUDIT.md : 4.1-4.5, U6a (tuile « + » sans nom), U23 (alt génériques), et la part
 média de 5.14 et 6.2.
 
-**Statut : Q1-Q4 tranchées (§4), en attente du feu vert sur l'ensemble avant M1. Aucun code écrit.**
+**Statut : M1-M6 livrés (un commit par lot), bilan au §7.**
 
 ---
 
@@ -260,3 +260,26 @@ lot :
 Miniature de vidéo (« Edit video »), sous-titres, Dropbox, vrai traitement d'image (rotation et flip du cropper
 prod), alt text généré par IA, tags produits, blocage du CTA pendant l'upload (footer, compose-audit), formats exotiques
 non lisibles côté navigateur.
+
+---
+
+## 7. Bilan (2026-12-04)
+
+| Lot | Fait | Écart au plan, et pourquoi |
+|---|---|---|
+| M1 | `media-rules.ts` (règles prod FB / IG / LI / X, wording prod), branché dans `buildValidations` ; Q2 : warnings « landscape » inventés retirés. Auto-test : `node --experimental-strip-types tools/media-rules.check.ts`. | — |
+| M2 | Carte Media paramétrée par la cible ; dépôt sur toute la colonne ; progression simulée ; erreurs d'upload prod ; dimensions et durée réelles ; Library (stub vivant), Drive / Canva désactivés + tooltip. | — |
+| M3 | Tuile « + » nommée ; vignettes (badge d'erreur, ALT, durée vidéo) ; DnD CDK ; clavier Espace / flèches / Échap annoncé en `aria-live` ; suppression + undo (Q1). | Le snackbar d'undo s'affiche **sans style DS** : voir « Suites ». |
+| M4 | Une modale Crop / Alternative text avec pellicule ; presets prod des réseaux sélectionnés + Original ; glisser ou flèches pour cadrer ; zoom ; taille de sortie ; recadrage non destructif ; le badge de ratio ouvre l'éditeur (correctif) ; alt plafonné au plus petit réseau. | Zoom en `<input type="range">` natif : `ap-range-slider` est un double curseur min / max, pas un réglage de valeur (la prod utilise `mat-slider`). Le recadrage est verrouillé dès qu'un profil Instagram a des tags (tags au niveau du post dans le proto, par image en prod). |
+| M5 | « Same as base post » en lecture seule, « Customize media » (copie alt et recadrage), « Use base media » avec undo ; désactivé sans média de base, message prod. L'ajout Unsplash aléatoire est retiré. | `addCustomizationMedia` / `removeCustomizationMedia` supprimés (plus d'appelant). |
+| M6 | Ordre, alt réel, recadrage, vidéo muette jouable ; ratio du carrousel = 1re image ; badge ALT de X. | X n'affichait aucun média : ajouté. Le cadre est borné 4:5 à 1.91:1 (2:1 sur X) pour tous les réseaux (`ponytail:`). |
+
+### Suites (hors de ma zone)
+
+- **Snackbar sans style** : `styles.scss` n'importe pas `css-ui/_snackbar` (il dépend de `ap-icons-data`, absent du
+  paquet npm). L'undo marche (clic vérifié) mais le texte flotte sans fond. Touche aussi l'undo de customisation.
+  À traiter côté compose-audit (styles globaux) ou à remonter à l'équipe DS.
+- **Blocage du CTA pendant l'upload** (« You cannot schedule or publish content while a media is uploading. ») :
+  côté footer, compose-audit.
+- PDF LinkedIn, miniature vidéo, rotation / flip : toujours hors périmètre (§6).
+
