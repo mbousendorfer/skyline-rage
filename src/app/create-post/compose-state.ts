@@ -6,6 +6,26 @@ import { MediaCrop, mediaIssues } from './media-rules';
 
 /** features-by-service: facebook.videoTitleMaxLength. */
 export const FACEBOOK_VIDEO_TITLE_MAX = 200;
+/** features-by-service: instagram limits. */
+export const INSTAGRAM = { firstCommentMax: 2200, maxHashtags: 30, maxUserTags: 20 };
+
+export function hashtagCount(text: string): number {
+    return text.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0;
+}
+
+/** A web address with a dotted host; the scheme may be left out ("yourwebsite.com/page"). */
+export function isValidUrl(value: string): boolean {
+    const v = value.trim();
+    if (!v || /\s/.test(v)) return false;
+    try { return new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).hostname.includes('.'); } catch { return false; }
+}
+
+/** Mobile owners for "Publish via Mobile notification" (mocked); prod disables the ones not on the mobile app. */
+export const MOBILE_OWNERS = [
+    { id: 'owner-1', name: 'Sophie Martin', disabled: false },
+    { id: 'owner-2', name: 'Lucas Bernard', disabled: false },
+    { id: 'owner-3', name: 'Julie Moreau', disabled: true },
+];
 
 export interface Profile {
     id: string;
@@ -28,6 +48,10 @@ export interface FacebookOptions { postType: PostType; videoTitle: string; first
 export interface InstagramOptions {
     postType: PostType; mobileNotif: boolean; shareToFeed: boolean; firstComment: boolean; firstCommentText: string;
     pulseLink: boolean; userTags: TaggedUser[]; collaborators: Collaborator[];
+    /** "Select a Mobile Owner" (mobile notification) and, on a story, "Link to copy in smartphone’s clipboard". */
+    mobileOwner: string | null; stickerLink: string;
+    /** "PulseLink in bio" URL. */
+    pulseLinkUrl: string;
 }
 export interface LinkedinOptions { firstComment: boolean; firstCommentText: string; }
 export interface TwitterOptions { card: boolean; thread: boolean; }
@@ -143,7 +167,7 @@ export class ComposeStateService {
     /** Base options, applied to every profile of a network unless it is customized. */
     networkOptions = signal<NetworkOptions>({
         facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '', collaborators: [] },
-        instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [] },
+        instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [], mobileOwner: null, stickerLink: '', pulseLinkUrl: '' },
         linkedin: { firstComment: false, firstCommentText: '' },
         twitter: { card: false, thread: false },
     });
@@ -275,7 +299,8 @@ export class ComposeStateService {
     mediaIssuesFor(profileId: string) {
         const n = this.profileNetwork(profileId);
         const o = this.optionsFor(n, profileId) as Partial<InstagramOptions>;
-        return mediaIssues(n, this.getDisplayMedia(profileId), { postType: this.postTypeFor(n, profileId), mobileNotif: o.mobileNotif });
+        const mobileNotif = n === 'instagram' ? this.instagramEffective(profileId).mobileNotif : o.mobileNotif;
+        return mediaIssues(n, this.getDisplayMedia(profileId), { postType: this.postTypeFor(n, profileId), mobileNotif });
     }
 
     mediaOf(target: string | null): MediaItem[] {
@@ -344,21 +369,41 @@ export class ComposeStateService {
     /**
      * Post types the media allow. Facebook, as prod's options panel: one video → Post / Reel / Story,
      * images only → Post / Story, anything else (no media, image + video) → Post, with no selector.
-     * ponytail: Instagram keeps all three until lot 6b brings calculateInstagramPostTypes.
+     * Instagram, as calculateInstagramPostTypes: one video → Reel / Story, anything else → Post / Story.
      */
     postTypesFor(network: Network, profileId: string | null): PostType[] {
-        if (network !== 'facebook') return ['post', 'reel', 'story'];
         const media = profileId ? this.getDisplayMedia(profileId) : this.mediaItems();
         const videos = media.filter(m => m.type === 'video').length;
+        if (network === 'instagram') return videos === 1 && media.length === 1 ? ['reel', 'story'] : ['post', 'story'];
+        if (network !== 'facebook') return ['post'];
         if (videos === 1 && media.length === 1) return ['post', 'reel', 'story'];
         if (videos === 0 && media.length > 0) return ['post', 'story'];
         return ['post'];
     }
 
-    /** The post type in effect: the stored one if the media still allow it, else Post (prod resets the tab). */
+    /** The post type in effect: the stored one if the media still allow it, else the first allowed (prod resets the tab). */
     postTypeFor(network: Network, profileId: string | null): PostType {
         const stored = (this.optionsFor(network, profileId) as { postType?: PostType }).postType ?? 'post';
-        return this.postTypesFor(network, profileId).includes(stored) ? stored : 'post';
+        const allowed = this.postTypesFor(network, profileId);
+        return allowed.includes(stored) ? stored : allowed[0];
+    }
+
+    /**
+     * Instagram options as they apply, after prod's exclusions: mobile notification needs media; it turns off
+     * first comment and PulseLink; a story has no first comment and no PulseLink; share to Feed is a Reel option.
+     */
+    instagramEffective(profileId: string | null) {
+        const o = this.optionsFor('instagram', profileId);
+        const type = this.postTypeFor('instagram', profileId);
+        const media = profileId ? this.getDisplayMedia(profileId) : this.mediaItems();
+        const mobileNotif = o.mobileNotif && media.length > 0;
+        return {
+            type, mobileNotif,
+            firstComment: o.firstComment && !mobileNotif && type !== 'story',
+            pulseLink: o.pulseLink && !mobileNotif && type !== 'story',
+            shareToFeed: type === 'reel' && o.shareToFeed && !mobileNotif,
+            userTags: type === 'post' && media.some(m => m.type === 'image') ? o.userTags : [],
+        };
     }
 
     /** Facebook video title, read only where it shows: a video posted as a Post. */
@@ -486,6 +531,23 @@ export class ComposeStateService {
             out.push({ key: `${kind}-${n}-${id}`, kind, type, title, detail });
         if (len > max) add('CHAR_LIMIT_REACHED', 'error', 'Post is too long', `${fmt(len)} characters, limit is ${fmt(max)}`);
         for (const m of this.mediaIssuesFor(id)) add(m.kind, m.type, m.title, m.detail);
+        if (n === 'instagram') {
+            const o = this.optionsFor('instagram', id);
+            const e = this.instagramEffective(id);
+            const tags = hashtagCount(this.getDisplayText(id));
+            if (tags > INSTAGRAM.maxHashtags) add('MAX_HASHTAG', 'error', 'Too many hashtags', `${tags} hashtags, limit is ${INSTAGRAM.maxHashtags}`);
+            if (e.firstComment) {
+                const comment = this.resolveText(o.firstCommentText, id);
+                const commentTags = hashtagCount(comment);
+                if (!comment.trim()) add('FIRST_COMMENT_BLANK', 'error', 'First comment is empty', 'Write the comment or turn the option off');
+                if (comment.length > INSTAGRAM.firstCommentMax) add('FIRST_COMMENT_CHAR_LIMIT', 'error', 'First comment is too long', `${fmt(comment.length)} characters, limit is ${fmt(INSTAGRAM.firstCommentMax)}`);
+                if (commentTags > INSTAGRAM.maxHashtags) add('FIRST_COMMENT_MAX_HASHTAG', 'error', 'Too many hashtags in the first comment', `${commentTags} hashtags, limit is ${INSTAGRAM.maxHashtags}`);
+                else if (commentTags && tags + commentTags > INSTAGRAM.maxHashtags) add('COMBINED_FIRST_COMMENT_MAX_HASHTAG', 'error', 'Too many hashtags across post and comment', `${tags + commentTags} across post and first comment, limit is ${INSTAGRAM.maxHashtags} — the first comment won't publish`);
+            }
+            if (e.pulseLink && !isValidUrl(o.pulseLinkUrl)) add('INSTAGRAM_LINK_IN_BIO_URL_INVALID', 'error', 'PulseLink must be a valid URL', 'Check the link in the Instagram options');
+            if (e.userTags.length > INSTAGRAM.maxUserTags) add('MAX_USER_TAG', 'error', 'Too many user tags', `${e.userTags.length} user tags, limit is ${INSTAGRAM.maxUserTags}`);
+            if (e.type === 'story' && this.getDisplayText(id).trim()) add('TEXT_IN_STORY_NOT_SUPPORTED', 'warning', "Text won't appear in the story", 'Instagram stories publish the media only');
+        }
         if (n === 'facebook') {
             const title = this.facebookVideoTitle(id).length;
             if (title > FACEBOOK_VIDEO_TITLE_MAX) add('VIDEO_TITLE_CHAR_LIMIT', 'error', 'Video title is too long', `${fmt(title)} characters, limit is ${fmt(FACEBOOK_VIDEO_TITLE_MAX)}`);

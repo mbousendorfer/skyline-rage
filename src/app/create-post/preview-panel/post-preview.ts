@@ -79,13 +79,17 @@ import { cropStyle, ratioOf } from '../media-rules';
                 </div>
             }
             @case ('instagram') {
+                @let igType = igEff()?.type;
                 <div class="ig-card">
                     <div class="ig-header">
                         <ap-avatar [username]="p.name" [size]="32"></ap-avatar>
                         <span class="ig-author">{{ p.name }}</span>
+                        @if (igType === 'reel') { <span class="ig-kind">Reels</span> } @else if (igType === 'story') { <span class="ig-kind">Story</span> }
                         <ap-symbol class="net-more" symbolId="more" size="sm" color="basic-grey"></ap-symbol>
                     </div>
                     <ng-container *ngTemplateOutlet="carousel; context: { ig: true }"></ng-container>
+                    <!-- A story shows its media alone. -->
+                    @if (igType !== 'story') {
                     <div class="ig-actions">
                         <div class="ig-actions-left">
                             <ap-symbol symbolId="ns-instagram_like" size="md"></ap-symbol>
@@ -112,6 +116,7 @@ import { cropStyle, ratioOf } from '../media-rules';
                         <div class="ig-first-comment"><strong>{{ p.name }}</strong> {{ firstComment() }}</div>
                     }
                     <div class="ig-postdate">2 hours ago</div>
+                    }
                 </div>
             }
             @case ('twitter') {
@@ -184,7 +189,8 @@ export class PostPreviewComponent {
     frameRatio = computed(() => {
         const first = this.media()[0];
         if (!first) return 1;
-        if (this.fbType() === 'reel' || this.fbType() === 'story') return 9 / 16;
+        const type = this.fbType() ?? this.igEff()?.type;
+        if (type === 'reel' || type === 'story') return 9 / 16;
         const max = this.profile().network === 'twitter' ? 2 : 1.91;
         return Math.min(max, Math.max(0.8, ratioOf(first)));
     });
@@ -200,12 +206,15 @@ export class PostPreviewComponent {
 
     /** Facebook post type in effect (null on other networks). */
     fbType = computed(() => (this.profile().network === 'facebook' ? this.state.postTypeFor('facebook', this.profile().id) : null));
+    igEff = computed(() => (this.profile().network === 'instagram' ? this.state.instagramEffective(this.profile().id) : null));
     videoTitle = computed(() => (this.profile().network === 'facebook' ? this.state.facebookVideoTitle(this.profile().id) : ''));
 
     firstComment = computed(() => {
         const p = this.profile();
         if (p.network !== 'facebook' && p.network !== 'instagram') return '';
         if (this.fbType() === 'story') return ''; // prod: no first comment on a story
+        const ig = this.igEff();
+        if (ig) return ig.firstComment ? this.state.resolveText(this.state.optionsFor('instagram', p.id).firstCommentText, p.id) : '';
         const o = this.state.optionsFor(p.network, p.id);
         return o.firstComment ? o.firstCommentText : '';
     });

@@ -134,14 +134,14 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 5.2 | FB : first comment | **fait (6a)** | « First comment » / « Publish a first comment with your post. » ; pas sur Story | Affiché dans l'aperçu FB ; masqué en Story. |
 | 5.3 | FB : titre vidéo | **fait (6a)** | « Video Title », max 200, erreur `facebookVideoTitleCharLimitReached` | Visible seulement pour une vidéo non-Reel ; compteur 200. |
 | 5.4 | FB : collaborators | **fait (6a)** | Reel seulement, 1 Page max | Bouton « Invite collaborators » → modale (Pages mockées), Reel uniquement. |
-| 5.5 | IG : Post / Reel / Story | partiel (local, non lu) | `calculateInstagramPostTypes` : 1 vidéo → Reel ou Story ; sinon Post ou Story | Idem, lu par l'aperçu (cadre Reel / Story). |
-| 5.6 | IG : first comment | partiel | max 2200, 30 hashtags, pas sur Story, incompatible avec la notif mobile | Règles + messages prod. |
-| 5.7 | IG : PulseLink in bio | partiel (toggle seul) | « PulseLink in bio » + champ URL, erreur « PulseLink must be a valid URL » | Champ URL + validation. |
-| 5.8 | IG : tag users | partiel (modale, état local) | max 20, photo seulement | État dans le store, pins dans l'aperçu IG. |
+| 5.5 | IG : Post / Reel / Story | **fait (6b)** | `calculateInstagramPostTypes` : 1 vidéo → Reel ou Story ; sinon Post ou Story | Idem, lu par l'aperçu (cadre Reel / Story). |
+| 5.6 | IG : first comment | **fait (6b)** | max 2200, 30 hashtags, pas sur Story, incompatible avec la notif mobile | Règles + messages prod. |
+| 5.7 | IG : PulseLink in bio | **fait (6b)** | « PulseLink in bio » + champ URL, erreur « PulseLink must be a valid URL » | Champ URL + validation. |
+| 5.8 | IG : tag users | partiel (6b : photo seulement, max 20 ; pins à venir) | max 20, photo seulement | État dans le store, pins dans l'aperçu IG. |
 | 5.9 | IG : product tags | factice | max 5, modale | Modale avec catalogue mocké (5 max). |
 | 5.10 | IG : collaborators | ok (3 max) | max 3 | « × » faits main → `ap-tag` (U13). |
-| 5.11 | IG : share Reel to feed | ok | « Also share to Feed », défaut on, Reel seulement | Désactivé quand la notif mobile est on (tooltip prod). |
-| 5.12 | IG : Story via notif mobile | partiel | « Publish via Mobile notification » + « Select a Mobile Owner » ; exclusif avec first comment / PulseLink | Sélecteur de propriétaire mocké, exclusions et tooltips prod. |
+| 5.11 | IG : share Reel to feed | **fait (6b)** | « Also share to Feed », défaut on, Reel seulement | Désactivé quand la notif mobile est on (tooltip prod). |
+| 5.12 | IG : Story via notif mobile | **fait (6b)** | « Publish via Mobile notification » + « Select a Mobile Owner » ; exclusif avec first comment / PulseLink | Sélecteur de propriétaire mocké, exclusions et tooltips prod. |
 | 5.13 | LI : poll + durée | absent | question 140, 2-4 options de 30, durée 1 day / 3 days (défaut) / 1 week / 2 weeks, interdit avec un média | Toggle « Poll » → formulaire DS ; aperçu poll LinkedIn ; validations prod. |
 | 5.14 | LI : titre de document | absent | max 58, requis | Upload PDF accepté (LinkedIn seulement), champ « Document title », aperçu document. |
 | 5.15 | X : thread | partiel (toggle seul) | « X (Twitter) thread », items « #2 Post »…, « Add new Post », 280 par item | Liste d'items éditables (texte, compteur), aperçu en fil. |
@@ -450,3 +450,26 @@ frappe, car nos insertions vident la pile native du navigateur.
   le passe en bleu, ce qui va contre la règle maison « bleu = interactif ») ; Album et « AI-generated content » ne
   sont pas faits.
 - Corrigé au passage : l'icône `user--plus` (inexistante, rendue vide) des boutons Instagram devient `user-plus`.
+
+### Lot 6b — options Instagram, 1re partie (2026-12-04)
+
+- **Type de post**, comme `calculateInstagramPostTypes` : une vidéo seule donne Reel / Story (pas de Post), tout le
+  reste donne Post / Story. Le sélecteur est toujours là. Lu par le panneau, l'aperçu (« Reels » / « Story » dans
+  l'en-tête, cadre 9:16, une story sans légende ni actions), les règles média et la validation.
+- **Exclusions prod** (`instagramEffective`) : la notif mobile demande un média ; elle coupe first comment, PulseLink
+  et « Also share to Feed », chacun désactivé avec le tooltip prod. Le first comment désactive la notif mobile en
+  retour. Pas de first comment ni de PulseLink sur une story.
+- **Publish via Mobile notification** : « Select a Mobile Owner » (3 propriétaires mockés, un désactivé « Please
+  connect first to your Agorapulse mobile app »). Le premier propriétaire connecté est choisi à l'activation, donc
+  l'erreur « missing manager » ne peut pas arriver. Sur une story : « Link to copy in smartphone’s clipboard » et son
+  message d'URL invalide.
+- **First comment** : compteur restant 2200 avec le logo Instagram, « n/30 hashtags ». Erreurs FIRST_COMMENT_BLANK,
+  FIRST_COMMENT_CHAR_LIMIT, FIRST_COMMENT_MAX_HASHTAG, COMBINED_FIRST_COMMENT_MAX_HASHTAG ; MAX_HASHTAG sur la
+  légende. Le commentaire résout mentions et custom fields comme le post.
+- **PulseLink in bio** : champ URL (« Link to the content you would like to redirect to », « yourwebsite.com/page »),
+  erreur « PulseLink must be a valid URL », vide compris, comme la prod. Sur le post de base avec plusieurs profils
+  Instagram non customisés : désactivé avec le tooltip prod qui renvoie à la customisation.
+- **Story** : avertissement TEXT_IN_STORY_NOT_SUPPORTED « Text won't appear in the story » s'il y a du texte.
+- Champs en DS : `ap-form-field`, `ap-input-group` + `apInput`, `ap-form-message`. Le propriétaire passe par
+  `ap-action-dropdown` (le select DS repose sur `@ng-select`, absent du proto).
+- Reste pour la 2e partie : pins des tags utilisateurs dans l'aperçu (5.8), product tags (5.9).

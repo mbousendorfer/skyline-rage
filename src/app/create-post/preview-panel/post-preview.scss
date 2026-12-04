@@ -105,6 +105,8 @@
 .ig-caption { padding: 2px 14px 4px; font-size: 14px; color: var(--ig-text); line-height: 1.4; }
 .ig-caption strong, .ig-first-comment strong { font-weight: 600; }
 .ig-caption .see-more { color: var(--ig-text-muted); font-weight: 400; }
+.ig-kind + .net-more { margin-left: 0; }
+.ig-kind { margin-left: auto; margin-right: 8px; font-size: 13px; font-weight: 600; color: var(--ig-text); }
 .ig-first-comment { padding: 4px 14px; font-size: 14px; color: var(--ig-text); }
 .ig-postdate { padding: 4px 14px 12px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2px; color: var(--ig-text-muted); }
 .ig-collaborators { display: flex; align-items: center; gap: 6px; padding: 4px 14px; }

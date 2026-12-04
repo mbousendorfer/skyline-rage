@@ -2,6 +2,10 @@ import { EmojiPickerComponent } from './emoji-picker';
 import { FbCollabModalComponent } from './fb-collab-modal';
 import { ActionDropdownComponent, ActionDropdownItem, ActionDropdownTriggerDirective } from '@agorapulse/ui-components/action-dropdown';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
+import { FormFieldComponent } from '@agorapulse/ui-components/form-field';
+import { FormMessageComponent } from '@agorapulse/ui-components/form-message';
+import { InputDirective } from '@agorapulse/ui-components/input';
+import { InputGroupComponent } from '@agorapulse/ui-components/input-group';
 import { insertAtCaret } from './insert-at-caret';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
@@ -12,10 +16,17 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { NgTemplateOutlet } from '@angular/common';
-import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, NetworkOptions, PostType } from '../compose-state';
+import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, MOBILE_OWNERS, NetworkOptions, PostType } from '../compose-state';
 import { Network } from '../network-rules';
 import { CollabModalComponent } from './collab-modal.component';
 import { TagModalComponent } from './tag-modal.component';
+
+/** Prod: Post (view-grid), Reel (meta-reel), Story (meta-story); each network shows those its media allow. */
+const TYPE_OPTIONS: SegmentedControlOption[] = [
+    { value: 'post', label: 'Post', symbolId: 'view-grid' },
+    { value: 'reel', label: 'Reel', symbolId: 'meta-reel' },
+    { value: 'story', label: 'Story', symbolId: 'meta-story' },
+];
 
 /**
  * The options of one network, for the base post (`profileId` null) or for one
@@ -24,7 +35,7 @@ import { TagModalComponent } from './tag-modal.component';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-network-options',
-    imports: [EmojiPickerComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, IconButtonComponent, ButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
+    imports: [EmojiPickerComponent, FormFieldComponent, FormMessageComponent, InputDirective, InputGroupComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, IconButtonComponent, ButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
     template: `
         @switch (network()) {
             @case ('facebook') {
@@ -81,32 +92,93 @@ import { TagModalComponent } from './tag-modal.component';
             }
             @case ('instagram') {
                 @let o = ig();
-                <ap-segmented-control [options]="postTypeOptions" [value]="o.postType" (valueChange)="set({ postType: asPostType($event) })"></ap-segmented-control>
-                <div class="option-row toggle-row">
-                    <div class="option-info"><span class="option-label" [id]="uid('igMobileNotif') + '-label'">Publish via Mobile Notification</span><span class="option-hint">We'll send a push notification from our mobile app so the selected owner can complete the action from their smartphone.</span></div>
-                    <ap-toggle [name]="uid('igMobileNotif')" [aria-labelledby]="uid('igMobileNotif') + '-label'" [checked]="o.mobileNotif" (change)="flag(\'mobileNotif\', $event)"></ap-toggle>
+                @let e = igEff();
+                <div class="post-type">
+                    <span class="post-type-title">Post type</span>
+                    <ap-segmented-control [options]="igTypeOptions()" [value]="e.type" (valueChange)="set({ postType: asPostType($event) })"></ap-segmented-control>
                 </div>
-                @if (o.postType === 'reel') {
+                @if (igHasMedia()) {
+                    <div class="option-row toggle-row">
+                        <div class="option-info"><span class="option-label" [id]="uid('igMobileNotif') + '-label'">Publish via Mobile notification</span><span class="option-hint">Select the mobile owner who should receive the push notification from our mobile app to complete the publishing process from their smartphone.</span></div>
+                        <span [apTooltip]="'You cannot activate mobile notification with a first comment'" [apTooltipDisabled]="!e.firstComment" apTooltipPosition="top">
+                            <ap-toggle [name]="uid('igMobileNotif')" [aria-labelledby]="uid('igMobileNotif') + '-label'" [checked]="e.mobileNotif" [disabled]="e.firstComment" (change)="setMobileNotif($event)"></ap-toggle>
+                        </span>
+                    </div>
+                    @if (e.mobileNotif) {
+                        <div class="option-row column sub-row">
+                            <span class="option-label">Select a Mobile Owner</span>
+                            <ap-button class="owner-trigger" [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="ownerMenu">{{ ownerName() }}</ap-button>
+                            <ap-action-dropdown #ownerMenu [items]="ownerItems()" (itemClick)="set({ mobileOwner: $event.name })"></ap-action-dropdown>
+                            @if (e.type === 'story') {
+                                <ap-form-field>
+                                    <label [for]="uid('igSticker')">Link to copy in smartphone’s clipboard</label>
+                                    <ap-input-group [class.invalid]="stickerInvalid()">
+                                        <ap-symbol symbolId="link"></ap-symbol>
+                                        <input apInput [id]="uid('igSticker')" placeholder="Link to copy in smartphone’s clipboard" [value]="o.stickerLink" (input)="set({ stickerLink: value($event) })" [attr.aria-invalid]="stickerInvalid()" />
+                                    </ap-input-group>
+                                    @if (stickerInvalid()) { <ap-form-message messageType="error" message="The URL isn’t valid. Check URL and try again"></ap-form-message> }
+                                </ap-form-field>
+                            }
+                        </div>
+                    }
+                }
+                @if (e.type === 'reel') {
                     <div class="option-row toggle-row">
                         <div class="option-info"><span class="option-label" [id]="uid('igShareToFeed') + '-label'">Also share to Feed</span></div>
-                        <ap-toggle [name]="uid('igShareToFeed')" [aria-labelledby]="uid('igShareToFeed') + '-label'" [checked]="o.shareToFeed" (change)="flag(\'shareToFeed\', $event)"></ap-toggle>
+                        <span [apTooltip]="'You cannot activate this option when publishing via mobile notification'" [apTooltipDisabled]="!e.mobileNotif" apTooltipPosition="top">
+                            <ap-toggle [name]="uid('igShareToFeed')" [aria-labelledby]="uid('igShareToFeed') + '-label'" [checked]="e.shareToFeed" [disabled]="e.mobileNotif" (change)="flag('shareToFeed', $event)"></ap-toggle>
+                        </span>
                     </div>
                 }
-                @if (o.postType !== 'story') {
-                    <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
+                @if (e.type !== 'story') {
                     <div class="option-row toggle-row">
-                        <div class="option-info"><span class="option-label" [id]="uid('igPulseLink') + '-label'">PulseLink in Bio</span><span class="option-hint">Add a link to your content on your PulseLink</span></div>
-                        <ap-toggle [name]="uid('igPulseLink')" [aria-labelledby]="uid('igPulseLink') + '-label'" [checked]="o.pulseLink" (change)="flag(\'pulseLink\', $event)"></ap-toggle>
+                        <div class="option-info"><span class="option-label" [id]="uid('firstComment') + '-label'">First comment</span><span class="option-hint">Publish a first comment with your post.</span></div>
+                        <span [apTooltip]="'You cannot add a first comment when publishing via mobile notification'" [apTooltipDisabled]="!e.mobileNotif" apTooltipPosition="top">
+                            <ap-toggle [name]="uid('firstComment')" [aria-labelledby]="uid('firstComment') + '-label'" [checked]="e.firstComment" [disabled]="e.mobileNotif" (change)="flag('firstComment', $event)"></ap-toggle>
+                        </span>
                     </div>
-                    @if (o.postType === 'post') {
+                    @if (e.firstComment) {
+                        <div class="first-comment-editor ap-textarea-field">
+                            <textarea #igFirstComment [value]="o.firstCommentText" (input)="set({ firstCommentText: value($event) })" placeholder="Write a caption with text, links..." aria-label="First comment" rows="2"></textarea>
+                            <div class="field-textarea-footer">
+                                <app-emoji-picker (pick)="insertAt(igFirstComment, $event)"></app-emoji-picker>
+                                <span class="counters">
+                                    <span class="char-counter">{{ igCommentTags() }}/{{ igLimits.maxHashtags }} hashtags</span>
+                                    <span class="char-counter" [class.limit-reached]="igCommentLeft() < 0" [attr.aria-label]="igCommentLeft() + ' characters left for the first comment'"><ap-symbol symbolId="instagram-official" size="nano" color="instagram"></ap-symbol>{{ igCommentLeft() }}</span>
+                                </span>
+                            </div>
+                        </div>
+                    }
+                    <div class="option-row toggle-row">
+                        <div class="option-info"><span class="option-label" [id]="uid('igPulseLink') + '-label'">PulseLink in bio</span><span class="option-hint">Add a link to your content on your PulseLink</span></div>
+                        <span [apTooltip]="pulseLinkDisabledReason()" [apTooltipDisabled]="!pulseLinkDisabledReason()" apTooltipPosition="top">
+                            <ap-toggle [name]="uid('igPulseLink')" [aria-labelledby]="uid('igPulseLink') + '-label'" [checked]="e.pulseLink" [disabled]="!!pulseLinkDisabledReason()" (change)="flag('pulseLink', $event)"></ap-toggle>
+                        </span>
+                    </div>
+                    @if (e.pulseLink) {
+                        <div class="option-row column sub-row">
+                            <ap-form-field>
+                                <label [for]="uid('igPulseLinkUrl')">Link to the content you would like to redirect to</label>
+                                <ap-input-group [class.invalid]="pulseLinkInvalid()">
+                                    <ap-symbol symbolId="link"></ap-symbol>
+                                    <input apInput [id]="uid('igPulseLinkUrl')" placeholder="yourwebsite.com/page" [value]="o.pulseLinkUrl" (input)="set({ pulseLinkUrl: value($event) })" [attr.aria-invalid]="pulseLinkInvalid()" />
+                                </ap-input-group>
+                                @if (pulseLinkInvalid()) { <ap-form-message messageType="error" message="PulseLink must be a valid URL"></ap-form-message> }
+                            </ap-form-field>
+                        </div>
+                    }
+                    @if (e.type === 'post' && igHasImage()) {
                         <div class="option-row action-row">
                             <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag users</span><span class="option-hint">No users</span></div></div>
                             <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openTagModal()">{{ o.userTags.length ? 'Tag users · ' + o.userTags.length : 'Tag users' }}</ap-button>
                         </div>
                     }
                     <div class="option-row action-row">
-                        <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Invite collaborator(s)</span><span class="option-hint">No collaborator(s)</span></div></div>
-                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openCollabModal()">{{ o.collaborators.length ? 'Invite Collaborators (' + o.collaborators.length + ')' : 'Invite Collaborators' }}</ap-button>
+                        <div class="option-info">
+                            <span class="option-label">Invite collaborators</span>
+                            <span class="option-hint with-icon"><ap-symbol symbolId="user" size="sm" color="basic-grey"></ap-symbol>{{ o.collaborators.length ? o.collaborators.length + ' user(s) will receive a collaboration request' : 'No collaborators' }}</span>
+                        </div>
+                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openCollabModal()">{{ o.collaborators.length ? 'Edit collaborators' : 'Invite collaborators' }}</ap-button>
                     </div>
                     <div class="option-row action-row">
                         <div class="option-info-row"><ap-symbol symbolId="product-tag" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag products</span><span class="option-hint">No products</span></div></div>
@@ -160,6 +232,9 @@ import { TagModalComponent } from './tag-modal.component';
         }
         .post-type-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
         .option-row.column { flex-direction: column; align-items: stretch; .field-textarea-wrap { width: 100%; } }
+        .sub-row { padding-top: 0; border-top: none; gap: var(--ref-spacing-xxs); }
+        .owner-trigger { align-self: flex-start; }
+        .counters { display: inline-flex; gap: var(--ref-spacing-xs); }
         .with-icon { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); }
         .char-counter {
             display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); padding-right: var(--ref-spacing-xxs);
@@ -225,25 +300,40 @@ export class NetworkOptionsComponent {
         return (pid ? this.state.getDisplayMedia(pid) : this.state.mediaItems()).some(m => m.type === 'video');
     });
     videoTitleLeft = computed(() => FACEBOOK_VIDEO_TITLE_MAX - this.fb().videoTitle.length);
-    /** Prod: Post (view-grid), Reel (meta-reel), Story (meta-story), only those the media allow. */
-    fbTypeOptions = computed<SegmentedControlOption[]>(() => {
-        const all: SegmentedControlOption[] = [
-            { value: 'post', label: 'Post', symbolId: 'view-grid' },
-            { value: 'reel', label: 'Reel', symbolId: 'meta-reel' },
-            { value: 'story', label: 'Story', symbolId: 'meta-story' },
-        ];
-        return all.filter(t => this.fbTypes().includes(t.value as PostType));
+    fbTypeOptions = computed<SegmentedControlOption[]>(() => TYPE_OPTIONS.filter(t => this.fbTypes().includes(t.value as PostType)));
+    igEff = computed(() => this.state.instagramEffective(this.profileId()));
+    private igMedia = computed(() => { const pid = this.profileId(); return pid ? this.state.getDisplayMedia(pid) : this.state.mediaItems(); });
+    igHasMedia = computed(() => this.igMedia().length > 0);
+    igHasImage = computed(() => this.igMedia().some(m => m.type === 'image'));
+    igTypeOptions = computed<SegmentedControlOption[]>(() => TYPE_OPTIONS.filter(t => this.state.postTypesFor('instagram', this.profileId()).includes(t.value as PostType)));
+    readonly igLimits = INSTAGRAM;
+    igCommentTags = computed(() => hashtagCount(this.ig().firstCommentText));
+    igCommentLeft = computed(() => INSTAGRAM.firstCommentMax - this.ig().firstCommentText.length);
+    pulseLinkInvalid = computed(() => this.ig().pulseLinkUrl !== '' && !isValidUrl(this.ig().pulseLinkUrl));
+    stickerInvalid = computed(() => this.ig().stickerLink !== '' && !isValidUrl(this.ig().stickerLink));
+    /** Prod: off while publishing via mobile notification, and on the base when several Instagram profiles share it. */
+    pulseLinkDisabledReason = computed(() => {
+        if (this.igEff().mobileNotif) return 'You cannot add a link to your PulseLink in Bio when publishing via mobile notification';
+        const several = this.profileId() === null && this.state.selectedProfiles().filter(p => p.network === 'instagram' && !this.state.getCustomization(p.id)).length > 1;
+        return several ? "This option isn't available when multiple Instagram profiles are selected. To add a PulseLink to each Instagram post, customize them in the Preview pane." : '';
     });
+    ownerName = computed(() => MOBILE_OWNERS.find(m => m.id === this.ig().mobileOwner)?.name ?? 'Select a Mobile Owner');
+    ownerItems = computed<ActionDropdownItem[]>(() => MOBILE_OWNERS.map(m => ({
+        name: m.id, label: m.name, disabled: m.disabled,
+        itemTooltipText: m.disabled ? 'Please connect first to your Agorapulse mobile app' : undefined,
+    })));
+
+    /** Turning the notification on picks the first owner on the mobile app, so the post is never left without one. */
+    setMobileNotif(value: unknown): void {
+        if (typeof value !== 'boolean') return;
+        this.set({ mobileNotif: value, ...(value && !this.ig().mobileOwner ? { mobileOwner: MOBILE_OWNERS.find(m => !m.disabled)!.id } : {}) });
+    }
+
     readonly fbCollabMenuItems: ActionDropdownItem[] = [
         { name: 'edit', label: 'Edit collaborators', startSymbolId: 'pen' },
         { name: 'remove', label: 'Remove all collaborators', startSymbolId: 'trash', redModeEnabled: true },
     ];
 
-    readonly postTypeOptions: SegmentedControlOption[] = [
-        { value: 'post', label: 'Post' },
-        { value: 'reel', label: 'Reel', symbolId: 'video' },
-        { value: 'story', label: 'Story' },
-    ];
 
     set(patch: Partial<NetworkOptions[Network]>): void {
         this.state.updateOptions(this.network(), this.profileId(), patch as never);
