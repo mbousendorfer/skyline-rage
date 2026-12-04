@@ -247,7 +247,7 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
   « 870 characters, limit is 280 »). Les 3 conseils inventés (D2) restent, en « tips » non bloquants.
 - Retiré (validé par Matthieu) : barre « ready / warnings / errors », bandeau « Edit customization », infobox dans les
   aperçus. Retiré aussi parce que la prod ne l'a pas : regroupement repliable par réseau avec « n post(s) », ordre
-  fixe FB/LI/IG/X, masquage des warnings.
+  fixe FB/LI/IG/X, masquage des warnings. Confirmé par Matthieu (2026-12-04) : on reste comme la prod.
 - Non repris : lien « Why is that? » (cible inconnue).
 - Bug DS repéré : `ap-avatar` avec réseau Instagram rend un symbole vide (`instagram-official` absent de ui-symbol 21.0.6).
 
