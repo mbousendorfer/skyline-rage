@@ -8,7 +8,8 @@ Branche `claude/composer-audit-parity-2fc0be`, base `553305e`. Audit du 2026-12-
 - **Règles appliquées** : skill `design-guidelines` (house rules, interaction-patterns, silent-failures) et
   `agorapulse-product` (module Publishing). Les règles maison priment sur les checklists génériques.
 - **État vérifié dans le navigateur** (1440×900, `ng serve` port 4201) : `ng build` OK (seul warning : lottie CJS),
-  console propre, 0 `ap-symbol` vide (prédicat : ni `svg *` ni `img` dans l'hôte).
+  console propre, 0 `ap-symbol` vide. Prédicat calibré sur le template de `ap-symbol` (`ui-symbol` fesm2022) : un id
+  inconnu ne rend **aucun** élément `.svg` ; le check cherche donc un hôte sans `svg *` ni `img`.
 
 Sévérités : **P0** casse une interaction, l'accessibilité ou la cohérence des données · **P1** règle maison ou
 composant DS non respecté, visible · **P2** dette ou finition.
@@ -23,9 +24,12 @@ composant DS non respecté, visible · **P2** dette ou finition.
 |---|----|---------|---------------------|
 | U1 | `preview-panel.ts:73-83`, `164-174`, `256-266`, `358-368` | `<ap-icon-button>` (donc un `<button>`) à l'intérieur de `<button class="network-header">` : 4 boutons imbriqués (HTML invalide, deux arrêts de tab, clic ambigu). | Un seul `<button>` d'en-tête, chevron en `ap-symbol` non interactif ; mieux : le même `.ap-accordion` que la colonne Compose (un seul motif de repli dans l'écran). |
 | U2 | `compose-panel.ts:561, 572, 604, 608, 614-627, 631-641` | Dans une carte de **customisation**, les toggles IG (mobile notif, PulseLink), X (card, thread), TikTok et YouTube écrivent dans les signaux **globaux** : modifier la carte d'un profil change la base et tous les autres profils. | Modèle d'override par profil dans `Customization` (lot 1), lu par l'aperçu et la validation. |
-| U3 | `compose-panel.ts:965-966, 974` ; `create-post.ts:375-379` | Format (`fbPostType`, `igPostType`) et tags utilisateurs (`savedTags`) vivent dans le composant, hors du store : l'aperçu et la validation ne peuvent pas les lire. | Les remonter dans `compose-state` (lot 1). |
+| U3 | `compose-panel.ts:965-966, 974` | Format (`fbPostType`, `igPostType`) et tags utilisateurs (`savedTags`) vivent dans le composant, hors du store : l'aperçu et la validation ne peuvent pas les lire. | Les remonter dans `compose-state` (lot 1). |
 | U4 | `compose-panel.ts:422-430` | En-tête « Customizations » = `<div (click)>` : ni focusable ni annoncé. Le repli est en plus inutile (seule section de l'onglet). | Supprimer le repli ; titre statique + compteur. |
 | U5 | voir tableau de parité §2 | Contrôles visibles sans effet ni signal : emoji / location / hashtag / variable (`compose-panel.ts:75-78, 497-501`), Boost Post (`200, 555`), Tag products (`263, 584`), audience LinkedIn (`291-293, 597-599`), « From Library » (`1124`), Date & Time (`create-post.ts:217`), items du menu Schedule sans `(itemClick)` (`218-219`), onglet Queues vide (`profiles-panel.ts:110-115`). Le « + » média d'une customisation ajoute une image Unsplash aléatoire (`compose-panel.ts:1109-1114`) au lieu d'ouvrir l'upload. | Soit câblés (lots 4-8), soit stub honnête : désactivé + `[apTooltip]` qui dit pourquoi (interaction-patterns §16). Hors périmètre (Writing Assistant, approbation, advocacy, conversation) : laissés en l'état, comme demandé. |
+| U6a | `preview-panel.ts:127-128, 224-225, 306-307` ; `compose-panel.ts:147, 529` | Boutons natifs icône seule **sans nom accessible** : flèches du carrousel, tuile « + » d'ajout de média (celle de la customisation n'a qu'un tooltip). | `aria-label` (« Previous media », « Next media », « Add media ») ; la tuile « + » en `ap-icon-button` ou bouton DS. |
+| U6b | `preview-panel.ts:143-145, 240-243` | Boutons Like / Comment / Share / Repost / Send des aperçus FB et LI : de vrais `<button>` focusables qui ne font rien (le chrome réseau doit être visuel). | `<span>` (ou `aria-hidden` + `tabindex="-1"`), comme les actions X et IG déjà en `<span>` / `ap-symbol`. |
+| U6c | `compose-panel.ts:186, 361, 382-394` | `label.field-label` non associés à leur champ (ni `for`, ni imbrication). | `ap-form-field` + label lié (`for`/`id`). |
 | U6 | `create-post.ts:48` | Fermer le composer (×) émet `close` sans rien demander, même avec du contenu modifié. Le composer de prod confirme (interaction-patterns §7, *Decided*). | `ConfirmModalComponent` « Discard changes » si l'état a changé depuis l'ouverture. |
 
 ### P1
@@ -39,6 +43,7 @@ composant DS non respecté, visible · **P2** dette ou finition.
 | U11 | `compose-panel.ts:44-47, 670-673, 678-690` ; `create-post.ts:198-222` | Brouillon = toggle dans la barre d'onglets, qui repeint la barre en jaune. La prod met un `ap-toggle` « This is a draft » **sous l'éditeur de base**, et c'est lui qui transforme le CTA en « Save draft ». | Déplacer le toggle sous l'éditeur avec le libellé prod ; retirer la teinte jaune ; garder la bascule du CTA. |
 | U12 | `compose-panel.ts:701-717, 857-870` | Deux textareas refaits à la main (`.text-editor/.post-textarea`, `.field-textarea`) qui recopient les tokens `--comp-input-*`, alors que `.ap-textarea-field` est déjà utilisé ailleurs dans le même fichier (`207, 243`). | Un seul composant éditeur (textarea DS + barre d'outils), réutilisé base / customisation / titre vidéo / first comment. |
 | U13 | `tag-modal.component.ts:35`, `collab-modal.component.ts:51-55` | Boutons « × » faits main pour retirer un tag ou un collaborateur. | `ap-tag [clearable]` (déjà utilisé dans `create-post.ts:145`). |
+| U13b | `collab-modal.component.ts` (`.collab-modal-subtitle`, `.collab-max-reached`), `tag-modal.component.ts` (`.tag-modal-no-image`) | Texte en `--ref-color-grey-60` (réservé au *disabled*, 3.26:1, sous AA). | `--sys-text-color-light` (grey-80). Le chip collaborateur fait main disparaît avec U13. |
 | U14 | `compose-panel.ts:383, 387, 395` | `<select class="ap-native-select">` (YouTube). House rule : jamais de select natif. | Disparaît avec YouTube (**D4**) ; sinon `ap-select`. |
 | U15 | `create-post.ts:204-214` ; `compose-state.ts:52-54` | CTA Schedule laissé actif malgré les erreurs, avec un bouton « N to fix » rouge à côté. La prod **désactive** le CTA avec le tooltip `validation.error-notifs` « You can't perform this action. The post has {{value}} error(s) that must to be fixed first. », comme le veut interaction-patterns §6 (*Decided*). Suppressions sans confirmation mais avec **Undo** en snackbar : *TO ARBITRATE* dans les patterns (le produit n'a aucun undo). | **Décisions D1 et D6** avant d'y toucher. |
 | U16 | `create-post.ts:168-195` | Footer : Advocacy campaign et Select approval type à gauche, actions à droite. House rule : actions groupées à droite ; une action à gauche est une exception assumée. | Hors périmètre fonctionnel : on garde, en l'assumant (« contexte du post, pas une action de sortie »). **D7** si tu préfères les regrouper. |
@@ -47,17 +52,20 @@ composant DS non respecté, visible · **P2** dette ou finition.
 
 | # | Où | Constat | Correction proposée |
 |---|----|---------|---------------------|
-| U17 | `profiles-panel.ts:119-126` (220), `create-post.ts:273, 281` (300), `compose-panel.ts:696` (640), `708, 753, 759` (96), `883-884` (48), `preview-panel.ts:473` (500), `544, 549` (280/200) | Largeurs et tailles en px dispersés. Le DS n'a pas de token de largeur de colonne. | Les regrouper en custom properties nommées sur le shell (`--cp-col-profiles`, etc.), un seul endroit ; tailles de vignettes alignées sur des multiples de `--ref-spacing-*`. |
+| U17 | `profiles-panel.ts:119-126` (220), `create-post.ts:273, 281` (300), `compose-panel.ts:696` (640), `708, 753, 759` (96), `883-884` (48), `preview-panel.ts:473` (500), `544, 549` (280/200), `collab-modal.component.ts:86` (360), `tag-modal.component.ts:73, 103` (400 / 200) | Largeurs et tailles en px dispersés. Le DS n'a pas de token de largeur de colonne. | Les regrouper en custom properties nommées sur le shell (`--cp-col-profiles`, etc.), un seul endroit ; tailles de vignettes alignées sur des multiples de `--ref-spacing-*`. |
 | U18 | `preview-panel.ts:422` ; `compose-panel.ts:194, 369` | Styles inline (spacer de 24px, padding). | Classes / padding du conteneur. |
-| U19 | `profiles-panel.ts:65-69, 87-91` | Ligne de profil : clic sur la ligne **et** `(change)` sur la case. Testé : l'état final est juste, mais un clic sur la case écrit 2 à 3 fois dans le store. | La case porte le libellé (avatar + nom dans `ap-checkbox`), un seul handler. |
+| U19 | `profiles-panel.ts:65-69, 87-91` | Ligne de profil : clic sur la ligne **et** `(change)` sur la case. Testé au vrai clic (case et nom) : une seule bascule, état juste. Handlers redondants seulement (le `<label>` interne d'`ap-checkbox` est vide, 0×0). | La case porte le libellé (avatar + nom dans `ap-checkbox`), un seul handler. |
 | U20 | `compose-panel.ts:86-115` | Compteurs : icône réseau + nombre, le nom n'est que dans un tooltip ; sans profil sélectionné, un compteur Facebook gris s'affiche quand même. | Libellé accessible « characters left » + nom du réseau en `aria-label` ; rien quand aucun profil. |
 | U21 | `compose-panel.ts:58` | Étoile `blood-orange` devant « Base post » : l'orange est réservé à l'IA / l'action spotlight. | Retirer l'icône (le titre suffit). |
-| U22 | `compose-panel.ts:806-811` | Flash de mise en évidence d'une carte en `box-shadow` animé. | Bordure bleue temporaire (même langage que le hover de carte), sans ombre. |
+| U22 | `compose-panel.ts:806-811` ; `tag-modal.component.ts:90` | Flash de mise en évidence d'une carte en `box-shadow` animé ; ombre sous le pin de tag. | Flash : bordure bleue temporaire (langage du hover de carte), sans ombre. Pin : posé sur la photo, c'est du chrome réseau (`--net-pin-shadow`), on le garde. |
 | U23 | `compose-panel.ts:153`, `preview-panel.ts:123` | `alt="Media"` / `alt="Post"` génériques. | Alt text réel (lot 6) ; à défaut `alt=""` dans l'aperçu (décoratif). |
-| U24 | `preview-panel.ts:567` | `.see-more` en bleu DS dans le chrome réseau (LinkedIn / Instagram ont leurs propres couleurs). | Variable de `_network-chrome.scss`. |
+| U24 | `preview-panel.ts:213, 338, 567` | `.see-more` en bleu DS dans le chrome réseau, avec `cursor: pointer` mais aucune action. | Couleur de `_network-chrome.scss`, curseur par défaut (ou déplier le texte au clic). |
 | U25 | `compose-panel.ts:1044-1047` vs `compose-state.ts:309-312, 330-340` | Limites de caractères définies trois fois (méthode du store, copie dans le panneau, constantes `fb/ig/li/twitterCharLimit`). | Une table de règles réseau dans le store (lot 1). |
 | U26 | `compose-panel.ts:198-264` vs `546-610` | Lignes d'options recopiées entre base et customisation (et déjà divergentes : Reel/Story absents côté customisation). | Un composant d'options par réseau, paramétré par la cible (base ou profil). |
 | U27 | ap-symbol `instagram-official` | Rendu en `<img src="../../assets/lib-ui-symbol/…">` (chemin relatif du DS) : OK à la racine, à vérifier sous le sous-chemin GitHub Pages au moment du déploiement. | Vérif au déploiement, pas de correctif côté proto. |
+
+Vu mais hors périmètre (panneau Conversation) : barre colorée `border-left` sur la citation de réponse
+(`create-post.ts:322`), contraire à la house rule « jamais de barre d'accent ». Non corrigé.
 
 Choses saines à garder : store en signals unique, `ap-infobox` pour les messages de validation, barre de statut
 cliquable de l'aperçu, `_network-chrome.scss` isolé (couleurs réseau hors DS, documenté), accordéons DS
@@ -140,7 +148,7 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 5.16 | X : tag users | absent | photo seulement, max 10 | Réutilise la modale de tags (handles X). |
 | 5.17 | Location | factice | icône dans la barre d'outils, FB + IG | Popover « Location » : recherche dans une liste de lieux mockée par réseau ; affiché dans l'aperçu FB (cf. D8). |
 | 5.18 | TikTok / YouTube | à moitié faits | — | **Retirés** (profils mock, options, signaux), conformément au brief. |
-| 5.19 | Hors liste du brief mais en prod (Album, Boost, Targeting, Audio on Reels, AI-generated content…) | Boost / audience LI factices | — | Boost et audience LI existants : laissés, désactivés + tooltip (pas de bouton mort). Le reste : non ajouté. |
+| 5.19 | Hors liste du brief mais en prod (Album, Boost, Targeting, Audio on Reels, AI-generated content, X card…) | Boost, audience LI : factices ; X card : toggle sans effet | — | Selon **D9**. Le reste : non ajouté. |
 | **6. Aperçus + validation** | | | | |
 | 6.1 | Aperçu lit tout l'état | partiel (texte + média + first comment custom) | `P/ui/components/publishing-*-preview/*` | Format (Reel / Story), first comment base **et** custom, tags, collaborators IG, thread X, poll / document LI, location FB, variables résolues, alt text. |
 | 6.2 | Règles des `*-publishing-validation.service.ts` | partiel (limites de caractères + 4 messages inventés) | `C/utils/services/{facebook,instagram,linkedin,twitter}-publishing-validation.service.ts` | Table de règles dans le store, limitée à ce que le proto peut mesurer (texte, nombre / type / ratio / durée des médias, first comment, hashtags, tags, poll, titres, thread). Titres prod (« Post is too long »…) + détail (« {{length}} characters, limit is {{maxLength}} »). |
@@ -167,6 +175,10 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | **D6** | Undo en snackbar après suppression (média, customisation) : *TO ARBITRATE*, absent du produit (la prod supprime un média **sans** confirmation ni undo). | (a) garder l'undo ; (b) suppression directe comme la prod ; (c) confirm modal. | (a) pour la customisation (perte de texte), (b) pour un média, comme la prod. À valider. |
 | **D7** | Footer : Advocacy et approval à gauche | garder / regrouper à droite | Garder : la prod les place dans la rangée droite, mais ils sont hors périmètre ; je ne les touche pas. |
 | **D8** | Location sur X (demandé par le brief, absent en prod) | (a) FB + IG comme la prod ; (b) ajouter X. | (a). |
+| **D9** | Contrôles présents dans le proto mais ni dans le brief ni dans le plan : Boost Post (FB), audience LinkedIn (« Add industry »…), toggle X card | (a) les retirer ; (b) les garder désactivés + tooltip « Not available in this prototype » ; (c) les laisser tels quels. | (b) pour Boost et l'audience (ils existent en prod) ; X card : (a), en prod il n'apparaît que pour un post lien, que le proto ne gère pas. |
+
+**D3 conditionne le lot 1** (forme du modèle d'override) : j'ai besoin des réponses D1 à D9 avec la validation de
+l'audit.
 
 ---
 
@@ -177,15 +189,18 @@ Un lot = un commit, vérifié dans le navigateur (captures pleine échelle des z
 
 | Lot | Contenu | Touche |
 |---|---|---|
-| **1. Store et découpage** | Table de règles réseau unique (limites, symbole, libellé, couleur, `placeEnabled`, alt text, médias) ; modèle `NetworkOptions` par réseau (base + override par profil, D3) ; format, tags, collaborators, thread, poll dans le store (U2, U3, U25) ; retrait TikTok / YouTube (5.18) ; découpage de `compose-panel` en `post-editor` (textarea + barre d'outils + compteurs, réutilisé partout, U12), `media-section`, un composant d'options par réseau paramétré par la cible (U26), `customization-card`. Comportement visible inchangé (sauf TikTok / YouTube retirés). | `compose-state.ts`, `compose-panel/*` |
-| **2. UI / DS** | U1, U4, U7-U10, U13, U17-U24 ; wording prod (2.2) ; toggle brouillon (U11) ; boutons morts restants → désactivés + tooltip (U5) ; confirmation de fermeture (U6) ; D1 / D6 appliquées. | tous les panneaux |
+| **1. Store et découpage** | Table de règles réseau unique (limites, symbole, libellé, couleur, `placeEnabled`, alt text, médias) ; modèle `NetworkOptions` par réseau (base + override par profil, D3) ; format, tags, collaborators, thread, poll dans le store (U2, U3, U25) ; **validateurs déplacés dans le store** (un par réseau, même sortie qu'aujourd'hui) ; retrait TikTok / YouTube (5.18) ; découpage de `compose-panel` en `post-editor` (textarea + barre d'outils + compteurs, réutilisé partout, U12), `media-section`, un composant d'options par réseau paramétré par la cible (U26), `customization-card` ; découpage de `preview-panel` en une carte par réseau. Comportement visible inchangé (sauf TikTok / YouTube retirés). | `compose-state.ts`, `compose-panel/*`, `preview-panel/*` |
+| **2. UI / DS** | U1, U4, U6a-c, U7-U10, U13, U13b, U17-U24 ; wording prod (2.2) ; toggle brouillon (U11) ; boutons morts restants → désactivés + tooltip (U5, D9) ; confirmation de fermeture (U6) ; D1 / D6 appliquées. | tous les panneaux |
 | **3. Profils** | Mode Queues, règle X, Schedule as a group / separate posts (1.2-1.4). | `profiles-panel`, store, modale |
-| **4. Outils de texte** | Emoji, mentions, hashtags, custom fields + résolution (3.1-3.5). | `post-editor`, store, aperçu |
-| **5. Média** | Réordonner, alt text, recadrage simple, stubs de sources, upload PDF pour LinkedIn (4.2-4.5, 5.14 côté média). | `media-section`, modales |
-| **6. Options réseau** | 5.1-5.17. | composants d'options, modales |
-| **7. Aperçus et validation** | 6.1-6.3 ; D2. | `preview-panel` (découpé par réseau), store |
+| **4. Outils de texte** | Emoji, mentions, hashtags, custom fields, avec leur effet dans l'aperçu et les compteurs (3.1-3.5). | `post-editor`, store, aperçus |
+| **5. Média** | Réordonner, alt text, recadrage simple, stubs de sources, upload PDF pour LinkedIn, avec les règles média prod mesurables (4.2-4.5, 5.14 côté média). | `media-section`, modales, validateurs |
+| **6a-6d. Options réseau** | Un commit par réseau (FB 5.1-5.4, IG 5.5-5.12, LI 5.13-5.14, X 5.15-5.16), puis location (5.17) ; chacun livre son rendu dans l'aperçu et ses règles de validation. | options, aperçu et validateur du réseau |
+| **7. Validation, finitions** | D2 (retrait des messages inventés), titres + détails prod, 6.3 ; ce qui reste de 6.1. | validateurs, `preview-panel` |
 | **8. Planification** | 7.1-7.5. | footer, modale de dates, store |
 | **9. Clôture** | AUDIT.md à jour (fait / reporté / pourquoi), PR avec captures. | — |
+
+Chaque lot de feature (3 à 6) livre en même temps le contrôle, l'état dans le store, l'effet dans l'aperçu et la
+règle de validation qui va avec : pas de contrôle « en attente » du lot 7.
 
 ### Ce que je ne ferai pas
 
