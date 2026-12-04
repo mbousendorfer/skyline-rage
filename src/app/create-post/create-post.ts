@@ -1,7 +1,8 @@
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { CloseButtonComponent } from '@agorapulse/ui-components/close-button';
-import { SnackbarsThreadComponent } from '@agorapulse/ui-components/snackbars-thread';
-import { StatusComponent } from '@agorapulse/ui-components/status';
+import { SnackbarsThreadComponent, SnackbarsThreadService, generateCodeStatus } from '@agorapulse/ui-components/snackbars-thread';
+import { ConfirmModalComponent } from '@agorapulse/ui-components/confirm-modal';
+import { MatDialog } from '@angular/material/dialog';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { SegmentedControlComponent } from '@agorapulse/ui-components/segmented-control';
 import { AvatarComponent } from '@agorapulse/ui-components/avatar';
@@ -9,7 +10,7 @@ import { TagComponent } from '@agorapulse/ui-components/tag';
 import { ActionDropdownComponent, ActionDropdownTriggerDirective, ActionDropdownItem } from '@agorapulse/ui-components/action-dropdown';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ProfilesPanelComponent } from './profiles-panel/profiles-panel';
 import { ComposePanelComponent } from './compose-panel/compose-panel';
 import { PreviewPanelComponent } from './preview-panel/preview-panel';
@@ -18,7 +19,7 @@ import { ComposeStateService } from './compose-state';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-create-post',
-    imports: [ButtonComponent, CloseButtonComponent, IconButtonComponent, SegmentedControlComponent, AvatarComponent, TagComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, StatusComponent, TooltipDirective, SymbolComponent, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent],
+    imports: [ButtonComponent, CloseButtonComponent, IconButtonComponent, SegmentedControlComponent, AvatarComponent, TagComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, SymbolComponent, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent],
     template: `
         <div class="modal-container">
             <header class="modal-header">
@@ -45,7 +46,7 @@ import { ComposeStateService } from './compose-state';
                         (onClick)="togglePanel('conversation')">
                     </ap-icon-button>
                     <div class="divider"></div>
-                    <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="close.emit()"></ap-icon-button>
+                    <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="requestClose()"></ap-icon-button>
                 </div>
             </header>
 
@@ -165,62 +166,36 @@ import { ComposeStateService } from './compose-state';
                 }
             </div>
 
+            <!-- Prod's composer toolbar (publishing-composer › composer-toolbar), creation mode: everything on the right. -->
             <footer class="modal-footer">
-                <div class="footer-left">
-                    <ap-button
-                        [config]="{ style: 'stroked', color: state.activeCampaign() ? 'blue' : 'grey' }"
-                        symbolId="megaphone"
-                        symbolPosition="left"
-                        [apTooltip]="state.activeCampaign() ? 'Change advocacy campaign' : 'Link this post to an advocacy campaign'"
-                        apTooltipPosition="top"
-                        [apTooltipShowDelay]="400"
-                        (click)="state.activeCampaign.set('Summer Promo 2025')">
-                        {{ state.activeCampaign() || 'Advocacy campaign' }}
+                <!-- Mandatory labels: the labels session plugs its component here, in one line. -->
+
+                <div class="labelled">
+                    <span class="section-label">Advocacy campaign</span>
+                    <span [apTooltip]="advocacyDraftReason" [apTooltipDisabled]="!state.isDraft()" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="feature-advocacy" symbolPosition="left"
+                            [disabled]="state.isDraft()" [apActionDropdownTrigger]="campaignMenu">
+                            {{ state.activeCampaign() || 'No campaign' }}
+                        </ap-button>
+                    </span>
+                    <ap-action-dropdown #campaignMenu [items]="campaignItems" (itemClick)="state.activeCampaign.set($event.name === 'none' ? null : $event.label ?? null)"></ap-action-dropdown>
+                </div>
+                <div class="separator"></div>
+
+                <!-- Approval is out of scope; the reasons are prod's. -->
+                <span [apTooltip]="approvalReason()" apTooltipPosition="top">
+                    <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="user--arrow-right" symbolPosition="left" [disabled]="true">Select approval type</ap-button>
+                </span>
+                <!-- Scheduling is lot 8. -->
+                <span [apTooltip]="dateReason()" apTooltipPosition="top">
+                    <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="calendar" symbolPosition="left" [disabled]="true">Date &amp; time</ap-button>
+                </span>
+                <!-- D1: disabled with prod's reason while something blocks it. -->
+                <span [apTooltip]="ctaBlockers().join(' ')" [apTooltipDisabled]="ctaBlockers().length === 0" apTooltipPosition="top">
+                    <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="ctaBlockers().length > 0" (click)="submit()">
+                        {{ state.isDraft() ? 'Save draft' : 'Publish now' }}
                     </ap-button>
-
-                    @if (state.activeCampaign()) {
-                        <ap-button
-                            [config]="{ style: 'stroked', color: 'grey' }"
-                            symbolId="close"
-                            symbolPosition="left"
-                            [apTooltip]="'Remove campaign attribution'"
-                            apTooltipPosition="top"
-                            [apTooltipShowDelay]="400"
-                            (click)="state.activeCampaign.set(null)">
-                            No campaign
-                        </ap-button>
-                    }
-
-                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="check" symbolPosition="left" [apTooltip]="'Require approval before publishing'" apTooltipPosition="top" [apTooltipShowDelay]="400">Select approval type</ap-button>
-                </div>
-                <div class="footer-right">
-                    <!-- Draft is a document-level mode; surface it where its consequence lives. -->
-                    @if (state.isDraft()) {
-                        <ap-status color="orange">Draft</ap-status>
-                    }
-
-                    <!-- The CTA stays enabled with blocking errors: a disabled button explains
-                         nothing. Clicking it surfaces what to fix and jumps to the first offender. -->
-                    @if (blockingCount() > 0) {
-                        <ap-button
-                            [config]="{ style: 'stroked', color: 'red' }"
-                            symbolId="error"
-                            symbolPosition="left"
-                            [apTooltip]="blockingSummary()"
-                            apTooltipPosition="top"
-                            (click)="reviewErrors()">
-                            {{ blockingCount() }} to fix
-                        </ap-button>
-                    }
-
-                    @if (!state.isDraft()) {
-                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="calendar" symbolPosition="left">Date &amp; Time</ap-button>
-                        <ap-button [config]="{ style: 'primary', color: 'orange' }" [apActionDropdownTrigger]="scheduleMenu" symbolId="chevron-down" symbolPosition="right">Schedule</ap-button>
-                        <ap-action-dropdown #scheduleMenu [items]="scheduleMenuItems"></ap-action-dropdown>
-                    } @else {
-                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="bookmark" symbolPosition="left" class="save-draft-btn">Save draft</ap-button>
-                    }
-                </div>
+                </span>
             </footer>
 
             <ap-snackbars-thread></ap-snackbars-thread>
@@ -258,14 +233,16 @@ import { ComposeStateService } from './compose-state';
         .divider { width: 1px; height: var(--ref-spacing-sm); background: var(--ref-color-grey-20); margin: 0 var(--ref-spacing-xxxs); }
 
         .modal-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+        /* Prod: 60px, padding 0 24px, 16px between items, right-aligned. */
         .modal-footer {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
+            display: flex; align-items: center; justify-content: flex-end;
+            height: 60px; padding: 0 var(--ref-spacing-md);
             border-top: 1px solid var(--ref-color-grey-20);
-            flex-shrink: 0; background: var(--ref-color-white); gap: var(--ref-spacing-xs);
+            flex-shrink: 0; background: var(--ref-color-white); gap: var(--ref-spacing-sm);
         }
-        .footer-left { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
-        .footer-right { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
+        .labelled { display: flex; align-items: center; gap: var(--ref-spacing-xs); }
+        .section-label { font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-default); }
+        .separator { width: 1px; height: var(--ref-spacing-md); background: var(--ref-color-grey-20); }
 
 
         /* ── Right panel ── */
@@ -369,29 +346,68 @@ import { ComposeStateService } from './compose-state';
     `],
 })
 export class CreatePostComponent {
-    close = output<void>();
     state = inject(ComposeStateService);
 
-    readonly scheduleMenuItems: ActionDropdownItem[] = [
-        { name: 'now', label: 'Schedule now', startSymbolId: 'clock' },
-        { name: 'optimal', label: 'Schedule at optimal time', startSymbolId: 'sparkles' },
-        { name: 'queue', label: 'Add to queue', startSymbolId: 'calendar' },
+    private dialog = inject(MatDialog);
+    private snackbars = inject(SnackbarsThreadService);
+
+    readonly campaignItems: ActionDropdownItem[] = [
+        { name: 'none', label: 'No campaign' },
+        { name: 'summer', label: 'Summer Promo 2025' },
     ];
 
-    /** Blocking validation errors, read from the shared state so the footer can never
-     *  disagree with what the preview panel is showing. */
-    blockingCount = computed(() => this.state.blockingErrors().length);
+    /** Errors as the issue panel counts them: one per issue type and network. */
+    private errorCount = computed(() => new Set(this.state.selectedProfiles().flatMap(p =>
+        this.state.validations(p.id).filter(v => v.type === 'error').map(v => `${v.kind}-${p.network}`))).size);
 
-    blockingSummary = computed(() => {
-        const names = this.state.blockingErrors().map(p => p.name);
-        return names.length === 1
-            ? `${names[0]} exceeds its character limit — fix it before scheduling`
-            : `${names.length} profiles exceed their character limit: ${names.join(', ')}`;
+    /** Prod's disabled reasons for the main CTA, in order. Other blockers (mandatory labels) add a line here. */
+    ctaBlockers = computed(() => {
+        const reasons: string[] = [];
+        if (this.state.selectedProfiles().length === 0) reasons.push('At least one valid profile must be configured to perform the action');
+        if (this.state.isDraft()) {
+            if (!this.state.baseText().trim() && this.state.mediaItems().length === 0) reasons.push('A draft must contain at least a message or a media');
+        } else if (this.errorCount() > 0) {
+            reasons.push(`You can't perform this action. The post has ${this.errorCount()} error(s) that must to be fixed first.`);
+        }
+        return reasons;
     });
 
-    /** Hands off to the preview panel, which owns the per-card scroll + highlight. */
-    reviewErrors(): void {
-        this.state.reviewErrorsRequested.update(n => n + 1);
+    readonly advocacyDraftReason = `You can't create an Advocacy campaign when the "This is a draft" option is enabled`;
+    approvalReason = computed(() => this.state.isDraft()
+        ? "It's not possible to assign a draft post. Disable draft mode to assign this post."
+        : 'Not available in this prototype');
+
+    dateReason = computed(() =>
+        this.state.selectedProfiles().length === 0 ? 'No profile selected'
+        : this.state.isDraft() ? 'You cannot perform this action on a draft'
+        : 'Not available in this prototype');
+
+    /** Snapshot after first render, so closing an untouched composer asks nothing (U6). */
+    private initialSnapshot = '';
+    private snapshot = () => JSON.stringify([
+        this.state.baseText(), this.state.mediaItems(), this.state.isDraft(), this.state.activeCampaign(),
+        this.state.networkOptions(), this.state.customizations(), this.state.selectedProfiles().map(p => p.id),
+    ]);
+
+    constructor() {
+        afterNextRender(() => (this.initialSnapshot = this.snapshot()));
+    }
+
+    /** Publishing itself is lot 8: confirm the action and leave the composer as it is. */
+    submit(): void {
+        const { snackbarText, snackbarType } = generateCodeStatus(this.state.isDraft() ? 'Draft saved' : 'Post published', 'success');
+        this.snackbars.add({ snackbarText, snackbarType }, 4000);
+    }
+
+    /** Prod's close confirmation. There is no shell to return to, so discarding reloads a fresh composer. */
+    requestClose(): void {
+        if (this.snapshot() === this.initialSnapshot) { location.reload(); return; }
+        ConfirmModalComponent.open(this.dialog, {
+            headerTitle: 'Discard your changes?',
+            contentText: 'Your changes won’t be saved.',
+            footerCancelButtonId: 'cancel', footerCancelButtonLabel: 'Cancel',
+            footerConfirmButtonId: 'confirm', footerConfirmButtonLabel: 'Discard changes',
+        }).afterClosed().subscribe(ok => ok && location.reload());
     }
 
     rightPanel = signal<'history' | 'conversation' | null>(null);

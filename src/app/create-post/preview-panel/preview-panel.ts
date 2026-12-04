@@ -6,7 +6,7 @@ import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { StatusComponent } from '@agorapulse/ui-components/status';
 import { CustomTooltipAvatarItem, TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ComposeStateService, Profile, Validation } from '../compose-state';
 import { Network, NETWORK_RULES } from '../network-rules';
@@ -215,18 +215,6 @@ export class PreviewPanelComponent {
         const seg = (n: number, one: string, many: string) => n === 0 ? [] : [n === 1 ? `1 ${one}` : `${n} ${many}`];
         return [...seg(count('error'), 'error', 'errors'), ...seg(count('warning'), 'warning', 'warnings'), ...seg(count('info'), 'tip', 'tips')];
     });
-
-    constructor() {
-        // The footer "n to fix" button walks to the first blocking error.
-        effect(() => {
-            if (this.state.reviewErrorsRequested() === 0) return;
-            // untracked: land() reads and writes cycle(), which must not re-run this effect.
-            untracked(() => {
-                const first = this.issueGroups().find(g => g.type === 'error');
-                if (first) this.land(first);
-            });
-        });
-    }
 
     needsAttention(profileId: string): boolean {
         return this.state.validations(profileId).some(v => v.type !== 'info');

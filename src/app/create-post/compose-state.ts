@@ -310,11 +310,6 @@ export class ComposeStateService {
         return this.validations(profileId).some(v => v.type === 'error');
     }
 
-    /** Bumped when the footer asks the preview panel to walk the user to the first error. */
-    reviewErrorsRequested = signal(0);
-
-    /** Selected profiles whose post the network would reject as-is. */
-    blockingErrors = computed(() => this.selectedProfiles().filter(p => this.profileHasError(p.id)));
 
     private buildValidations(profile: Profile): Validation[] {
         const id = profile.id;

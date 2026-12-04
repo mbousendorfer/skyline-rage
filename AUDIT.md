@@ -282,6 +282,28 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
   ui-theme qui existait déjà).
 - Le bug Instagram de `ap-avatar` se voit maintenant sur chaque profil Instagram de la colonne.
 
+**2e fait** (footer et fermeture, relevés sur la beta) :
+- Footer comme le `composer-toolbar` de prod en création : 60px, padding 0 24px, 16px entre les éléments, tout à
+  droite (D7). « Advocacy campaign » + bouton « No campaign » (menu : No campaign / Summer Promo 2025), séparateur,
+  « Select approval type », « Date & time », CTA orange. Boutons `stroked-transparent` gris ; largeurs identiques à la
+  beta (146 / 192 / 135 / 110px). Bordure haute grey-20 (D5).
+- CTA : « Publish now », « Save draft » en brouillon. D1 : désactivé avec la raison prod en tooltip (« You can't
+  perform this action. The post has n error(s)… », « At least one valid profile… », « A draft must contain at least a
+  message or a media »). Le nombre d'erreurs est celui du panneau d'issues. Les raisons sont une liste ordonnée
+  (`ctaBlockers`) : les labels obligatoires y ajouteront la leur (« Add the required labels before posting… »).
+- Un clic sur le CTA affiche un snackbar « Post published » / « Draft saved » (wording inventé, la prod ferme le
+  composer) ; la vraie publication et le bouton Schedule arrivent avec le lot 8.
+- Désactivés avec la raison prod : approbation (hors périmètre ; en brouillon « It's not possible to assign a draft
+  post… »), Date & time (lot 8 ; « No profile selected », « You cannot perform this action on a draft »), advocacy en
+  brouillon.
+- Retiré (D1) : le bouton rouge « n to fix » et le chip « Draft » ; la navigation vers les erreurs reste dans le
+  panneau d'issues.
+- Emplacement des labels : une ligne commentée en tête du footer dans `create-post.ts`.
+- Fermeture (U6) : si rien n'a changé depuis l'ouverture, le × ferme directement ; sinon modale DS « Discard your
+  changes? » / Cancel / « Discard changes ». Sans shell autour, fermer recharge un composer neuf. Texte prod amputé
+  de la phrase sur Minimize (hors périmètre). Le « a changé » suit texte, médias, brouillon, campagne, options,
+  customisations et profils ; l'état ajouté par les sessions labels / média n'y est pas.
+
 ---
 
 ## 4. Lots
