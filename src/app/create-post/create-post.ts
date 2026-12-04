@@ -23,12 +23,14 @@ import { ComposeStateService } from './compose-state';
     template: `
         <div class="modal-container">
             <header class="modal-header">
+                <!-- Prod (publishing-composer-header): title, then history and conversation; close on the right. Minimize is out of scope. -->
+                <div class="header-left">
                 <h2 class="modal-title">Create post</h2>
                 <div class="header-actions">
                     <ap-icon-button
                         symbolId="history"
                         ariaLabel="Post history"
-                        [type]="rightPanel() === 'history' ? 'stroked' : 'flat'"
+                        type="stroked"
                         [color]="rightPanel() === 'history' ? 'blue' : 'none'"
                         [apTooltip]="'Post modification history'"
                         apTooltipPosition="bottom"
@@ -38,16 +40,16 @@ import { ComposeStateService } from './compose-state';
                     <ap-icon-button
                         symbolId="single-chat-bubble"
                         ariaLabel="Post conversation"
-                        [type]="rightPanel() === 'conversation' ? 'stroked' : 'flat'"
+                        type="stroked"
                         [color]="rightPanel() === 'conversation' ? 'blue' : 'none'"
                         [apTooltip]="'Post conversation'"
                         apTooltipPosition="bottom"
                         [apTooltipShowDelay]="400"
                         (onClick)="togglePanel('conversation')">
                     </ap-icon-button>
-                    <div class="divider"></div>
-                    <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="requestClose()"></ap-icon-button>
                 </div>
+                </div>
+                    <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="requestClose()"></ap-icon-button>
             </header>
 
             <div class="modal-body">
@@ -219,17 +221,15 @@ import { ComposeStateService } from './compose-state';
         }
         .modal-header {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
+            /* Prod: 60px, padding 0 16 0 24. */
+            height: 60px; padding: 0 var(--ref-spacing-sm) 0 var(--ref-spacing-md);
             border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0; background: var(--ref-color-white);
         }
-        .modal-title { font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight); line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default); margin: 0; }
-        .header-actions { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
-        /* Hand-built on purpose: the DS .ap-divider helper is a HORIZONTAL rule
-           (height: 1px) and it paints with --sys-color-border-color-default, a token
-           that does not exist in the theme (the real one is --sys-border-color-default),
-           so it renders invisible. Two bugs to report to the DS team. */
-        .divider { width: 1px; height: var(--ref-spacing-sm); background: var(--ref-color-grey-20); margin: 0 var(--ref-spacing-xxxs); }
+        .header-left { display: flex; align-items: center; gap: var(--ref-spacing-lg); }
+        /* Prod 20px/800; h0 is the DS's 20px style (900). */
+        .modal-title { font-size: var(--sys-text-style-h0-size); font-weight: var(--sys-text-style-h0-weight); line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default); margin: 0; }
+        .header-actions { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
 
         .modal-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
         /* Prod: 60px, padding 0 24px, 16px between items, right-aligned. */

@@ -387,3 +387,7 @@ règle de validation qui va avec : pas de contrôle « en attente » du lot 7.
   brouillon, calendrier latéral de la modale de dates, récurrence de queue, création / édition de groupes de hashtags
   et de custom fields.
 - Pas de montée de version du DS (installé 21.1.17, `latest` npm 22.14.0) : à faire dans un PR à part si voulu.
+
+### Lot 2 — header (2026-12-04)
+
+Aligned on beta (`publishing-composer-header`): 60px, padding 0 16 0 24, title then History and Conversation as stroked 36px icon buttons (8px apart, blue while their panel is open), Close alone on the right. Minimize is out of scope; the hand-built divider is gone. Gap: prod's title is 20px/800, the DS has no 800 weight, so the proto uses h0 (20px/900).
