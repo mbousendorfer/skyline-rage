@@ -4,6 +4,7 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ComposeStateService, Profile } from '../compose-state';
+import { cropStyle, ratioOf } from '../media-rules';
 
 /** The faux network card of one profile. Reads the effective state (customization, else base). */
 @Component({
@@ -118,6 +119,7 @@ import { ComposeStateService, Profile } from '../compose-state';
                         <ap-symbol class="net-more" symbolId="more" size="sm" color="basic-grey"></ap-symbol>
                     </div>
                     <div class="x-text">{{ text().length > 280 ? text().substring(0, 280) + '…' : text() }}</div>
+                    <ng-container *ngTemplateOutlet="carousel; context: { x: true }"></ng-container>
                     <div class="x-actions">
                         <span class="x-action"><ap-symbol symbolId="ns-x_comment" size="xs" color="basic-grey"></ap-symbol> 12</span>
                         <span class="x-action"><ap-symbol symbolId="ns-x_repost" size="xs" color="basic-grey"></ap-symbol> 4</span>
@@ -132,13 +134,24 @@ import { ComposeStateService, Profile } from '../compose-state';
             }
         }
 
-        <ng-template #carousel let-ig="ig">
-            @let items = media();
+        <!-- MEDIA.md §3.8: store order, real alt, crop as aspect-ratio + object-position/scale, video muted. -->
+        <ng-template #carousel let-ig="ig" let-x="x">
+            @let items = slides();
             @if (items.length > 0) {
-                <div class="carousel" [class.ig]="ig">
+                <div class="carousel" [class.ig]="ig" [class.x]="x" [style.aspect-ratio]="frameRatio()">
                     <div class="carousel-track" [style.transform]="'translateX(-' + index() * 100 + '%)'">
-                        @for (img of items; track img.id) {
-                            <div class="carousel-slide"><img [src]="img.url" alt="" /></div>
+                        @for (s of items; track s.item.id) {
+                            <div class="carousel-slide">
+                                <div class="media-frame" [style.width.%]="s.w" [style.height.%]="s.h">
+                                    @if (s.item.type === 'video') {
+                                        <!-- Feeds autoplay muted; [muted] binds the property, the bare attribute doesn't. -->
+                                        <video [src]="s.item.url" [muted]="true" autoplay loop playsinline [attr.aria-label]="s.item.alt || 'Video'"></video>
+                                    } @else {
+                                        <img [src]="s.item.url" [alt]="s.item.alt ?? ''" [style]="s.style" />
+                                    }
+                                    @if (x && s.item.alt) { <span class="x-alt-badge">ALT</span> }
+                                </div>
+                            </div>
                         }
                     </div>
                     @if (items.length > 1) {
@@ -158,6 +171,24 @@ export class PostPreviewComponent {
     index = signal(0);
     text = computed(() => this.state.getDisplayText(this.profile().id));
     media = computed(() => this.state.getDisplayMedia(this.profile().id));
+    /**
+     * The carousel takes the first media's ratio (as Instagram does), within what feeds display.
+     * ponytail: one 4:5 to 1.91:1 band (2:1 on X) for every network; per-network feed rules if a review asks.
+     */
+    frameRatio = computed(() => {
+        const first = this.media()[0];
+        if (!first) return 1;
+        const max = this.profile().network === 'twitter' ? 2 : 1.91;
+        return Math.min(max, Math.max(0.8, ratioOf(first)));
+    });
+    /** Each media sits in the frame at its own (cropped) ratio, letterboxed when it differs. */
+    slides = computed(() => {
+        const f = this.frameRatio();
+        return this.media().map(item => {
+            const r = ratioOf(item);
+            return { item, style: cropStyle(item.crop), w: r >= f ? 100 : (r / f) * 100, h: r >= f ? (f / r) * 100 : 100 };
+        });
+    });
     xHandle = computed(() => this.profile().name.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''));
 
     firstComment = computed(() => {

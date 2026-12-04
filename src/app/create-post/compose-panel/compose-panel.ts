@@ -17,12 +17,16 @@ import { LabelsSelectComponent } from '../labels/labels-select';
     template: `
         <main class="compose-panel">
             <!-- The one structural divergence from prod: customizations get their own tab. -->
-            <ap-tabs class="compose-tab-nav"
-                [selectedIndex]="activeTab() === 'base' ? 0 : 1"
-                (tabChange)="activeTab.set($event.index === 0 ? 'base' : 'customized')">
-                <ap-tab label="Base post"></ap-tab>
-                <ap-tab label="Customized posts" [counter]="state.activeCustomizations().length"></ap-tab>
-            </ap-tabs>
+            <!-- Draft is post-level: it sits in the tab bar, right-aligned, on both tabs (Matthieu, 2026-12-04). -->
+            <div class="compose-tab-bar">
+                <ap-tabs class="compose-tab-nav"
+                    [selectedIndex]="activeTab() === 'base' ? 0 : 1"
+                    (tabChange)="activeTab.set($event.index === 0 ? 'base' : 'customized')">
+                    <ap-tab label="Base post"></ap-tab>
+                    <ap-tab label="Customized posts" [counter]="state.activeCustomizations().length"></ap-tab>
+                </ap-tabs>
+                <ap-toggle name="isDraft" labelPosition="left" [checked]="state.isDraft()" (change)="typeof $event === 'boolean' && state.isDraft.set($event)">This is a draft</ap-toggle>
+            </div>
 
             <div class="compose-content">
             @if (activeTab() === 'base') {
@@ -39,10 +43,6 @@ import { LabelsSelectComponent } from '../labels/labels-select';
                     [networks]="state.selectedNetworks()"
                     (textChange)="state.baseText.set($event)">
                 </app-post-editor>
-
-                <div class="draft-row">
-                    <ap-toggle name="isDraft" labelPosition="left" [checked]="state.isDraft()" (change)="typeof $event === 'boolean' && state.isDraft.set($event)">This is a draft</ap-toggle>
-                </div>
 
                 <app-media-section class="block"></app-media-section>
 
@@ -83,11 +83,16 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             border-right: 1px solid var(--ref-color-grey-20);
             overflow: hidden;
         }
-        .compose-tab-nav {
-            flex-shrink: 0; padding: 0 var(--ref-spacing-md);
+        .compose-tab-bar {
+            flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-sm);
+            padding: 0 var(--ref-spacing-md);
             border-bottom: 1px solid var(--ref-color-grey-20);
+        }
+        .compose-tab-nav {
+            min-width: 0;
             ::ng-deep .ap-tabs__content { display: none; }
         }
+        .compose-tab-bar ap-toggle { flex-shrink: 0; }
         /* Kept from the proto (3453339): sections fill the column up to 640px, centred.
            Prod's fixed 500px is deliberately not taken. */
         .compose-content {
@@ -101,9 +106,8 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default);
         }
         .compose-subtitle { margin: var(--ref-spacing-xxxs) auto 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
-        /* Prod rhythm: 16 under the title, 8 above the draft toggle, 24 before Media, 16 between cards. */
+        /* Prod rhythm: 16 under the title, 24 before Media, 16 between cards. */
         app-post-editor { display: block; margin-top: var(--ref-spacing-sm); }
-        .draft-row { display: flex; justify-content: flex-end; padding-top: var(--ref-spacing-xxs); }
         .block { display: block; margin-top: var(--ref-spacing-sm); }
         app-media-section.block { margin-top: var(--ref-spacing-md); }
         /* Shell, border, radius and collapse come from the DS .ap-accordion. */

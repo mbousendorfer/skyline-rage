@@ -1,24 +1,21 @@
 import { AvatarComponent } from '@agorapulse/ui-components/avatar';
+import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { ComposeStateService, Customization } from '../compose-state';
+import { cropStyle } from '../media-rules';
 import { NETWORK_RULES } from '../network-rules';
+import { MediaSectionComponent } from './media-section';
 import { NetworkOptionsComponent } from './network-options';
 import { PostEditorComponent } from './post-editor';
-
-const EXTRA_MEDIA = [
-    { url: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=120&h=120&fit=crop', width: 5472, height: 3648, type: 'image' as const },
-    { url: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=120&h=120&fit=crop', width: 3000, height: 2000, type: 'image' as const },
-    { url: 'https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=120&h=120&fit=crop', width: 4000, height: 2667, type: 'image' as const },
-];
 
 /** One customized profile: its own text, media override and network options (D3). */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-customization-card',
-    imports: [AvatarComponent, IconButtonComponent, TooltipDirective, SymbolComponent, NetworkOptionsComponent, PostEditorComponent],
+    imports: [AvatarComponent, ButtonComponent, MediaSectionComponent, IconButtonComponent, TooltipDirective, SymbolComponent, NetworkOptionsComponent, PostEditorComponent],
     template: `
         @let c = custom();
         <div class="custom-card" [attr.data-custom-id]="c.profileId" [class.flash-highlight]="flashing()" [class.has-error]="hasError()">
@@ -50,23 +47,30 @@ const EXTRA_MEDIA = [
             <div class="custom-media-section">
                 <div class="custom-media-header">
                     <span class="custom-media-label">Media</span>
-                    @if (c.mediaItems.length === 0) {
-                        <span class="custom-media-hint">Using base media</span>
+                    @if (ownMedia()) {
+                        <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(c.profileId)">Use base media</ap-button>
+                    } @else {
+                        <span class="custom-media-hint">Same as base post</span>
                     }
                 </div>
-                <div class="media-grid">
-                    <button class="add-media-btn" (click)="addMedia()" [apTooltip]="'Override media for this profile'" apTooltipPosition="top" [apTooltipShowDelay]="400">
-                        <ap-symbol symbolId="plus" size="xs" color="basic-grey"></ap-symbol>
-                    </button>
-                    @for (item of c.mediaItems; track item.id) {
-                        <div class="media-thumb">
-                            <img [src]="item.url" [alt]="'Media ' + ($index + 1)" />
-                            <div class="media-overlay">
-                                <ap-icon-button type="flat" symbolId="trash" color="red" ariaLabel="Remove media" (onClick)="state.removeCustomizationMedia(c.profileId, item.id)"></ap-icon-button>
+                @if (ownMedia()) {
+                    <app-media-section [profileId]="c.profileId"></app-media-section>
+                } @else {
+                    <div class="media-grid">
+                        @for (item of baseMedia(); track item.id) {
+                            <div class="media-thumb">
+                                @if (item.type === 'video') {
+                                    <video [src]="item.url" [muted]="true" preload="metadata" aria-hidden="true"></video>
+                                } @else {
+                                    <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
+                                }
                             </div>
-                        </div>
-                    }
-                </div>
+                        }
+                        <span [apTooltip]="baseMedia().length ? '' : noBaseMedia" apTooltipPosition="top">
+                            <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="!baseMedia().length" (click)="state.customizeMedia(c.profileId)">Customize media</ap-button>
+                        </span>
+                    </div>
+                }
             </div>
 
             <app-network-options [network]="network()" [profileId]="c.profileId"></app-network-options>
@@ -103,25 +107,12 @@ const EXTRA_MEDIA = [
         .custom-media-label { font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); color: var(--sys-text-color-default); }
         .custom-media-hint { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); }
         .media-grid { display: flex; gap: var(--ref-spacing-xxs); flex-wrap: wrap; }
-        .add-media-btn {
-            width: 48px; height: 48px; border: 2px dashed var(--ref-color-grey-20);
-            border-radius: var(--sys-border-radius-md); background: transparent; cursor: pointer;
-            display: flex; align-items: center; justify-content: center; transition: all 0.15s;
-            &:hover { background: var(--ref-color-grey-05); border-color: var(--ref-color-electric-blue-60); }
-        }
+        .media-grid { align-items: center; }
         .media-thumb {
-            position: relative; width: 48px; height: 48px; border-radius: var(--sys-border-radius-md); overflow: hidden;
-            img { width: 100%; height: 100%; object-fit: cover; display: block; }
-            .media-overlay {
-                position: absolute; top: 0; right: 0; display: flex;
-                padding: var(--ref-spacing-xxxs);
-                border-bottom-left-radius: var(--sys-border-radius-md);
-                background: var(--ref-color-white);
-                opacity: 0; transition: opacity 0.15s;
-            }
-            &:hover .media-overlay, &:focus-within .media-overlay { opacity: 1; }
-            @media (hover: none), (max-width: 1024px) { .media-overlay { opacity: 1; } }
+            width: 48px; height: 48px; border-radius: var(--sys-border-radius-md); overflow: hidden;
+            img, video { width: 100%; height: 100%; object-fit: cover; display: block; }
         }
+        app-media-section { display: block; margin: 0 calc(-1 * var(--ref-spacing-xs)); }
         app-network-options { border-top: 1px solid var(--ref-color-grey-20); }
     `],
 })
@@ -137,9 +128,9 @@ export class CustomizationCardComponent {
     name = computed(() => this.state.allProfiles().find(p => p.id === this.custom().profileId)?.name ?? this.custom().profileId);
     hasError = computed(() => this.state.profileHasError(this.custom().profileId));
 
-    addMedia(): void {
-        const c = this.custom();
-        const m = EXTRA_MEDIA[c.mediaItems.length % EXTRA_MEDIA.length];
-        this.state.addCustomizationMedia(c.profileId, { id: Date.now(), ...m });
-    }
+    ownMedia = computed(() => !!this.custom().ownMedia);
+    baseMedia = this.state.mediaItems;
+    cropStyle = cropStyle;
+    // Prod wording (publishing-composer): a profile can't have its own media without base media.
+    readonly noBaseMedia = 'It is not possible to upload a file in the Previews if there is no file uploaded in central input.';
 }

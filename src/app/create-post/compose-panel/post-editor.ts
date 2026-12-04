@@ -113,8 +113,9 @@ export class PostEditorComponent {
             const remaining = rule.captionMax - len;
             const level = remaining < 0 ? 'error' : remaining < rule.captionMax * 0.1 ? 'warning' : null;
             return {
-                symbol: rule.symbol,
-                color: level === 'error' ? 'red' : level === 'warning' ? 'orange' : rule.color,
+                // Prod (publishing-editor): the brand '-official' icon; the counter text carries warning / error.
+                symbol: n === 'twitter' ? 'x-official' : `${n}-official`,
+                color: '',
                 level,
                 remaining: fmt(remaining),
                 tooltip: `${rule.label} — ${fmt(remaining)} chars remaining (limit ${fmt(rule.captionMax)})`,

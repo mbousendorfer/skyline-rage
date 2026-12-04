@@ -125,10 +125,10 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 3.5 | Compteurs par réseau | ok | `publishing-editor.component.html:106-149` | Lus depuis la table de règles du store ; X compte les URL à 23 (pondération twitter-text simplifiée, `ponytail:`). |
 | **4. Média** | | | | |
 | 4.1 | Upload, drag & drop | ok | `C/ui-smart/components/publishing-media-browser/*` | Wording prod (« Upload from computer », « Drag & drop files anywhere », « Browse files »). |
-| 4.2 | Réordonner | absent | CDK `cdkDropList` horizontal | `@angular/cdk/drag-drop` (déjà installé). |
-| 4.3 | Alt text | absent | modale `C/ui/modals/add-alternative-text/*` ; max = plus petit `imageAlternativeTextMaxLength` des réseaux (FB 50000, IG 1000, LI 4086, X 1000) | Menu vignette « Add alternative text » → modale DS (image + textarea + limite), stocké sur le média, `alt` de l'aperçu. |
-| 4.4 | Recadrage / règle de crop | absent (seul un warning « landscape » inventé) | cropper `libs/publishing-cropper/*`, ratios par réseau | « Edit image » : modale de recadrage simple (ratios prod : FB 1.91:1 / 1:1, IG 4:5 / 1:1 / 9:16, X 2:1, LI 1.91:1), recadrage en `object-position`/ratio, pas de vrai traitement d'image. |
-| 4.5 | Library / Drive / Canva | stubs silencieux | menu source prod (« Upload from Library », « Upload from Google Drive », « Import from Canva ») | Stubs honnêtes : désactivés + tooltip. |
+| 4.2 | Réordonner | **fait (lot média)** | CDK `cdkDropList` horizontal | `@angular/cdk/drag-drop` (déjà installé). |
+| 4.3 | Alt text | **fait (lot média)** | modale `C/ui/modals/add-alternative-text/*` ; max = plus petit `imageAlternativeTextMaxLength` des réseaux (FB 50000, IG 1000, LI 4086, X 1000) | Menu vignette « Add alternative text » → modale DS (image + textarea + limite), stocké sur le média, `alt` de l'aperçu. |
+| 4.4 | Recadrage / règle de crop | **fait (lot média)** | cropper `libs/publishing-cropper/*`, ratios par réseau | « Edit image » : modale de recadrage simple (ratios prod : FB 1.91:1 / 1:1, IG 4:5 / 1:1 / 9:16, X 2:1, LI 1.91:1), recadrage en `object-position`/ratio, pas de vrai traitement d'image. |
+| 4.5 | Library / Drive / Canva | **fait (lot média)** | menu source prod (« Upload from Library », « Upload from Google Drive », « Import from Canva ») | Stubs honnêtes : désactivés + tooltip. |
 | **5. Options réseau** | | | | |
 | 5.1 | FB : Post / Reel / Story | partiel (local, non lu) | `publishing-facebook-options.component.html:17-156` | Segments selon le type de média (Reel seulement pour une vidéo) ; lu par l'aperçu et la validation. |
 | 5.2 | FB : first comment | ok (base) / partiel (custom) | « First comment » / « Publish a first comment with your post. » ; pas sur Story | Affiché dans l'aperçu FB ; masqué en Story. |
@@ -343,7 +343,7 @@ Un lot = un commit, vérifié dans le navigateur (captures pleine échelle des z
 | **2. UI / DS** | U1, U4, U6a-c, U7-U10, U13, U13b, U17-U24 ; wording prod (2.2) ; toggle brouillon (U11) ; boutons morts restants → désactivés + tooltip (U5, D9) ; confirmation de fermeture (U6) ; D1 / D6 appliquées. | tous les panneaux |
 | **3. Profils** | Mode Queues, règle X, Schedule as a group / separate posts (1.2-1.4). | `profiles-panel`, store, modale |
 | **4. Outils de texte** | Emoji, mentions, hashtags, custom fields, avec leur effet dans l'aperçu et les compteurs (3.1-3.5). | `post-editor`, store, aperçus |
-| **5. Média** *(délégué à une session dédiée)* | Réordonner, alt text, recadrage simple, stubs de sources, upload PDF pour LinkedIn, avec les règles média prod mesurables (4.2-4.5, 5.14 côté média). | `media-section`, modales, validateurs |
+| **5. Média** *(délégué, livré : voir MEDIA.md §7)* | Réordonner, alt text, recadrage simple, stubs de sources, upload PDF pour LinkedIn, avec les règles média prod mesurables (4.2-4.5, 5.14 côté média). | `media-section`, modales, validateurs |
 | **6a-6d. Options réseau** | Un commit par réseau (FB 5.1-5.4, IG 5.5-5.12, LI 5.13-5.14, X 5.15-5.16), puis location (5.17) ; chacun livre son rendu dans l'aperçu et ses règles de validation. | options, aperçu et validateur du réseau |
 | **7. Validation, finitions** | D2 (retrait des messages inventés), titres + détails prod, 6.3 ; ce qui reste de 6.1. | validateurs, `preview-panel` |
 | **8. Planification** | 7.1-7.5. | footer, modale de dates, store |
