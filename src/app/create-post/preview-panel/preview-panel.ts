@@ -10,6 +10,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signa
 import { MatDialog } from '@angular/material/dialog';
 import { ComposeStateService, Profile, Validation } from '../compose-state';
 import { Network, NETWORK_RULES } from '../network-rules';
+import { SeverityIconComponent } from '../severity-icon';
 import { CustomizeConfirmModalComponent, CustomizeConfirmResult } from './customize-confirm-modal';
 import { PostPreviewComponent } from './post-preview';
 
@@ -34,7 +35,7 @@ interface IssueGroup {
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-preview-panel',
-    imports: [AvatarGroupComponent, CounterComponent, IconButtonComponent, StatusComponent, TooltipDirective, SymbolComponent, PostPreviewComponent],
+    imports: [SeverityIconComponent, AvatarGroupComponent, CounterComponent, IconButtonComponent, StatusComponent, TooltipDirective, SymbolComponent, PostPreviewComponent],
     template: `
         <aside class="preview-panel" aria-label="Social Media Preview">
             <div class="title-row">
@@ -48,7 +49,7 @@ interface IssueGroup {
                 <div class="issue-lane">
                     <div class="issue-panel" [attr.data-severity]="topSeverity()">
                         <button type="button" class="panel-header" [attr.aria-expanded]="panelOpen()" (click)="panelOpen.set(!panelOpen())">
-                            <ap-symbol [class]="'sev-' + topSeverity()" [symbolId]="severitySymbol(topSeverity())" size="sm" [color]="severityColor(topSeverity())"></ap-symbol>
+                            <app-severity-icon [type]="topSeverity()"></app-severity-icon>
                             <span class="panel-counts">
                                 @for (seg of countSegments(); track seg; let last = $last) {
                                     <span>{{ seg }}</span>@if (!last) { <span class="dot-sep">•</span> }
@@ -60,7 +61,7 @@ interface IssueGroup {
                             <div class="panel-body">
                                 @for (g of issueGroups(); track g.key) {
                                     <div class="issue-row">
-                                        <ap-symbol [class]="'sev-' + g.type" [symbolId]="severitySymbol(g.type)" size="sm" [color]="severityColor(g.type)"></ap-symbol>
+                                        <app-severity-icon [type]="g.type"></app-severity-icon>
                                         <span class="issue-stack">
                                             <button type="button" class="issue-headline" (click)="land(g)" [apTooltip]="g.key === labelsKey ? 'Apply labels' : 'Show the post'" apTooltipPosition="left" [apTooltipShowDelay]="400">
                                                 <span class="issue-title">{{ g.title }}</span>
@@ -138,8 +139,6 @@ interface IssueGroup {
         }
         .issue-panel[data-severity='warning'] .panel-header { background: var(--ref-color-tag-orange-10); }
         .issue-panel[data-severity='info'] .panel-header { background: var(--ref-color-electric-blue-05); }
-        .sev-warning { color: var(--ref-color-tag-orange-150); }
-        .sev-info { color: var(--ref-color-electric-blue-100); }
         .panel-counts { flex: 1; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
         .dot-sep { margin: 0 var(--ref-spacing-xxs); }
         .panel-body { max-height: 30vh; overflow-y: auto; }
@@ -230,15 +229,6 @@ export class PreviewPanelComponent {
 
     needsAttention(profileId: string): boolean {
         return this.state.validations(profileId).some(v => v.type !== 'info');
-    }
-
-    severitySymbol(t: Validation['type']): string {
-        return t === 'error' ? 'error-fill' : t === 'warning' ? 'warning-fill' : 'info';
-    }
-
-    severityColor(t: Validation['type']): string {
-        // ap-symbol has no orange or blue: those two inherit the colour set by .sev-* below.
-        return t === 'error' ? 'red' : '';
     }
 
     /** Scroll to the next affected card and outline it; repeated clicks cycle through the profiles. */

@@ -346,6 +346,13 @@ jamais en markup recopié. La base et le customize rendent les mêmes composants
   retrait) puis les mêmes blocs que la base, avec le même rythme (16 / 24 / 16). Le surlignage du crayon passe en
   contour bleu autour de la section.
 - Une seule `title-row` dans `compose-panel`, titre et sous-titre calculés selon l'onglet.
+- `app-severity-icon` : le glyphe erreur / warning / tip (symbole + couleur), avant écrit trois fois (badges média,
+  panneau d'issues).
+- Les deux onglets restent montés (masqués) : une carte repliée le reste quand on change d'onglet ; un fichier déposé
+  sur la colonne pendant que « Customized posts » est affiché ne part plus dans les médias de base.
+- Restent séparés, à dessein : les champs texte des options (titre vidéo, first comment) ne sont pas l'éditeur de post
+  (pas de compteurs ni de réseaux) ; les vignettes des modales média et de l'aperçu sont d'autres rendus (cropper,
+  rendu réseau), pas une copie de la carte Media.
 
 ## 4. Lots
 
