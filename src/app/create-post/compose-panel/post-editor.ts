@@ -6,13 +6,14 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { Network, NETWORK_RULES } from '../network-rules';
 import { EmojiPickerComponent } from './emoji-picker';
+import { HashtagPickerComponent } from './hashtag-picker';
 import { insertAtCaret } from './insert-at-caret';
 
 /** Text editor shared by the base post and every customization: textarea, toolbar, per-network counters. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-post-editor',
-    imports: [EmojiPickerComponent, ButtonComponent, AutosizeTextareaDirective, IconButtonComponent, TooltipDirective, SymbolComponent],
+    imports: [EmojiPickerComponent, HashtagPickerComponent, ButtonComponent, AutosizeTextareaDirective, IconButtonComponent, TooltipDirective, SymbolComponent],
     template: `
         <div class="text-editor" [class.focused]="focused()">
             <textarea #ta
@@ -31,9 +32,7 @@ import { insertAtCaret } from './insert-at-caret';
                     <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
                         <ap-icon-button symbolId="pin" ariaLabel="Location" type="flat" [disabled]="true"></ap-icon-button>
                     </span>
-                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
-                        <ap-icon-button symbolId="hashtag" ariaLabel="Hashtag" type="flat" [disabled]="true"></ap-icon-button>
-                    </span>
+                    <app-hashtag-picker (pick)="insert($event)"></app-hashtag-picker>
                     <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
                         <ap-icon-button symbolId="variable" ariaLabel="Variable" type="flat" [disabled]="true"></ap-icon-button>
                     </span>

@@ -4,6 +4,7 @@ import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { POPOVER_POSITIONS } from './popover-positions';
 
 interface EmojiCategory { label: string; emojis: [string, string][] }
 
@@ -25,7 +26,7 @@ const CATEGORIES: EmojiCategory[] = [
     template: `
         <ap-icon-button cdkOverlayOrigin #origin="cdkOverlayOrigin" symbolId="emoji" ariaLabel="Add emoji" type="flat"
             [disabled]="disabled()" (onClick)="open.set(!open())"></ap-icon-button>
-        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()"
+        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()" [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true"
             [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
             (backdropClick)="close()" (detach)="close()" (overlayKeydown)="$event.key === 'Escape' && close()">
             <div class="picker" role="dialog" aria-label="Emoji picker">
@@ -77,6 +78,7 @@ export class EmojiPickerComponent {
     pick = output<string>();
 
     readonly categories = CATEGORIES;
+    readonly positions = POPOVER_POSITIONS;
     open = signal(false);
     tab = signal(0);
     query = signal('');
