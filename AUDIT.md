@@ -260,7 +260,10 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
   tooltip par option.
 - Largeur 250px, celle du composant DS et de la beta (220px avant ; ce n'était pas une décision, juste la valeur du
   premier commit). La colonne centrale garde son max de 640px.
-- Sous 1280px le sélecteur se réduit tout seul, comme en prod (pas de `forceExpanded`).
+- Sous 1280px le sélecteur se réduit tout seul, comme en prod (pas de `forceExpanded`) ; rouvert à cette largeur, le
+  DS le met à 224px.
+- Mesures : en-tête 12px 16px, lignes 36px, nom 12px (gras si sélectionné), « Select all » 14/400 : comme la beta. La
+  bascule fait 38px de haut contre 36px en beta (hauteur native du `ap-segmented-control`).
 - Retiré : le résumé « n profiles selected » (pas en prod).
 - Écart de version : la beta a un bouton filtre à côté de la recherche ; le `ap-nav-selector` 21.1.17 ne l'a pas,
   donc pas de bouton fait main.
