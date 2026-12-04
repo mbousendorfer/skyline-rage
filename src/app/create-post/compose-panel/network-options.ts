@@ -225,10 +225,10 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
     `,
     styles: [`
         :host { display: block; }
-        ap-segmented-control { display: block; padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0; }
+        ap-segmented-control { display: block; }
         .post-type {
-            display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0;
-            ap-segmented-control { padding: 0; }
+            border-bottom: 1px solid var(--ref-color-grey-20);
+            display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); padding: var(--ref-spacing-xs) var(--ref-spacing-sm);
         }
         .post-type-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
         .option-row.column { flex-direction: column; align-items: stretch; .field-textarea-wrap { width: 100%; } }
@@ -243,12 +243,12 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
         }
         .option-row {
             display: flex; align-items: flex-start; justify-content: space-between;
-            /* Prod: 24px 16px, divider between rows, control top-aligned with the title. */
-            padding: var(--ref-spacing-md) var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); gap: var(--ref-spacing-sm);
-            &:first-child { border-top: none; }
+            /* Prod: 24px 16px. Matthieu (2026-12-04): more compact, 12px 16px. Divider between rows, control top-aligned with the title. */
+            padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); gap: var(--ref-spacing-sm);
+            &:first-child, .post-type + & { border-top: none; }
             &.action-row { align-items: center; }
         }
-        .option-info { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); flex: 1; }
+        .option-info { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
         .option-info-row { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex: 1; }
         .option-label { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
         .option-hint { font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-light); line-height: var(--sys-text-style-body-line-height); }

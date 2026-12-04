@@ -473,3 +473,7 @@ frappe, car nos insertions vident la pile native du navigateur.
 - Champs en DS : `ap-form-field`, `ap-input-group` + `apInput`, `ap-form-message`. Le propriétaire passe par
   `ap-action-dropdown` (le select DS repose sur `@ng-select`, absent du proto).
 - Reste pour la 2e partie : pins des tags utilisateurs dans l'aperçu (5.8), product tags (5.9).
+
+**Options plus compactes (Matthieu, 2026-12-04 : « le séparateur est vraiment collé… plus compact »).** Lignes
+d'options à 12px 16px au lieu des 24px 16px de la prod, titre et sous-titre à 4px. Le bloc « Post type » a 12px sous
+le sélecteur avant son séparateur. Écart de densité voulu par rapport à la prod.
