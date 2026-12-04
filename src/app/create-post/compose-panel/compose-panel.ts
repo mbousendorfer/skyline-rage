@@ -46,7 +46,7 @@ import { PostEditorComponent } from './post-editor';
 
                 @for (n of state.selectedNetworks(); track n) {
                     <div class="ap-accordion block options-card" [class.collapsed]="!expanded()[n]">
-                        <button type="button" class="ap-accordion-header" [attr.aria-expanded]="expanded()[n]" (click)="toggle(n)">
+                        <button type="button" class="ap-accordion-header" [attr.aria-expanded]="expanded()[n]" [style.background]="rules[n].tint" (click)="toggle(n)">
                             <ap-symbol [symbolId]="rules[n].symbol" size="sm" [color]="rules[n].color"></ap-symbol>
                             <h4 class="ap-accordion-title">{{ rules[n].label }} options</h4>
                             <ap-symbol class="ap-accordion-toggle" symbolId="chevron-up" size="xs" color="basic-grey"></ap-symbol>
@@ -110,7 +110,7 @@ import { PostEditorComponent } from './post-editor';
         button.ap-accordion-header {
             width: 100%; text-align: left; cursor: pointer;
             border: none; border-bottom: 1px solid var(--ref-color-grey-20); font-family: var(--ref-font-family);
-            /* Prod: white 50px header, 16px padding, divider under it. */
+            /* 50px header, 16px padding, divider under it; the network tint (inline) is ours, prod is white. */
             background: var(--ref-color-white); padding: var(--ref-spacing-sm);
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); outline-offset: -2px; }
         }
