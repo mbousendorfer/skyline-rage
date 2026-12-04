@@ -4,10 +4,9 @@ import { CounterComponent } from '@agorapulse/ui-components/counter';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { InputSearchComponent } from '@agorapulse/ui-components/input-search';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
-import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { POPOVER_POSITIONS } from './popover-positions';
+import { TextToolPopoverComponent } from './text-tool-popover';
 
 /** The workspace's saved hashtag lists (mocked). */
 const HASHTAG_LISTS = [
@@ -21,17 +20,11 @@ const HASHTAG_LISTS = [
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-hashtag-picker',
-    imports: [ButtonComponent, CounterComponent, IconButtonComponent, InputSearchComponent, TooltipDirective, FormsModule, CdkConnectedOverlay, CdkOverlayOrigin],
+    imports: [TextToolPopoverComponent, ButtonComponent, CounterComponent, IconButtonComponent, InputSearchComponent, TooltipDirective, FormsModule],
     template: `
-        <span [apTooltip]="'Hashtag lists'" apTooltipPosition="top" [apTooltipShowDelay]="400">
-            <ap-icon-button cdkOverlayOrigin #origin="cdkOverlayOrigin" symbolId="hashtag" ariaLabel="Open hashtags button" type="flat"
-                (onClick)="open.set(!open())"></ap-icon-button>
-        </span>
-        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()" [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true"
-            [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
-            (backdropClick)="close()" (detach)="close()" (overlayKeydown)="$event.key === 'Escape' && close()">
-            <div class="popover" role="dialog" aria-labelledby="hashtags-title">
-                <h3 id="hashtags-title" class="title">Hashtags</h3>
+        <app-text-tool-popover symbolId="hashtag" ariaLabel="Open hashtags button" tooltip="Hashtag lists" [width]="360" [(open)]="open" (closed)="reset()">
+            <div class="body">
+                <h3 class="title">Hashtags</h3>
                 <div class="subtitle">Saved Hashtags lists <ap-counter color="grey">{{ lists.length }}</ap-counter></div>
                 <ap-input-search placeholder="Search for a group of hashtags" [clearable]="true" [(ngModel)]="query"></ap-input-search>
                 <div class="lists" role="list">
@@ -53,15 +46,11 @@ const HASHTAG_LISTS = [
                     <ap-button [config]="{ style: 'ghost', color: 'blue' }" symbolId="plus" symbolPosition="left" [disabled]="true">New hashtag list</ap-button>
                 </span>
             </div>
-        </ng-template>
+        </app-text-tool-popover>
     `,
     styles: [`
         :host { display: inline-flex; }
-        .popover {
-            width: 360px; padding: var(--ref-spacing-sm); display: flex; flex-direction: column; gap: var(--ref-spacing-xs);
-            background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md);
-            box-shadow: var(--comp-action-dropdown-box-shadow);
-        }
+        .body { padding: var(--ref-spacing-sm); display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
         .title { margin: 0; font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
         .subtitle { display: flex; align-items: center; gap: var(--ref-spacing-xxs); font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
         .lists { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; }
@@ -83,7 +72,6 @@ export class HashtagPickerComponent {
 
     readonly lists = HASHTAG_LISTS;
     readonly notInProto = 'Not available in this prototype';
-    readonly positions = POPOVER_POSITIONS;
     open = signal(false);
     query = signal('');
     shown = computed(() => {
@@ -93,11 +81,11 @@ export class HashtagPickerComponent {
 
     choose(text: string): void {
         this.pick.emit(' ' + text); // Prod inserts ' ' + text.
-        this.close();
+        this.open.set(false);
+        this.reset();
     }
 
-    close(): void {
-        this.open.set(false);
+    reset(): void {
         this.query.set('');
     }
 }

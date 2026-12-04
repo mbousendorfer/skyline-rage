@@ -1,10 +1,8 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { InputSearchComponent } from '@agorapulse/ui-components/input-search';
-import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
-import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { POPOVER_POSITIONS } from './popover-positions';
+import { TextToolPopoverComponent } from './text-tool-popover';
 
 interface EmojiCategory { label: string; emojis: [string, string][] }
 
@@ -22,14 +20,10 @@ const CATEGORIES: EmojiCategory[] = [
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-emoji-picker',
-    imports: [IconButtonComponent, InputSearchComponent, FormsModule, CdkConnectedOverlay, CdkOverlayOrigin],
+    imports: [TextToolPopoverComponent, InputSearchComponent, FormsModule],
     template: `
-        <ap-icon-button cdkOverlayOrigin #origin="cdkOverlayOrigin" symbolId="emoji" ariaLabel="Add emoji" type="flat"
-            [disabled]="disabled()" (onClick)="open.set(!open())"></ap-icon-button>
-        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()" [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true"
-            [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
-            (backdropClick)="close()" (detach)="close()" (overlayKeydown)="$event.key === 'Escape' && close()">
-            <div class="picker" role="dialog" aria-label="Emoji picker">
+        <app-text-tool-popover symbolId="emoji" ariaLabel="Add emoji" [disabled]="disabled()" [(open)]="open" (closed)="reset()">
+            <div class="picker">
                 <ap-input-search placeholder="Search" [clearable]="true" [(ngModel)]="query"></ap-input-search>
                 @if (!query()) {
                     <div class="tabs" role="tablist">
@@ -48,15 +42,11 @@ const CATEGORIES: EmojiCategory[] = [
                     }
                 </div>
             </div>
-        </ng-template>
+        </app-text-tool-popover>
     `,
     styles: [`
         :host { display: inline-flex; }
-        .picker {
-            width: 296px; padding: var(--ref-spacing-xs); display: flex; flex-direction: column; gap: var(--ref-spacing-xxs);
-            background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md);
-            box-shadow: var(--comp-action-dropdown-box-shadow); /* same elevation as DS dropdowns */
-        }
+        .picker { padding: var(--ref-spacing-xs); display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
         .tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--ref-color-grey-20); }
         .tab {
             flex: 1; padding: var(--ref-spacing-xxxs) 0; border: none; border-bottom: 2px solid transparent; background: none; cursor: pointer; font-size: var(--ref-font-size-md);
@@ -78,7 +68,6 @@ export class EmojiPickerComponent {
     pick = output<string>();
 
     readonly categories = CATEGORIES;
-    readonly positions = POPOVER_POSITIONS;
     open = signal(false);
     tab = signal(0);
     query = signal('');
@@ -89,11 +78,11 @@ export class EmojiPickerComponent {
 
     choose(emoji: string): void {
         this.pick.emit(emoji);
-        this.close();
+        this.open.set(false);
+        this.reset();
     }
 
-    close(): void {
-        this.open.set(false);
+    reset(): void {
         this.query.set('');
     }
 }

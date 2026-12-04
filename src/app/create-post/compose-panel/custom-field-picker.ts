@@ -1,13 +1,11 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { AvatarComponent } from '@agorapulse/ui-components/avatar';
-import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { InputSearchComponent } from '@agorapulse/ui-components/input-search';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
-import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ComposeStateService, CustomField } from '../compose-state';
-import { POPOVER_POSITIONS } from './popover-positions';
+import { TextToolPopoverComponent } from './text-tool-popover';
 
 /**
  * Prod's "Select custom field" picker (publishing-message-variable-picker): search, "{{key}}" list, and a details pane
@@ -16,18 +14,12 @@ import { POPOVER_POSITIONS } from './popover-positions';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-custom-field-picker',
-    imports: [AvatarComponent, IconButtonComponent, InputSearchComponent, TooltipDirective, FormsModule, CdkConnectedOverlay, CdkOverlayOrigin],
+    imports: [TextToolPopoverComponent, AvatarComponent, InputSearchComponent, TooltipDirective, FormsModule],
     template: `
-        <span [apTooltip]="'Custom fields'" apTooltipPosition="top" [apTooltipShowDelay]="400">
-            <ap-icon-button cdkOverlayOrigin #origin="cdkOverlayOrigin" symbolId="variable" ariaLabel="Open message variable picker button" type="flat"
-                (onClick)="open.set(!open())"></ap-icon-button>
-        </span>
-        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()" [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true"
-            [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
-            (backdropClick)="close()" (detach)="close()" (overlayKeydown)="$event.key === 'Escape' && close()">
-            <div class="popover" role="dialog" aria-labelledby="custom-fields-title">
+        <app-text-tool-popover symbolId="variable" ariaLabel="Open message variable picker button" tooltip="Custom fields" [width]="520" [(open)]="open" (closed)="reset()">
+            <div class="body">
                 <div class="head">
-                    <h4 id="custom-fields-title" class="title">Select custom field</h4>
+                    <h4 class="title">Select custom field</h4>
                     <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top">
                         <button type="button" class="ap-link" disabled>Manage fields</button>
                     </span>
@@ -75,15 +67,11 @@ import { POPOVER_POSITIONS } from './popover-positions';
                     }
                 </div>
             </div>
-        </ng-template>
+        </app-text-tool-popover>
     `,
     styles: [`
         :host { display: inline-flex; }
-        .popover {
-            width: 520px; display: flex; flex-direction: column;
-            background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md);
-            box-shadow: var(--comp-action-dropdown-box-shadow);
-        }
+        .body { display: flex; flex-direction: column; }
         .head { display: flex; align-items: center; justify-content: space-between; padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border-bottom: 1px solid var(--ref-color-grey-20); }
         .title { margin: 0; font-size: var(--sys-text-style-h4-size); font-weight: var(--sys-text-style-h4-weight); line-height: var(--sys-text-style-h4-line-height); color: var(--sys-text-color-default); }
         .panes { display: flex; min-height: 220px; }
@@ -107,7 +95,6 @@ export class CustomFieldPickerComponent {
     pick = output<string>();
     private state = inject(ComposeStateService);
 
-    readonly positions = POPOVER_POSITIONS;
     open = signal(false);
     query = signal('');
     activeKey = signal<string | null>(null);
@@ -136,11 +123,11 @@ export class CustomFieldPickerComponent {
 
     choose(key: string): void {
         this.pick.emit(`{{${key}}}`);
-        this.close();
+        this.open.set(false);
+        this.reset();
     }
 
-    close(): void {
-        this.open.set(false);
+    reset(): void {
         this.query.set('');
         this.activeKey.set(null);
     }
