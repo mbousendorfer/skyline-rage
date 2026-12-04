@@ -336,7 +336,8 @@ export class ComposeStateService {
 
     allSelected = computed(() => {
         const all = this.allProfiles();
-        return all.length > 0 && all.every(p => p.checked);
+        // One X profile at most (see setSelected): "all" means every other profile plus one X.
+        return all.length > 0 && all.every(p => p.checked || (p.network === 'twitter' && all.some(o => o.checked && o.network === 'twitter')));
     });
 
     /** Customizations that belong to currently selected profiles */
@@ -437,24 +438,18 @@ export class ComposeStateService {
 
     // ── Profile mutations ────────────────────────────────────────────────────
 
-    // ap-checkbox's (change) also receives the bubbling native Event: ignore anything but a boolean.
-    toggleProfile(profileId: string, checked: boolean): void {
-        if (typeof checked !== 'boolean') return;
-        this.groups.update(groups =>
-            groups.map(g => ({
-                ...g,
-                profiles: g.profiles.map(p => (p.id === profileId ? { ...p, checked } : p)),
-            }))
-        );
-        this.ungroupedProfiles.update(profiles =>
-            profiles.map(p => (p.id === profileId ? { ...p, checked } : p))
-        );
-    }
-
     /** ap-nav-selector's selection. A no-op when the checked set is unchanged, so the DS echo can't loop. */
     setSelected(ids: string[]): void {
-        const next = new Set(ids);
         const current = this.selectedProfiles().map(p => p.id);
+        // Prod (publishing-composer.service filterTwitterAccounts): never two X profiles. Prod silently keeps the
+        // first in list order; here the one just checked replaces the other, so the click always shows an effect.
+        const xs = ids.filter(id => this.profileNetwork(id) === 'twitter');
+        if (xs.length > 1) {
+            const added = xs.filter(id => !current.includes(id));
+            const keep = added.length === 1 ? added[0] : (xs.find(id => current.includes(id)) ?? xs[0]);
+            ids = ids.filter(id => this.profileNetwork(id) !== 'twitter' || id === keep);
+        }
+        const next = new Set(ids);
         if (current.length === next.size && current.every(id => next.has(id))) return;
         const mark = (p: Profile) => (p.checked === next.has(p.id) ? p : { ...p, checked: next.has(p.id) });
         this.groups.update(groups => groups.map(g => ({ ...g, profiles: g.profiles.map(mark) })));
@@ -463,9 +458,6 @@ export class ComposeStateService {
 
     toggleAll(checked: boolean): void {
         if (typeof checked !== 'boolean') return;
-        this.groups.update(groups =>
-            groups.map(g => ({ ...g, profiles: g.profiles.map(p => ({ ...p, checked })) }))
-        );
-        this.ungroupedProfiles.update(profiles => profiles.map(p => ({ ...p, checked })));
+        this.setSelected(checked ? this.allProfiles().map(p => p.id) : []);
     }
 }

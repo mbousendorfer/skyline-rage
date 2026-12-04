@@ -397,3 +397,8 @@ Aligned on beta (`publishing-composer-header`): 60px, padding 0 16 0 24, title t
 Matthieu: « il faut pouvoir regrouper en 1 seul "groupe" tout ça. » Each customized profile is now one collapsible `app-composer-card`: the header is the profile row (avatar, name, error, reset, remove, chevron), the body is a grey-bg frame holding the same editor, Media and options blocks as the base. This replaces the flat profile row + divider layout validated earlier; inner blocks are 32px narrower than the base column, on purpose.
 `app-composer-card` gained a `[cardLead]` slot (avatar in place of the icon) and a `[cardActions]` slot (clicks there don't toggle); the whole header toggles, the inner button carries focus and `aria-expanded`. Collapsing a group keeps its inner cards' state; the preview pencil reopens a collapsed group. Group header is 57px (the 24px avatar) vs 51px for block cards.
 Validated by Matthieu: « Keep it » (2026-12-04).
+
+### Lot 3 — profils
+
+**1.4 Un seul profil X (fait).** Prod (`publishing-composer.service.ts` `filterTwitterAccounts`) ne garde jamais deux profils X, sans message ni tooltip : elle garde le premier dans l'ordre de la liste, donc cocher un second X plus bas ne fait rien. Le proto applique la règle dans `setSelected` (seul point d'entrée, Select all compris) mais c'est le X qu'on vient de cocher qui remplace l'autre : le clic a toujours un effet visible. Select all garde le X déjà coché et passe à « tout coché » avec un seul X. `toggleProfile` (mort) supprimé.
+**1.2 Queues** : en attente de décision (désactivé en 2c comme hors périmètre, prévu dans le plan).
