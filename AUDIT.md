@@ -1,0 +1,202 @@
+# Audit — compose-claude (« Create post »)
+
+Branche `claude/composer-audit-parity-2fc0be`, base `553305e`. Audit du 2026-12-04.
+
+- **Proto** : `src/app/create-post/` (Angular 22, DS `@agorapulse/ui-components` 21.1.17, `ui-symbol` 21.0.6).
+- **Prod de référence** : `~/code/platform/content/publishing/frontend` (checkout local `b94abd0` du 19/11 ;
+  `origin/master` connu localement = `0700fb7` du 30/11, dernier fetch, non rafraîchi : repo en lecture seule).
+- **Règles appliquées** : skill `design-guidelines` (house rules, interaction-patterns, silent-failures) et
+  `agorapulse-product` (module Publishing). Les règles maison priment sur les checklists génériques.
+- **État vérifié dans le navigateur** (1440×900, `ng serve` port 4201) : `ng build` OK (seul warning : lottie CJS),
+  console propre, 0 `ap-symbol` vide (prédicat : ni `svg *` ni `img` dans l'hôte).
+
+Sévérités : **P0** casse une interaction, l'accessibilité ou la cohérence des données · **P1** règle maison ou
+composant DS non respecté, visible · **P2** dette ou finition.
+
+---
+
+## 1. Écarts UI / DS
+
+### P0
+
+| # | Où | Constat | Correction proposée |
+|---|----|---------|---------------------|
+| U1 | `preview-panel.ts:73-83`, `164-174`, `256-266`, `358-368` | `<ap-icon-button>` (donc un `<button>`) à l'intérieur de `<button class="network-header">` : 4 boutons imbriqués (HTML invalide, deux arrêts de tab, clic ambigu). | Un seul `<button>` d'en-tête, chevron en `ap-symbol` non interactif ; mieux : le même `.ap-accordion` que la colonne Compose (un seul motif de repli dans l'écran). |
+| U2 | `compose-panel.ts:561, 572, 604, 608, 614-627, 631-641` | Dans une carte de **customisation**, les toggles IG (mobile notif, PulseLink), X (card, thread), TikTok et YouTube écrivent dans les signaux **globaux** : modifier la carte d'un profil change la base et tous les autres profils. | Modèle d'override par profil dans `Customization` (lot 1), lu par l'aperçu et la validation. |
+| U3 | `compose-panel.ts:965-966, 974` ; `create-post.ts:375-379` | Format (`fbPostType`, `igPostType`) et tags utilisateurs (`savedTags`) vivent dans le composant, hors du store : l'aperçu et la validation ne peuvent pas les lire. | Les remonter dans `compose-state` (lot 1). |
+| U4 | `compose-panel.ts:422-430` | En-tête « Customizations » = `<div (click)>` : ni focusable ni annoncé. Le repli est en plus inutile (seule section de l'onglet). | Supprimer le repli ; titre statique + compteur. |
+| U5 | voir tableau de parité §2 | Contrôles visibles sans effet ni signal : emoji / location / hashtag / variable (`compose-panel.ts:75-78, 497-501`), Boost Post (`200, 555`), Tag products (`263, 584`), audience LinkedIn (`291-293, 597-599`), « From Library » (`1124`), Date & Time (`create-post.ts:217`), items du menu Schedule sans `(itemClick)` (`218-219`), onglet Queues vide (`profiles-panel.ts:110-115`). Le « + » média d'une customisation ajoute une image Unsplash aléatoire (`compose-panel.ts:1109-1114`) au lieu d'ouvrir l'upload. | Soit câblés (lots 4-8), soit stub honnête : désactivé + `[apTooltip]` qui dit pourquoi (interaction-patterns §16). Hors périmètre (Writing Assistant, approbation, advocacy, conversation) : laissés en l'état, comme demandé. |
+| U6 | `create-post.ts:48` | Fermer le composer (×) émet `close` sans rien demander, même avec du contenu modifié. Le composer de prod confirme (interaction-patterns §7, *Decided*). | `ConfirmModalComponent` « Discard changes » si l'état a changé depuis l'ouverture. |
+
+### P1
+
+| # | Où | Constat | Correction proposée |
+|---|----|---------|---------------------|
+| U7 | 30 occurrences de `--sys-border-color-default` (tout `create-post/`) ; `compose-panel.ts:753` | Bordures et séparateurs en grey-10 ; zone d'upload en pointillés **grey-40**. House rule : toute bordure est `--ref-color-grey-20`. | Remplacement global par `--ref-color-grey-20` (y compris le pointillé). Les composants DS gardent leur grey-10 interne (on ne retouche pas leurs internes). **Décision D5.** |
+| U8 | `profiles-panel.ts:229` | « 6 profiles selected » en `electric-blue-100` : donnée statique teintée en couleur interactive (fausse affordance). | `--sys-text-color-light` (grey-80). |
+| U9 | `preview-panel.ts:493-511` | Carte d'aperçu customisée : fond `electric-blue-05` + bandeau `electric-blue-10`. Le bleu en aplat se lit « sélectionné », pas « personnalisé ». | Surface neutre ; l'état est porté par le badge « Customized » (déjà présent) dans le contenu, pas par le cadre. |
+| U10 | `profiles-panel.ts:28-33, 145`, `compose-panel.ts:38-43, 676` | `::ng-deep .ap-tabs__content { display:none }` : `ap-tabs` détourné en barre de navigation sans contenu. | Profiles / Queues : `ap-segmented-control` (la prod utilise un toggle-group segmenté). Base / Customized : `ap-tabs` avec le contenu projeté dans chaque `ap-tab`, sans `::ng-deep`. |
+| U11 | `compose-panel.ts:44-47, 670-673, 678-690` ; `create-post.ts:198-222` | Brouillon = toggle dans la barre d'onglets, qui repeint la barre en jaune. La prod met un `ap-toggle` « This is a draft » **sous l'éditeur de base**, et c'est lui qui transforme le CTA en « Save draft ». | Déplacer le toggle sous l'éditeur avec le libellé prod ; retirer la teinte jaune ; garder la bascule du CTA. |
+| U12 | `compose-panel.ts:701-717, 857-870` | Deux textareas refaits à la main (`.text-editor/.post-textarea`, `.field-textarea`) qui recopient les tokens `--comp-input-*`, alors que `.ap-textarea-field` est déjà utilisé ailleurs dans le même fichier (`207, 243`). | Un seul composant éditeur (textarea DS + barre d'outils), réutilisé base / customisation / titre vidéo / first comment. |
+| U13 | `tag-modal.component.ts:35`, `collab-modal.component.ts:51-55` | Boutons « × » faits main pour retirer un tag ou un collaborateur. | `ap-tag [clearable]` (déjà utilisé dans `create-post.ts:145`). |
+| U14 | `compose-panel.ts:383, 387, 395` | `<select class="ap-native-select">` (YouTube). House rule : jamais de select natif. | Disparaît avec YouTube (**D4**) ; sinon `ap-select`. |
+| U15 | `create-post.ts:204-214` ; `compose-state.ts:52-54` | CTA Schedule laissé actif malgré les erreurs, avec un bouton « N to fix » rouge à côté. La prod **désactive** le CTA avec le tooltip `validation.error-notifs` « You can't perform this action. The post has {{value}} error(s) that must to be fixed first. », comme le veut interaction-patterns §6 (*Decided*). Suppressions sans confirmation mais avec **Undo** en snackbar : *TO ARBITRATE* dans les patterns (le produit n'a aucun undo). | **Décisions D1 et D6** avant d'y toucher. |
+| U16 | `create-post.ts:168-195` | Footer : Advocacy campaign et Select approval type à gauche, actions à droite. House rule : actions groupées à droite ; une action à gauche est une exception assumée. | Hors périmètre fonctionnel : on garde, en l'assumant (« contexte du post, pas une action de sortie »). **D7** si tu préfères les regrouper. |
+
+### P2
+
+| # | Où | Constat | Correction proposée |
+|---|----|---------|---------------------|
+| U17 | `profiles-panel.ts:119-126` (220), `create-post.ts:273, 281` (300), `compose-panel.ts:696` (640), `708, 753, 759` (96), `883-884` (48), `preview-panel.ts:473` (500), `544, 549` (280/200) | Largeurs et tailles en px dispersés. Le DS n'a pas de token de largeur de colonne. | Les regrouper en custom properties nommées sur le shell (`--cp-col-profiles`, etc.), un seul endroit ; tailles de vignettes alignées sur des multiples de `--ref-spacing-*`. |
+| U18 | `preview-panel.ts:422` ; `compose-panel.ts:194, 369` | Styles inline (spacer de 24px, padding). | Classes / padding du conteneur. |
+| U19 | `profiles-panel.ts:65-69, 87-91` | Ligne de profil : clic sur la ligne **et** `(change)` sur la case. Testé : l'état final est juste, mais un clic sur la case écrit 2 à 3 fois dans le store. | La case porte le libellé (avatar + nom dans `ap-checkbox`), un seul handler. |
+| U20 | `compose-panel.ts:86-115` | Compteurs : icône réseau + nombre, le nom n'est que dans un tooltip ; sans profil sélectionné, un compteur Facebook gris s'affiche quand même. | Libellé accessible « characters left » + nom du réseau en `aria-label` ; rien quand aucun profil. |
+| U21 | `compose-panel.ts:58` | Étoile `blood-orange` devant « Base post » : l'orange est réservé à l'IA / l'action spotlight. | Retirer l'icône (le titre suffit). |
+| U22 | `compose-panel.ts:806-811` | Flash de mise en évidence d'une carte en `box-shadow` animé. | Bordure bleue temporaire (même langage que le hover de carte), sans ombre. |
+| U23 | `compose-panel.ts:153`, `preview-panel.ts:123` | `alt="Media"` / `alt="Post"` génériques. | Alt text réel (lot 6) ; à défaut `alt=""` dans l'aperçu (décoratif). |
+| U24 | `preview-panel.ts:567` | `.see-more` en bleu DS dans le chrome réseau (LinkedIn / Instagram ont leurs propres couleurs). | Variable de `_network-chrome.scss`. |
+| U25 | `compose-panel.ts:1044-1047` vs `compose-state.ts:309-312, 330-340` | Limites de caractères définies trois fois (méthode du store, copie dans le panneau, constantes `fb/ig/li/twitterCharLimit`). | Une table de règles réseau dans le store (lot 1). |
+| U26 | `compose-panel.ts:198-264` vs `546-610` | Lignes d'options recopiées entre base et customisation (et déjà divergentes : Reel/Story absents côté customisation). | Un composant d'options par réseau, paramétré par la cible (base ou profil). |
+| U27 | ap-symbol `instagram-official` | Rendu en `<img src="../../assets/lib-ui-symbol/…">` (chemin relatif du DS) : OK à la racine, à vérifier sous le sous-chemin GitHub Pages au moment du déploiement. | Vérif au déploiement, pas de correctif côté proto. |
+
+Choses saines à garder : store en signals unique, `ap-infobox` pour les messages de validation, barre de statut
+cliquable de l'aperçu, `_network-chrome.scss` isolé (couleurs réseau hors DS, documenté), accordéons DS
+`.ap-accordion` en `<button>` dans la colonne Compose, `ap-action-dropdown` pour les menus.
+
+---
+
+## 2. Parité avec la prod
+
+Références complètes (clé i18n + texte EN + fichier:ligne pour chaque libellé et chaque règle) dans les deux notes de
+lecture prod, hors repo : `side-session-notes/…/prod-composer-core.md` et `prod-network-options-validation.md`.
+Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs/publishing/composer`,
+`P` = `libs/publishing/commons`. États : **absent** · **factice** (visible, sans effet) · **partiel** · **ok**.
+
+### 2.1 Ce que la prod fait autrement que ce que le brief supposait
+
+- **Pas de menu Schedule unique.** Sans date : un seul CTA orange « Publish now ». Dès qu'un profil a une date :
+  split button « Schedule », avec « Publish now » (caption « Close composer after publishing ») dans le menu.
+  « Save draft » vient du toggle « This is a draft » (sous l'éditeur) ; « Add to queue » du mode Queues. Un post vierge
+  démarre **sans date**. (`C/ui-smart/services/composer/toolbar-button-definitions.ts:90-146` ; `C/store/toolbar/store/composer-toolbar-mode.logic.ts:13-71`)
+- **Customisation par profil, sans reset.** En prod, on customise depuis la carte d'aperçu (bouton crayon « Customize
+  post »), avec une modale de confirmation la première fois. Aucune action « reset » : seule la désélection du profil
+  (ou le passage Profiles ↔ Queues) retire une customisation. Le proto garde son onglet « Customized posts » et son
+  reset : c'est le concept à conserver (cf. D3).
+- **Variables = « Custom fields »** dans l'UI (`publishing-composer.variable-picker.*`), insérées comme chip, résolues
+  par profil dans l'aperçu et dans le comptage (un profil sans valeur rend une chaîne vide).
+- **Location : Facebook et Instagram seulement** (`placeEnabled` faux pour X et LinkedIn ; `P/utils/…/features-by-service.model.ts:75, 104, 164`).
+  Le brief listait X : cf. D8.
+- **X : un seul profil X sélectionnable** à la fois (« X (Twitter) does not allow simultaneous posting of identical
+  content to multiple profiles. »).
+- **Aucune validation de niveau « info »** en prod : erreurs (bloquantes, sauf pour un brouillon) et warnings (jamais
+  bloquants). Le CTA est désactivé tant qu'il reste une erreur.
+- **Pas de « Tag users » sur X sans feature switch**, et seulement sur une photo ; FB collaborators = Reel seulement,
+  1 Page max.
+- **Éditeur prod = `@agorapulse/wysiwyg` (Lexical), package privé** absent de npm public : le proto (qui se build sur
+  les paquets npm publics) ne peut pas l'utiliser. Emoji picker, mentions et chips de variables seront donc
+  construits à la main, au plus près du rendu prod (§2.2). Le DS n'a pas de picker d'emoji.
+
+### 2.2 Tableau de parité
+
+| # | Feature (périmètre) | Proto | Réf. prod | Plan |
+|---|---|---|---|---|
+| **1. Profils** | | | | |
+| 1.1 | Recherche, groupes, Select all | ok | `SHELL/composer-nav-accounts-selector/*` (placeholder « Search an account », vide « No account found. ») | Wording prod ; Select all ne coche que les profils visibles. |
+| 1.2 | Mode Queues | factice (onglet vide) | `publishing-composer.profile.mode` / `.queue.mode` ; confirm `switch-nav-selector-mode-confirmation-modal.*` | Segmented Profiles / Queues ; 3-4 queues mockées (nom, pastille couleur, avatar du 1er profil) ; sélectionner une queue sélectionne ses profils ; confirmation au changement de mode (« You will lose any customization… »). |
+| 1.3 | Schedule as a group / as separate posts | absent | `C/ui-smart/components/publishing-group-of-posts/*` ; modale `C/ui/modals/group-of-posts-selection-modal/*` | Icon button (tooltip « Group of post options ») + modale à deux `ap-radio-button-card`, warning « Once they've been scheduled, separate posts can't be grouped. » ; désactivé si 1 profil / brouillon / queue, avec le tooltip prod. |
+| 1.4 | Règle « 1 seul profil X » | absent | `abstract-composer.component.ts:1172` | Les autres profils X désactivés + tooltip prod. |
+| **2. Contenu** | | | | |
+| 2.1 | Base + customisation par profil | ok (concept proto) | `ActivateAccountEdition` | Conservé. Customisation = override de **tous** les champs du profil (texte, média, options réseau, first comment), cf. D3. |
+| 2.2 | Wording prod | partiel | `publishing-composer.subtitle.label`, `.preview.customized.label`, `.edit-post.label`, `publishing-preview.title.label` | « Changes made below will only be applied to non customized posts » sous le titre quand ≥1 customisation ; badge `ap-status` « Customized » ; « Customize post » ; titre « Social Media Preview » ; « Your Post ». |
+| 2.3 | Toggle brouillon | partiel (mal placé) | `publishing-composer.draft.toggle` « This is a draft » | Sous l'éditeur de base (U11). |
+| **3. Outils de texte** | | | | |
+| 3.1 | Emoji picker | factice | `ap-wysiwyg-emoji-picker` (catégories, recherche « Search », grille 8 colonnes) ; typeahead `:` | Popover fait main (DS absent) : catégories + recherche + grille, jeu d'emojis restreint ; insertion au curseur ; dans l'éditeur base, customisation et first comment. |
+| 3.2 | Mentions | absent | `@` + 2 caractères, liste « Loading » / « No results », rangée avatar + nom (+ `@handle` X) | Liste de suggestions mockée par réseau sous le textarea ; insertion `@handle`. |
+| 3.3 | Groupes de hashtags | factice | `C/ui-smart/components/hashtag-list/*` (« Hashtags », « Saved Hashtags lists », recherche, insertion `' ' + text`) | Popmenu avec 4 groupes mockés, recherche, insertion. Création / édition de groupe : reportée (cf. §3). |
+| 3.4 | Variables (org / groupe / profil) | factice | `publishing-message-variable-picker/*` (« Select custom field », recherche, panneau de détails par portée) | Picker avec ~4 champs mockés couvrant les 3 portées ; insertion d'un token `{{nom}}` ; résolution par profil dans l'aperçu **et** dans les compteurs ; valeur manquante = vide, comme en prod. |
+| 3.5 | Compteurs par réseau | ok | `publishing-editor.component.html:106-149` | Lus depuis la table de règles du store ; X compte les URL à 23 (pondération twitter-text simplifiée, `ponytail:`). |
+| **4. Média** | | | | |
+| 4.1 | Upload, drag & drop | ok | `C/ui-smart/components/publishing-media-browser/*` | Wording prod (« Upload from computer », « Drag & drop files anywhere », « Browse files »). |
+| 4.2 | Réordonner | absent | CDK `cdkDropList` horizontal | `@angular/cdk/drag-drop` (déjà installé). |
+| 4.3 | Alt text | absent | modale `C/ui/modals/add-alternative-text/*` ; max = plus petit `imageAlternativeTextMaxLength` des réseaux (FB 50000, IG 1000, LI 4086, X 1000) | Menu vignette « Add alternative text » → modale DS (image + textarea + limite), stocké sur le média, `alt` de l'aperçu. |
+| 4.4 | Recadrage / règle de crop | absent (seul un warning « landscape » inventé) | cropper `libs/publishing-cropper/*`, ratios par réseau | « Edit image » : modale de recadrage simple (ratios prod : FB 1.91:1 / 1:1, IG 4:5 / 1:1 / 9:16, X 2:1, LI 1.91:1), recadrage en `object-position`/ratio, pas de vrai traitement d'image. |
+| 4.5 | Library / Drive / Canva | stubs silencieux | menu source prod (« Upload from Library », « Upload from Google Drive », « Import from Canva ») | Stubs honnêtes : désactivés + tooltip. |
+| **5. Options réseau** | | | | |
+| 5.1 | FB : Post / Reel / Story | partiel (local, non lu) | `publishing-facebook-options.component.html:17-156` | Segments selon le type de média (Reel seulement pour une vidéo) ; lu par l'aperçu et la validation. |
+| 5.2 | FB : first comment | ok (base) / partiel (custom) | « First comment » / « Publish a first comment with your post. » ; pas sur Story | Affiché dans l'aperçu FB ; masqué en Story. |
+| 5.3 | FB : titre vidéo | partiel | « Video Title », max 200, erreur `facebookVideoTitleCharLimitReached` | Visible seulement pour une vidéo non-Reel ; compteur 200. |
+| 5.4 | FB : collaborators | absent | Reel seulement, 1 Page max | Bouton « Invite collaborators » → modale (Pages mockées), Reel uniquement. |
+| 5.5 | IG : Post / Reel / Story | partiel (local, non lu) | `calculateInstagramPostTypes` : 1 vidéo → Reel ou Story ; sinon Post ou Story | Idem, lu par l'aperçu (cadre Reel / Story). |
+| 5.6 | IG : first comment | partiel | max 2200, 30 hashtags, pas sur Story, incompatible avec la notif mobile | Règles + messages prod. |
+| 5.7 | IG : PulseLink in bio | partiel (toggle seul) | « PulseLink in bio » + champ URL, erreur « PulseLink must be a valid URL » | Champ URL + validation. |
+| 5.8 | IG : tag users | partiel (modale, état local) | max 20, photo seulement | État dans le store, pins dans l'aperçu IG. |
+| 5.9 | IG : product tags | factice | max 5, modale | Modale avec catalogue mocké (5 max). |
+| 5.10 | IG : collaborators | ok (3 max) | max 3 | « × » faits main → `ap-tag` (U13). |
+| 5.11 | IG : share Reel to feed | ok | « Also share to Feed », défaut on, Reel seulement | Désactivé quand la notif mobile est on (tooltip prod). |
+| 5.12 | IG : Story via notif mobile | partiel | « Publish via Mobile notification » + « Select a Mobile Owner » ; exclusif avec first comment / PulseLink | Sélecteur de propriétaire mocké, exclusions et tooltips prod. |
+| 5.13 | LI : poll + durée | absent | question 140, 2-4 options de 30, durée 1 day / 3 days (défaut) / 1 week / 2 weeks, interdit avec un média | Toggle « Poll » → formulaire DS ; aperçu poll LinkedIn ; validations prod. |
+| 5.14 | LI : titre de document | absent | max 58, requis | Upload PDF accepté (LinkedIn seulement), champ « Document title », aperçu document. |
+| 5.15 | X : thread | partiel (toggle seul) | « X (Twitter) thread », items « #2 Post »…, « Add new Post », 280 par item | Liste d'items éditables (texte, compteur), aperçu en fil. |
+| 5.16 | X : tag users | absent | photo seulement, max 10 | Réutilise la modale de tags (handles X). |
+| 5.17 | Location | factice | icône dans la barre d'outils, FB + IG | Popover « Location » : recherche dans une liste de lieux mockée par réseau ; affiché dans l'aperçu FB (cf. D8). |
+| 5.18 | TikTok / YouTube | à moitié faits | — | **Retirés** (profils mock, options, signaux), conformément au brief. |
+| 5.19 | Hors liste du brief mais en prod (Album, Boost, Targeting, Audio on Reels, AI-generated content…) | Boost / audience LI factices | — | Boost et audience LI existants : laissés, désactivés + tooltip (pas de bouton mort). Le reste : non ajouté. |
+| **6. Aperçus + validation** | | | | |
+| 6.1 | Aperçu lit tout l'état | partiel (texte + média + first comment custom) | `P/ui/components/publishing-*-preview/*` | Format (Reel / Story), first comment base **et** custom, tags, collaborators IG, thread X, poll / document LI, location FB, variables résolues, alt text. |
+| 6.2 | Règles des `*-publishing-validation.service.ts` | partiel (limites de caractères + 4 messages inventés) | `C/utils/services/{facebook,instagram,linkedin,twitter}-publishing-validation.service.ts` | Table de règles dans le store, limitée à ce que le proto peut mesurer (texte, nombre / type / ratio / durée des médias, first comment, hashtags, tags, poll, titres, thread). Titres prod (« Post is too long »…) + détail (« {{length}} characters, limit is {{maxLength}} »). |
+| 6.3 | Blocage | partiel | erreurs = CTA désactivé + tooltip ; warnings jamais bloquants | Selon D1. |
+| **7. Planification** | | | | |
+| 7.1 | Modale date / heure par profil avec fuseau | absent (bouton mort) | `C/ui-smart/modals/scheduling-modal/*` (« Select date & time », « Add date to all profiles », fuseau par profil) | Modale : une ligne par profil (avatar, fuseau mocké + heure locale), dates multiples, `ap-neo-date-picker` dans le popover d'ajout. Calendrier latéral des posts existants : reporté. |
+| 7.2 | Plusieurs dates par profil | absent | « Add another date » ; désactivé pour X (tooltip prod) | Inclus. |
+| 7.3 | Best times (mock) | absent | « Show recommended times », 3 créneaux, badge « Most active hour » | 3 créneaux mockés par profil. |
+| 7.4 | Publish now / Schedule | factice | cf. §2.1 | CTA selon l'état : « Publish now » sans date, split button « Schedule » + « Publish now » avec date ; bouton Date & time qui affiche « {{date}} at {{time}} » / « {{date}} +{{count}} ». Confirmation simulée : écran de succès ou snackbar (seul résultat non visible à l'écran). |
+| 7.5 | Ajout à la queue | factice | mode Queues → CTA « Add to queue » ; « Queue options » (position, récurrence) | CTA « Add to queue » ; « Queue options » réduit à la position Top / Bottom (récurrence reportée). |
+| 7.6 | Fermeture avec changements | absent | « Discard your changes? » / « Discard changes » / « Minimize » | Confirmation à la fermeture (U6). Minimize : non (pas de shell autour). |
+
+---
+
+## 3. Décisions à trancher (avant le lot concerné)
+
+| # | Question | Options | Ma recommandation |
+|---|---|---|---|
+| **D1** | Bloquer le CTA quand il y a des erreurs ? | (a) comme la prod : CTA désactivé + tooltip, la barre de statut de l'aperçu sert à naviguer vers les erreurs ; (b) garder le CTA actif + « N to fix » (choix du proto). | (a). C'est la règle *Decided* et le comportement prod ; la barre de statut garde la navigation. |
+| **D2** | Les 5 messages inventés par le proto (« Tip: shorter tweets… », « Text will be collapsed » LI 700, « Caption will be truncated » IG 125, recadrage auto FB / IG « landscape ») | (a) les retirer au profit des seules règles prod ; (b) les garder comme ajouts du proto, marqués comme tels. | (a). La troncature reste visible dans l'aperçu lui-même (« … see more ») ; le recadrage devient la règle prod de ratio IG (erreur hors 9:16–1.91:1, warning hors 3:4 / 4:5). |
+| **D3** | Champs qu'une customisation peut surcharger | (a) tout (texte, média, options réseau, first comment), comme la prod ; (b) texte + média + first comment seulement, options réseau toujours globales. | (a). C'est le modèle prod et ça corrige U2 proprement. |
+| **D4** | Reset d'une customisation : la prod n'en a pas. | (a) garder le reset du proto ; (b) l'enlever. | (a). C'est un apport du concept proto ; à signaler comme tel. |
+| **D5** | Passer toutes les bordures en grey-20 (30 occurrences, effet visible partout) | oui / non | Oui, dans le lot UI. |
+| **D6** | Undo en snackbar après suppression (média, customisation) : *TO ARBITRATE*, absent du produit (la prod supprime un média **sans** confirmation ni undo). | (a) garder l'undo ; (b) suppression directe comme la prod ; (c) confirm modal. | (a) pour la customisation (perte de texte), (b) pour un média, comme la prod. À valider. |
+| **D7** | Footer : Advocacy et approval à gauche | garder / regrouper à droite | Garder : la prod les place dans la rangée droite, mais ils sont hors périmètre ; je ne les touche pas. |
+| **D8** | Location sur X (demandé par le brief, absent en prod) | (a) FB + IG comme la prod ; (b) ajouter X. | (a). |
+
+---
+
+## 4. Lots
+
+Un lot = un commit, vérifié dans le navigateur (captures pleine échelle des zones touchées, console propre, aucun
+`ap-symbol` vide, `ng build` OK). Ordre : structure, puis UI, puis features par zone.
+
+| Lot | Contenu | Touche |
+|---|---|---|
+| **1. Store et découpage** | Table de règles réseau unique (limites, symbole, libellé, couleur, `placeEnabled`, alt text, médias) ; modèle `NetworkOptions` par réseau (base + override par profil, D3) ; format, tags, collaborators, thread, poll dans le store (U2, U3, U25) ; retrait TikTok / YouTube (5.18) ; découpage de `compose-panel` en `post-editor` (textarea + barre d'outils + compteurs, réutilisé partout, U12), `media-section`, un composant d'options par réseau paramétré par la cible (U26), `customization-card`. Comportement visible inchangé (sauf TikTok / YouTube retirés). | `compose-state.ts`, `compose-panel/*` |
+| **2. UI / DS** | U1, U4, U7-U10, U13, U17-U24 ; wording prod (2.2) ; toggle brouillon (U11) ; boutons morts restants → désactivés + tooltip (U5) ; confirmation de fermeture (U6) ; D1 / D6 appliquées. | tous les panneaux |
+| **3. Profils** | Mode Queues, règle X, Schedule as a group / separate posts (1.2-1.4). | `profiles-panel`, store, modale |
+| **4. Outils de texte** | Emoji, mentions, hashtags, custom fields + résolution (3.1-3.5). | `post-editor`, store, aperçu |
+| **5. Média** | Réordonner, alt text, recadrage simple, stubs de sources, upload PDF pour LinkedIn (4.2-4.5, 5.14 côté média). | `media-section`, modales |
+| **6. Options réseau** | 5.1-5.17. | composants d'options, modales |
+| **7. Aperçus et validation** | 6.1-6.3 ; D2. | `preview-panel` (découpé par réseau), store |
+| **8. Planification** | 7.1-7.5. | footer, modale de dates, store |
+| **9. Clôture** | AUDIT.md à jour (fait / reporté / pourquoi), PR avec captures. | — |
+
+### Ce que je ne ferai pas
+
+- Hors périmètre, laissés en l'état : Writing Assistant, approbation, labels, lien / UTM, advocacy, historique,
+  conversation, réseaux autres que FB / IG / LI / X.
+- Pas de vrai éditeur riche (Lexical) : textarea + tokens texte.
+- Pas de traitement d'image réel dans le recadrage (ratio + cadrage visuel).
+- Règles média non mesurables côté navigateur sans coût (taille en Mo des vidéos distantes, formats exotiques,
+  sous-titres, documents > 100 Mo) : on garde celles qu'on peut lire (nombre, type, ratio, dimensions, durée, poids
+  d'un fichier uploadé).
+- Prod non reprise : Album, Boost réel, Targeting, Audio on Reels, AI-generated content, Minimize, verrou de
+  brouillon, calendrier latéral de la modale de dates, récurrence de queue, création / édition de groupes de hashtags
+  et de custom fields.
+- Pas de montée de version du DS (installé 21.1.17, `latest` npm 22.14.0) : à faire dans un PR à part si voulu.
