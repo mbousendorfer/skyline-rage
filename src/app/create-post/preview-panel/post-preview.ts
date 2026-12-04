@@ -20,7 +20,7 @@ import { cropStyle, ratioOf } from '../media-rules';
                     <div class="post-header">
                         <ap-avatar [username]="p.name" [size]="40"></ap-avatar>
                         <div class="post-meta">
-                            <div class="post-author">{{ p.name }}@if (place(); as pl) { <span class="fb-place"> is at {{ pl }}</span> }</div>
+                            <div class="post-author">{{ p.name }}@if (fbCollaborators()) { <span class="fb-place"> and </span>{{ fbCollaborators() }} }@if (place(); as pl) { <span class="fb-place"> is at {{ pl }}</span> }</div>
                             <div class="post-date">@if (fbType() === 'reel') { Reels · } @else if (fbType() === 'story') { Story · }27 November at 13:37 · <ap-symbol symbolId="web" size="xs" color="basic-grey"></ap-symbol></div>
                         </div>
                         <ap-symbol class="net-more" symbolId="more" size="sm" color="basic-grey"></ap-symbol>
@@ -85,6 +85,12 @@ import { cropStyle, ratioOf } from '../media-rules';
                         <span class="li-btn"><ap-symbol symbolId="ns-linkedin_repost" size="sm" color="basic-grey"></ap-symbol> Repost</span>
                         <span class="li-btn"><ap-symbol symbolId="ns-linkedin_share" size="sm" color="basic-grey"></ap-symbol> Send</span>
                     </div>
+                    @if (firstComment()) {
+                        <div class="first-comment-preview">
+                            <ap-avatar [username]="p.name" network="linkedin" [size]="24"></ap-avatar>
+                            <div class="comment-bubble">{{ firstComment() }}</div>
+                        </div>
+                    }
                 </div>
             }
             @case ('instagram') {
@@ -263,13 +269,15 @@ export class PostPreviewComponent {
 
     firstComment = computed(() => {
         const p = this.profile();
-        if (p.network !== 'facebook' && p.network !== 'instagram') return '';
+        if (p.network === 'twitter') return '';
         if (this.fbType() === 'story') return ''; // prod: no first comment on a story
         const ig = this.igEff();
         if (ig) return ig.firstComment ? this.state.resolveText(this.state.optionsFor('instagram', p.id).firstCommentText, p.id) : '';
         const o = this.state.optionsFor(p.network, p.id);
         return o.firstComment ? o.firstCommentText : '';
     });
+    /** Facebook shows the collaborating Page next to the author on a Reel. */
+    fbCollaborators = computed(() => this.fbType() === 'reel' ? this.state.optionsFor('facebook', this.profile().id).collaborators.map(c => c.name).join(', ') : '');
     collaborators = computed(() =>
         this.profile().network === 'instagram' ? this.state.optionsFor('instagram', this.profile().id).collaborators : []
     );

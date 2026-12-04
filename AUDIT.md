@@ -150,9 +150,9 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 5.18 | TikTok / YouTube | à moitié faits | — | **Retirés** (profils mock, options, signaux), conformément au brief. |
 | 5.19 | Hors liste du brief mais en prod (Album, Boost, Targeting, Audio on Reels, AI-generated content, X card…) | Boost, audience LI : factices ; X card : toggle sans effet | — | Selon **D9**. Le reste : non ajouté. |
 | **6. Aperçus + validation** | | | | |
-| 6.1 | Aperçu lit tout l'état | partiel (texte + média + first comment custom) | `P/ui/components/publishing-*-preview/*` | Format (Reel / Story), first comment base **et** custom, tags, collaborators IG, thread X, poll / document LI, location FB, variables résolues, alt text. |
-| 6.2 | Règles des `*-publishing-validation.service.ts` | partiel (limites de caractères + 4 messages inventés) | `C/utils/services/{facebook,instagram,linkedin,twitter}-publishing-validation.service.ts` | Table de règles dans le store, limitée à ce que le proto peut mesurer (texte, nombre / type / ratio / durée des médias, first comment, hashtags, tags, poll, titres, thread). Titres prod (« Post is too long »…) + détail (« {{length}} characters, limit is {{maxLength}} »). |
-| 6.3 | Blocage | partiel | erreurs = CTA désactivé + tooltip ; warnings jamais bloquants | Selon D1. |
+| 6.1 | Aperçu lit tout l'état | fait (lots 6-7 ; document LI reporté avec 5.14) | `P/ui/components/publishing-*-preview/*` | Format (Reel / Story), first comment base **et** custom, tags, collaborators IG, thread X, poll / document LI, location FB, variables résolues, alt text. |
+| 6.2 | Règles des `*-publishing-validation.service.ts` | fait (lot 7) | `C/utils/services/{facebook,instagram,linkedin,twitter}-publishing-validation.service.ts` | Table de règles dans le store, limitée à ce que le proto peut mesurer (texte, nombre / type / ratio / durée des médias, first comment, hashtags, tags, poll, titres, thread). Titres prod (« Post is too long »…) + détail (« {{length}} characters, limit is {{maxLength}} »). |
+| 6.3 | Blocage | fait (D1) | erreurs = CTA désactivé + tooltip ; warnings jamais bloquants | Selon D1. |
 | **7. Planification** | | | | |
 | 7.1 | Modale date / heure par profil avec fuseau | absent (bouton mort) | `C/ui-smart/modals/scheduling-modal/*` (« Select date & time », « Add date to all profiles », fuseau par profil) | Modale : une ligne par profil (avatar, fuseau mocké + heure locale), dates multiples, `ap-neo-date-picker` dans le popover d'ajout. Calendrier latéral des posts existants : reporté. |
 | 7.2 | Plusieurs dates par profil | absent | « Add another date » ; désactivé pour X (tooltip prod) | Inclus. |
@@ -531,3 +531,18 @@ le sélecteur avant son séparateur. Écart de densité voulu par rapport à la 
   customisés, Instagram est désactivé (« Instagram places must be set by profile… »).
 - Aperçu : Facebook « Page is at Lieu », Instagram le lieu sous le nom du compte.
 - X : la prod propose aussi X avec la géolocalisation activée ; hors périmètre ici.
+
+### Lot 7 — validation, finitions (2026-12-04)
+
+- **Titres et détails prod** (`publishing-composer.validation.*`) : pas de détail là où la prod n'en a pas
+  (FIRST_COMMENT_BLANK, TEXT_IN_STORY_NOT_SUPPORTED, MEDIA_REQUIRED) ; la ligne du panneau n'affiche plus de « · »
+  vide.
+- **Règles ajoutées** : EMPTY_POST « Post is empty » (ni texte ni média), EMPTY_THREAD_ELEMENT « A post in the
+  thread is empty », un Post de fil trop long en « Post is too long » + « n characters, limit is 280 », MAX_USER_TAG
+  sur X (10).
+- Les erreurs du poll LinkedIn restent des titres du proto : la prod les affiche dans le formulaire, sans clé de
+  validation.
+- **6.3** : déjà en place (D1) — CTA désactivé avec le tooltip prod tant qu'il reste une erreur ; warnings et tips
+  ne bloquent jamais. Les tips du proto (D2 b) gardent « Won’t block publishing ».
+- **6.1** : l'aperçu LinkedIn montre le first comment ; l'aperçu Facebook d'un Reel nomme la Page collaboratrice
+  (« Page and Nike »).

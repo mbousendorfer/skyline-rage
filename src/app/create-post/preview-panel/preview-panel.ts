@@ -72,7 +72,7 @@ interface IssueGroup {
                                                 @if (cycle()[g.key] !== undefined && g.profiles.length > 1) {
                                                     <ap-counter color="grey" [background]="true">{{ cycle()[g.key]! + 1 }} / {{ g.profiles.length }}</ap-counter>
                                                 }
-                                                <span class="issue-detail">{{ g.profiles.length === 1 ? '1 post' : g.profiles.length + ' posts' }} · {{ g.detail }}@if (g.type === 'info') { · Won't block publishing }</span>
+                                                <span class="issue-detail">{{ (g.profiles.length === 1 ? '1 post' : g.profiles.length + ' posts') + (g.detail ? ' · ' + g.detail : '') + (g.type === 'info' ? ' · Won’t block publishing' : '') }}</span>
                                             </span>
                                         </span>
                                     </div>

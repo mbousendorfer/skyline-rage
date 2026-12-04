@@ -560,6 +560,7 @@ export class ComposeStateService {
         const out: Validation[] = [];
         const add = (kind: string, type: Validation['type'], title: string, detail: string) =>
             out.push({ key: `${kind}-${n}-${id}`, kind, type, title, detail });
+        if (!this.getDisplayText(id).trim() && this.getDisplayMedia(id).length === 0) add('EMPTY_POST', 'error', 'Post is empty', '');
         if (len > max) add('CHAR_LIMIT_REACHED', 'error', 'Post is too long', `${fmt(len)} characters, limit is ${fmt(max)}`);
         for (const m of this.mediaIssuesFor(id)) add(m.kind, m.type, m.title, m.detail);
         if (n === 'instagram') {
@@ -570,14 +571,14 @@ export class ComposeStateService {
             if (e.firstComment) {
                 const comment = this.resolveText(o.firstCommentText, id);
                 const commentTags = hashtagCount(comment);
-                if (!comment.trim()) add('FIRST_COMMENT_BLANK', 'error', 'First comment is empty', 'Write the comment or turn the option off');
+                if (!comment.trim()) add('FIRST_COMMENT_BLANK', 'error', 'First comment is empty', '');
                 if (comment.length > INSTAGRAM.firstCommentMax) add('FIRST_COMMENT_CHAR_LIMIT', 'error', 'First comment is too long', `${fmt(comment.length)} characters, limit is ${fmt(INSTAGRAM.firstCommentMax)}`);
                 if (commentTags > INSTAGRAM.maxHashtags) add('FIRST_COMMENT_MAX_HASHTAG', 'error', 'Too many hashtags in the first comment', `${commentTags} hashtags, limit is ${INSTAGRAM.maxHashtags}`);
                 else if (commentTags && tags + commentTags > INSTAGRAM.maxHashtags) add('COMBINED_FIRST_COMMENT_MAX_HASHTAG', 'error', 'Too many hashtags across post and comment', `${tags + commentTags} across post and first comment, limit is ${INSTAGRAM.maxHashtags} — the first comment won't publish`);
             }
             if (e.pulseLink && !isValidUrl(o.pulseLinkUrl)) add('INSTAGRAM_LINK_IN_BIO_URL_INVALID', 'error', 'PulseLink must be a valid URL', 'Check the link in the Instagram options');
             if (e.userTags.length > INSTAGRAM.maxUserTags) add('MAX_USER_TAG', 'error', 'Too many user tags', `${e.userTags.length} user tags, limit is ${INSTAGRAM.maxUserTags}`);
-            if (e.type === 'story' && this.getDisplayText(id).trim()) add('TEXT_IN_STORY_NOT_SUPPORTED', 'warning', "Text won't appear in the story", 'Instagram stories publish the media only');
+            if (e.type === 'story' && this.getDisplayText(id).trim()) add('TEXT_IN_STORY_NOT_SUPPORTED', 'warning', "Text won't appear in the story", '');
         }
         if (n === 'facebook') {
             const title = this.facebookVideoTitle(id).length;
@@ -593,7 +594,13 @@ export class ComposeStateService {
         }
         if (n === 'twitter') {
             const o = this.optionsFor('twitter', id);
-            if (o.thread && o.threadItems.some(t => t.length > X_LIMITS.threadItemMax)) add('THREAD_MESSAGE_TOO_LONG', 'error', 'Thread Post is too long', 'You have reached the maximum character limit for the thread');
+            if (o.thread) {
+                const longest = Math.max(...o.threadItems.map(t => t.length));
+                if (longest > X_LIMITS.threadItemMax) add('CHAR_LIMIT_REACHED_THREAD', 'error', 'Post is too long', `${fmt(longest)} characters, limit is ${fmt(X_LIMITS.threadItemMax)}`);
+                if (o.threadItems.some(t => !t.trim())) add('EMPTY_THREAD_ELEMENT', 'error', 'A post in the thread is empty', '');
+            }
+            const xTags = o.userTags.length;
+            if (xTags > X_LIMITS.maxUserTags) add('MAX_USER_TAG', 'error', 'Too many user tags', `${xTags} user tags, limit is ${X_LIMITS.maxUserTags}`);
         }
         // D2: tips invented by the proto, kept as additions (prod has no "info" issues).
         if (n === 'linkedin' && len > 700 && len <= max) add('LI_SEE_MORE', 'info', 'Text will be collapsed', 'LinkedIn shows about 700 characters before "see more"');

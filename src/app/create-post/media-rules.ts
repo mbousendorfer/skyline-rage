@@ -176,7 +176,7 @@ function facebook(items: MediaItem[], ctx: MediaContext, out: Issues): void {
 
 function instagram(items: MediaItem[], ctx: MediaContext, out: Issues): void {
     if (!items.length) {
-        if (!ctx.uploading) out.list.push({ kind: 'MEDIA_REQUIRED', type: 'error', title: 'An image or a video is required', detail: 'Instagram requires an image or a video', mediaIds: [] });
+        if (!ctx.uploading) out.list.push({ kind: 'MEDIA_REQUIRED', type: 'error', title: 'An image or a video is required', detail: '', mediaIds: [] });
         return;
     }
     if (ctx.mobileNotif) return;
