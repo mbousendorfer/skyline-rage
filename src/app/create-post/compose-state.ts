@@ -32,6 +32,12 @@ export interface NetworkOptions { facebook: FacebookOptions; instagram: Instagra
  * A customization overrides everything for its profile (D3): text, media and the
  * options of that profile's network, copied from the base when it is created.
  */
+/** A mention group: one name, one handle per network. */
+export interface Mentionable {
+    name: string;
+    handles: Partial<Record<Network, string>>;
+}
+
 /** A workspace custom field (prod: message variable), inserted as {{key}} and resolved per profile. */
 export interface CustomField {
     key: string;
@@ -159,7 +165,32 @@ export class ComposeStateService {
 
     /** What the profile will publish: its text (custom or base) with custom fields resolved. Previews and validation read this. */
     getDisplayText(profileId: string): string {
-        return this.resolveFields(this.getCustomization(profileId)?.text ?? this.baseText(), profileId);
+        return this.resolveText(this.getCustomization(profileId)?.text ?? this.baseText(), profileId);
+    }
+
+    // ── Mentions ─────────────────────────────────────────────────────────────
+    /**
+     * Mentionable accounts (mocked search results). Prod's mention is a group with one handle per network
+     * ("You can search your mentions individually for each social network"); a missing handle publishes the name.
+     */
+    readonly mentionables: Mentionable[] = [
+        { name: 'Nike', handles: { facebook: 'Nike', instagram: 'nike', linkedin: 'Nike', twitter: 'Nike' } },
+        { name: 'Canva', handles: { facebook: 'Canva', instagram: 'canva', linkedin: 'Canva', twitter: 'canva' } },
+        { name: 'Figma', handles: { facebook: 'Figma', instagram: 'figma', linkedin: 'Figma', twitter: 'figma' } },
+        { name: 'HubSpot', handles: { facebook: 'HubSpot', linkedin: 'HubSpot', twitter: 'HubSpot' } },
+        { name: 'Social Media Today', handles: { linkedin: 'Social Media Today', twitter: 'socialmedia2day' } },
+    ];
+
+    /** @[Name] → the profile network's handle: "@handle" on Instagram and X, the page name on Facebook and LinkedIn. */
+    private resolveMentions(text: string, profileId: string): string {
+        if (!text.includes('@[')) return text;
+        const n = this.profileNetwork(profileId);
+        return text.replace(/@\[([^\]]+)\]/g, (token, name: string) => {
+            const m = this.mentionables.find(x => x.name === name);
+            if (!m) return token;
+            const handle = m.handles[n];
+            return !handle ? m.name : n === 'instagram' || n === 'twitter' ? '@' + handle : handle;
+        });
     }
 
     // ── Custom fields (prod: message variables) ──────────────────────────────
@@ -172,11 +203,13 @@ export class ComposeStateService {
     ];
 
     /**
+     * The text a profile publishes: mentions resolved to its network's handle, then custom fields.
      * Replaces each known {{key}} with the profile's value: the profile's own, else its group's, else the organization's.
      * A known field with no value resolves to '' (prod); an unknown {{x}} stays as typed.
      * ponytail: profile > group > organization is assumed (prod's resolution is server-side, not in the code we read).
      */
-    resolveFields(text: string, profileId: string): string {
+    resolveText(text: string, profileId: string): string {
+        text = this.resolveMentions(text, profileId);
         if (!text.includes('{{')) return text;
         const groupId = this.groups().find(g => g.profiles.some(p => p.id === profileId))?.id;
         return text.replace(/\{\{([\w-]+)\}\}/g, (token, key: string) => {
