@@ -77,6 +77,8 @@ export function formatDuration(sec: number): string {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+
 /** Collects issues; one per kind and profile, listing every offending media. */
 class Issues {
     readonly list: MediaIssue[] = [];
@@ -89,7 +91,7 @@ class Issues {
     }
     mixed(images: MediaItem[], videos: MediaItem[]): boolean {
         if (!images.length || !videos.length) return false;
-        this.add('MULTI_MEDIA_TYPE', 'error', "Mixed media aren't allowed", `${images.length} images, ${videos.length} videos`, [...images, ...videos]);
+        this.add('MULTI_MEDIA_TYPE', 'error', "Mixed media aren't allowed", `${plural(images.length, 'image')}, ${plural(videos.length, 'video')}`, [...images, ...videos]);
         return true;
     }
     maxSize(kind: 'IMAGE_MAX_SIZE' | 'VIDEO_MAX_SIZE', items: MediaItem[], max: number): void {
@@ -231,6 +233,20 @@ function twitter(items: MediaItem[], _ctx: MediaContext, out: Issues): void {
     if (small.length) out.add('VIDEO_MIN_RESOLUTION', 'error', 'Video resolution is too low', `${small[0].width}×${small[0].height}, minimum is 32×32`, small);
     out.maxSize('VIDEO_MAX_SIZE', videos, 512 * MB);
 }
+
+/** The strictest media cap among the networks, as one sentence (X, then Instagram, LinkedIn, Facebook). */
+const LIMIT_HINTS: [Network, string][] = [
+    ['twitter', 'Up to 4 images or 1 video for X (Twitter)'],
+    ['instagram', 'Up to 10 images or videos for Instagram'],
+    ['linkedin', 'Up to 20 images or 1 video for LinkedIn'],
+    ['facebook', 'Any number of images, or 1 video, for Facebook'],
+];
+export function mediaLimitHint(networks: Network[]): string {
+    return LIMIT_HINTS.find(([n]) => networks.includes(n))?.[1] ?? '';
+}
+
+/** Upload-time caps of the prod uploader (`publishing-media-upload.service.ts`); network rules come later. */
+export const UPLOAD_MAX_BYTES = { image: 30 * MB, gif: 15 * MB, video: 10 * GB };
 
 const BY_NETWORK: Record<Network, (items: MediaItem[], ctx: MediaContext, out: Issues) => void> = { facebook, instagram, linkedin, twitter };
 

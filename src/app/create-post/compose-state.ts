@@ -106,15 +106,6 @@ export class ComposeStateService {
 
     hasMedia = computed(() => this.mediaItems().length > 0);
 
-    addMediaItem(item: MediaItem): void {
-        this.mediaItems.update(list => [...list, item]);
-    }
-
-    /** Direct deletion, no confirm and no undo, as prod (D6). */
-    removeMediaItem(id: number): void {
-        this.mediaItems.update(l => l.filter(m => m.id !== id));
-    }
-
     // ── Base text ────────────────────────────────────────────────────────────
     baseText = signal(
         'Do you use Figma? It is one of the best tools to create screens. There is also Sketch and Adobe XD but it is not as efficient as Figma. Have you ever used @usertag for your prototypes? They released a web version that is totally free. Quite nice !\n\nFigma has revolutionized the way design teams collaborate. With its real-time multiplayer editing, designers and developers can work side by side without losing context. The component system, auto-layout, and variants have made it the industry standard for UI design.\n\nBut beyond just design, Figma has also introduced prototyping, FigJam for whiteboarding, and now Dev Mode — making it a complete workspace for product teams. Whether you\'re a solo freelancer or part of a 500-person organization, Figma scales beautifully.\n\nHave you made the switch yet? Drop a comment below! 👇 #Design #Figma #UX #ProductDesign #NoCode'
@@ -222,6 +213,10 @@ export class ComposeStateService {
 
     mediaOf(target: string | null): MediaItem[] {
         return target === null ? this.mediaItems() : (this.getCustomization(target)?.mediaItems ?? []);
+    }
+
+    addMedia(target: string | null, items: MediaItem[]): void {
+        this.setMediaOf(target, [...this.mediaOf(target), ...items]);
     }
 
     private setMediaOf(target: string | null, list: MediaItem[]): void {
