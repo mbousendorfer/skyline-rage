@@ -3,9 +3,11 @@ import { AutosizeTextareaDirective } from '@agorapulse/ui-components/directives'
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
-import { Network, NETWORK_RULES } from '../network-rules';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { captionLength, Network, NETWORK_RULES } from '../network-rules';
+import { ComposeStateService } from '../compose-state';
 import { EmojiPickerComponent } from './emoji-picker';
+import { CustomFieldPickerComponent } from './custom-field-picker';
 import { HashtagPickerComponent } from './hashtag-picker';
 import { insertAtCaret } from './insert-at-caret';
 
@@ -13,7 +15,7 @@ import { insertAtCaret } from './insert-at-caret';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-post-editor',
-    imports: [EmojiPickerComponent, HashtagPickerComponent, ButtonComponent, AutosizeTextareaDirective, IconButtonComponent, TooltipDirective, SymbolComponent],
+    imports: [EmojiPickerComponent, CustomFieldPickerComponent, HashtagPickerComponent, ButtonComponent, AutosizeTextareaDirective, IconButtonComponent, TooltipDirective, SymbolComponent],
     template: `
         <div class="text-editor" [class.focused]="focused()">
             <textarea #ta
@@ -33,9 +35,7 @@ import { insertAtCaret } from './insert-at-caret';
                         <ap-icon-button symbolId="pin" ariaLabel="Location" type="flat" [disabled]="true"></ap-icon-button>
                     </span>
                     <app-hashtag-picker (pick)="insert($event)"></app-hashtag-picker>
-                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
-                        <ap-icon-button symbolId="variable" ariaLabel="Variable" type="flat" [disabled]="true"></ap-icon-button>
-                    </span>
+                    <app-custom-field-picker (pick)="insert($event)"></app-custom-field-picker>
                 </div>
                 <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
                     <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left" [disabled]="true">Writing Assistant</ap-button>
@@ -104,6 +104,9 @@ export class PostEditorComponent {
     /** Networks whose limit is counted. Empty = a neutral counter. */
     networks = input.required<Network[]>();
     placeholder = input('What do you want to share?');
+    /** The customized profile this editor writes for; null for the base post. */
+    profileId = input<string | null>(null);
+    private state = inject(ComposeStateService);
     textChange = output<string>();
 
     focused = signal(false);
@@ -114,14 +117,14 @@ export class PostEditorComponent {
     }
 
     counters = computed(() => {
-        const len = this.text().length;
         const fmt = (n: number) => n.toLocaleString('en-US');
         const nets = this.networks();
         if (nets.length === 0) {
-            return [{ symbol: 'facebook', color: 'basic-grey', level: null, remaining: fmt(10000 - len), tooltip: 'Characters remaining' }];
+            return [{ symbol: 'facebook', color: 'basic-grey', level: null, remaining: fmt(10000 - this.text().length), tooltip: 'Characters remaining' }];
         }
         return nets.map(n => {
             const rule = NETWORK_RULES[n];
+            const len = this.lengthFor(n);
             const remaining = rule.captionMax - len;
             const level = remaining < 0 ? 'error' : remaining < rule.captionMax * 0.1 ? 'warning' : null;
             return {
@@ -134,6 +137,17 @@ export class PostEditorComponent {
             };
         });
     });
+
+    /**
+     * The count the validator will see: custom fields resolved and the network's own length rule. The base editor
+     * stands for every non-customized profile of the network, so it shows the longest of them.
+     */
+    private lengthFor(n: Network): number {
+        const pid = this.profileId();
+        const ids = pid ? [pid] : this.state.selectedProfiles().filter(p => p.network === n && !this.state.isCustomized(p.id)).map(p => p.id);
+        if (!ids.length) return captionLength(this.text(), n);
+        return Math.max(...ids.map(id => captionLength(this.state.resolveFields(this.text(), id), n)));
+    }
 
     onInput(event: Event): void {
         this.textChange.emit((event.target as HTMLTextAreaElement).value);

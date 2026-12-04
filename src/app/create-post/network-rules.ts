@@ -22,3 +22,11 @@ export const NETWORK_RULES: Record<Network, NetworkRule> = {
     linkedin:  { label: 'LinkedIn',    symbol: 'linkedin',   color: 'linkedin',  tint: 'var(--ref-color-linkedin-10)',  captionMax: 3000 },
     twitter:   { label: 'X (Twitter)', symbol: 'x-official', color: 'twitter',   tint: 'var(--ref-color-twitter-10)',   captionMax: 280 },
 };
+
+/**
+ * Caption length as the network counts it. X counts every URL as 23 characters (t.co).
+ * ponytail: plain code-unit length otherwise, and no twitter-text weighting of emoji or CJK; use twitter-text if it matters.
+ */
+export function captionLength(text: string, network: Network): number {
+    return network === 'twitter' ? text.replace(/https?:\/\/\S+/g, 'x'.repeat(23)).length : text.length;
+}

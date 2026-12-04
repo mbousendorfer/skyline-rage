@@ -1,6 +1,6 @@
 import { SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thread';
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { Network, NETWORK_RULES, NETWORKS } from './network-rules';
+import { captionLength, Network, NETWORK_RULES, NETWORKS } from './network-rules';
 import type { TaggedUser } from './compose-panel/tag-modal.component';
 import { MediaCrop, mediaIssues } from './media-rules';
 
@@ -32,6 +32,18 @@ export interface NetworkOptions { facebook: FacebookOptions; instagram: Instagra
  * A customization overrides everything for its profile (D3): text, media and the
  * options of that profile's network, copied from the base when it is created.
  */
+/** A workspace custom field (prod: message variable), inserted as {{key}} and resolved per profile. */
+export interface CustomField {
+    key: string;
+    description: string;
+    /** "(value applying to all profiles)"; '' when unset. */
+    organizationValue: string;
+    /** By group id. */
+    groupValues: Record<string, string>;
+    /** By profile id. */
+    accountValues: Record<string, string>;
+}
+
 export interface Customization {
     profileId: string;
     text: string;
@@ -145,8 +157,33 @@ export class ComposeStateService {
         return this.customizations().find(c => c.profileId === profileId);
     }
 
+    /** What the profile will publish: its text (custom or base) with custom fields resolved. Previews and validation read this. */
     getDisplayText(profileId: string): string {
-        return this.getCustomization(profileId)?.text ?? this.baseText();
+        return this.resolveFields(this.getCustomization(profileId)?.text ?? this.baseText(), profileId);
+    }
+
+    // ── Custom fields (prod: message variables) ──────────────────────────────
+    /** Workspace custom fields (mocked), one per scope: organization, group, profile, and a mix. */
+    readonly customFields: CustomField[] = [
+        { key: 'website', description: 'Main website, used in every bio link.', organizationValue: 'agorapulse.com', groupValues: {}, accountValues: {} },
+        { key: 'city', description: 'City of the team running the profile.', organizationValue: '', groupValues: { g1: 'Paris', g2: 'Lyon', g3: 'Montreal' }, accountValues: {} },
+        { key: 'promo_code', description: 'Discount code, one per profile.', organizationValue: '', groupValues: {}, accountValues: { 'ap-fb': 'FB20', 'ap-ig': 'INSTA20', 'ap-li': 'LINKED20' } },
+        { key: 'signature', description: 'Sign-off line.', organizationValue: 'The Agorapulse team', groupValues: {}, accountValues: { 'ap-x': '@agorapulse' } },
+    ];
+
+    /**
+     * Replaces each known {{key}} with the profile's value: the profile's own, else its group's, else the organization's.
+     * A known field with no value resolves to '' (prod); an unknown {{x}} stays as typed.
+     * ponytail: profile > group > organization is assumed (prod's resolution is server-side, not in the code we read).
+     */
+    resolveFields(text: string, profileId: string): string {
+        if (!text.includes('{{')) return text;
+        const groupId = this.groups().find(g => g.profiles.some(p => p.id === profileId))?.id;
+        return text.replace(/\{\{([\w-]+)\}\}/g, (token, key: string) => {
+            const f = this.customFields.find(c => c.key === key);
+            if (!f) return token;
+            return f.accountValues[profileId] ?? (groupId ? f.groupValues[groupId] : undefined) ?? f.organizationValue;
+        });
     }
 
     /** Returns per-profile media override if non-empty, otherwise base media. */
@@ -377,7 +414,7 @@ export class ComposeStateService {
     private buildValidations(profile: Profile): Validation[] {
         const id = profile.id;
         const n = profile.network;
-        const len = this.getDisplayText(id).length;
+        const len = captionLength(this.getDisplayText(id), n);
         const max = NETWORK_RULES[n].captionMax;
         const fmt = (v: number) => v.toLocaleString('en-US');
         const out: Validation[] = [];

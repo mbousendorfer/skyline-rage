@@ -37,6 +37,7 @@ import { PostEditorComponent } from './post-editor';
                     <app-post-editor
                         [text]="c.text"
                         [networks]="networks()"
+                        [profileId]="c.profileId"
                         [placeholder]="'Customize post for ' + name() + '…'"
                         (textChange)="state.updateCustomizationText(c.profileId, $event)">
                     </app-post-editor>
