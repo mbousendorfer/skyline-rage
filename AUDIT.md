@@ -224,7 +224,12 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
 - Le toggle brouillon n'existe que sur l'onglet Base post ; le footer reflète l'état brouillon sur les deux onglets.
 - a11y : tous les toggles ont un nom accessible. `ap-toggle` ne transmet pas `aria-label` à son input (bug DS,
   v21.1.17) : on passe par `aria-labelledby` vers le titre de la ligne.
-- Reporté au lot 3 : Poll LinkedIn (absent du store), parité fine des options par réseau.
+- Aussi désactivés + tooltip : emoji et Writing Assistant du titre vidéo Facebook, « Tag products » Instagram ;
+  « From Library » désactivé dans le menu d'upload (seul « From computer » est actif).
+- Mesures à 1440×900 (proto / beta) : contenu 500 / 500 ; titre 18/700 / 18/700 ; en-têtes de cartes 52 / 50 ;
+  bandeau de compteurs 33 / 38 ; textarea plafonnée à 200px par `apAutosize` (DS) contre ~160 en prod.
+- Écart visible restant, pour le lot 3 : la carte Facebook affiche Post/Reel/Story et « Video title » sans vidéo,
+  ce que la beta ne fait pas. Également au lot 3 : Poll LinkedIn (absent du store), parité fine des options.
 
 ---
 

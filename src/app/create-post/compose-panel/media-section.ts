@@ -123,7 +123,7 @@ export class MediaSectionComponent {
 
     readonly uploadMenuItems: ActionDropdownItem[] = [
         { name: 'computer', label: 'From computer', startSymbolId: 'image' },
-        { name: 'library', label: 'From Library', startSymbolId: 'folder' },
+        { name: 'library', label: 'From Library', startSymbolId: 'folder', disabled: true },
         { name: 'gdrive', label: 'Google Drive', startSymbolId: 'image', badgeLabel: 'Connect', disabled: true },
         { name: 'canva', label: 'Design with Canva', startSymbolId: 'pen', badgeLabel: 'Connect', disabled: true },
     ];
@@ -133,7 +133,7 @@ export class MediaSectionComponent {
     ];
 
     onUploadMenuAction(item: ActionDropdownItem): void {
-        // Library, Google Drive and Canva are stubs until the media lot.
+        // Library, Google Drive and Canva are disabled until the media lot.
         if (item.name === 'computer') this.fileInput().nativeElement.click();
     }
 

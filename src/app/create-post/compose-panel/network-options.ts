@@ -31,8 +31,8 @@ import { TagModalComponent } from './tag-modal.component';
                     <div class="field-textarea-wrap">
                         <textarea class="field-textarea" [id]="uid('fbVideoTitle')" [value]="o.videoTitle" (input)="set({ videoTitle: value($event) })" placeholder="This is the title of the video" rows="3"></textarea>
                         <div class="field-textarea-footer">
-                            <ap-icon-button symbolId="emoji" ariaLabel="Add emoji" type="flat"></ap-icon-button>
-                            <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left">Writing Assistant</ap-button>
+                            <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-icon-button symbolId="emoji" ariaLabel="Add emoji" type="flat" [disabled]="true"></ap-icon-button></span>
+                            <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left" [disabled]="true">Writing Assistant</ap-button></span>
                         </div>
                     </div>
                 </div>
@@ -74,7 +74,7 @@ import { TagModalComponent } from './tag-modal.component';
                     </div>
                     <div class="option-row action-row">
                         <div class="option-info-row"><ap-symbol symbolId="product-tag" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag products</span><span class="option-hint">No products</span></div></div>
-                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="product-tag" symbolPosition="left">Tag products</ap-button>
+                        <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="product-tag" symbolPosition="left" [disabled]="true">Tag products</ap-button></span>
                     </div>
                 }
             }

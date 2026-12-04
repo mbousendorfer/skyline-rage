@@ -61,7 +61,7 @@ import { PostEditorComponent } from './post-editor';
                     <h3 class="compose-title">Customized posts</h3>
                 </div>
                 @if (state.activeCustomizations().length === 0) {
-                    <p class="compose-subtitle">Click the pencil on a preview to write a different post for that profile.</p>
+                    <p class="compose-subtitle">Click Customize on a preview to write a different post for that profile.</p>
                 } @else {
                     <p class="compose-subtitle">Each post below replaces the base post for its profile.</p>
                 }
