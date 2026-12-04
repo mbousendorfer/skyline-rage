@@ -274,6 +274,17 @@ non lisibles côté navigateur.
 | M5 | « Same as base post » en lecture seule, « Customize media » (copie alt et recadrage), « Use base media » avec undo ; désactivé sans média de base, message prod. L'ajout Unsplash aléatoire est retiré. | `addCustomizationMedia` / `removeCustomizationMedia` supprimés (plus d'appelant). |
 | M6 | Ordre, alt réel, recadrage, vidéo muette jouable ; ratio du carrousel = 1re image ; badge ALT de X. | X n'affichait aucun média : ajouté. Le cadre est borné 4:5 à 1.91:1 (2:1 sur X) pour tous les réseaux (`ponytail:`). |
 
+### Choix faits sans arbitrage (à relire)
+
+- Zoom en `<input type="range">` natif (voir M4).
+- Verrou de recadrage au niveau du post dès qu'un profil Instagram a des tags.
+- Une seule bande de ratio pour le cadre des aperçus ; médias ajoutés à l'aperçu X.
+- Vidéo des aperçus en lecture auto, muette, en boucle (comme les fils) plutôt que des contrôles natifs sous les points.
+- Échap ne ferme pas l'éditeur : défaut DS de `ModalComponent.openDialog` (`backdropCloseEnable` absent), comme les
+  autres modales du proto.
+- Supprimer le dernier média d'un profil personnalisé le ramène à « Same as base post » (liste vide = médias de base).
+  Question produit ouverte : un profil peut-il publier **sans** média quand la base en a ?
+
 ### Suites (hors de ma zone)
 
 - **Snackbar sans style** : `styles.scss` n'importe pas `css-ui/_snackbar` (il dépend de `ap-icons-data`, absent du
