@@ -68,7 +68,9 @@ export const POLL_DURATIONS: { id: PollDuration; label: string; preview: string 
     { id: 'SEVEN_DAYS', label: '1 week', preview: '1 week poll' },
     { id: 'FOURTEEN_DAYS', label: '2 weeks', preview: '2 weeks poll' },
 ];
-export interface TwitterOptions { card: boolean; thread: boolean; }
+export interface TwitterOptions { card: boolean; thread: boolean; threadItems: string[]; userTags: TaggedUser[]; }
+/** Prod: 280 per thread Post, up to 10 tagged users on a photo post. */
+export const X_LIMITS = { threadItemMax: 280, maxUserTags: 10 };
 export interface NetworkOptions { facebook: FacebookOptions; instagram: InstagramOptions; linkedin: LinkedinOptions; twitter: TwitterOptions; }
 
 /**
@@ -183,7 +185,7 @@ export class ComposeStateService {
         facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '', collaborators: [] },
         instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [], mobileOwner: null, stickerLink: '', pulseLinkUrl: '', productTags: [] },
         linkedin: { firstComment: false, firstCommentText: '', poll: false, pollQuestion: '', pollOptions: ['', ''], pollDuration: 'THREE_DAYS' },
-        twitter: { card: false, thread: false },
+        twitter: { card: false, thread: false, threadItems: [''], userTags: [] },
     });
 
     // ── Customizations ───────────────────────────────────────────────────────
@@ -574,6 +576,10 @@ export class ComposeStateService {
             else if (o.pollQuestion.length > LINKEDIN_POLL.questionMax) add('POLL_QUESTION_CHAR_LIMIT', 'error', 'Poll question is too long', `Maximum character length is ${LINKEDIN_POLL.questionMax}`);
             if (o.pollOptions.some(x => !x.trim())) add('POLL_OPTION_BLANK', 'error', 'A poll option is empty', 'Fill in every option or remove the extra ones');
             if (o.pollOptions.some(x => x.length > LINKEDIN_POLL.optionMax)) add('POLL_OPTION_CHAR_LIMIT', 'error', 'A poll option is too long', `Maximum character length is ${LINKEDIN_POLL.optionMax}`);
+        }
+        if (n === 'twitter') {
+            const o = this.optionsFor('twitter', id);
+            if (o.thread && o.threadItems.some(t => t.length > X_LIMITS.threadItemMax)) add('THREAD_MESSAGE_TOO_LONG', 'error', 'Thread Post is too long', 'You have reached the maximum character limit for the thread');
         }
         // D2: tips invented by the proto, kept as additions (prod has no "info" issues).
         if (n === 'linkedin' && len > 700 && len <= max) add('LI_SEE_MORE', 'info', 'Text will be collapsed', 'LinkedIn shows about 700 characters before "see more"');

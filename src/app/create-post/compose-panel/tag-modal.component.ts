@@ -18,7 +18,8 @@ export const CATALOG_PRODUCTS = ['Linen apron', 'Cast iron pot', 'Chef knife', '
 export interface TagModalData {
     imageUrl?: string | null;
     tags?: TaggedUser[];
-    mode?: 'users' | 'products';
+    /** users / products tag positions on the image; x tags a list of users, as X does. */
+    mode?: 'users' | 'products' | 'x';
     max?: number;
     /** Usernames for users mode, catalog products for products mode. */
     options?: string[];
@@ -34,6 +35,13 @@ export interface TagModalData {
         </ng-template>
 
         <ng-template #mainTemplate>
+            @if (list) {
+                <div class="tag-modal-list">
+                    <p class="tag-modal-hint">You can tag up to {{ max }} users</p>
+                    <ap-autocomplete placeholder="Search username…" [disabled]="tags().length >= max" [searchFn]="searchFn" (selectOption)="addListed($event)"></ap-autocomplete>
+                    <p class="tag-modal-hint">Some X accounts can't be tagged: in this case, the post will publish but the user won't be tagged natively</p>
+                </div>
+            } @else {
             <p class="tag-modal-hint">
                 @if (tags().length >= max) { You can tag up to {{ max }} {{ products ? 'products on a single picture' : 'users' }} }
                 @else { {{ products ? 'Click anywhere on the image to tag products' : 'Click on the image to start tagging public accounts' }} }
@@ -63,6 +71,7 @@ export interface TagModalData {
                     </div>
                 }
             </div>
+            }
             @if (tags().length > 0) {
                 <div class="tag-list">
                     @for (tag of tags(); track tag.id) {
@@ -91,6 +100,8 @@ export interface TagModalData {
             font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight);
             line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); margin: 0;
         }
+        .tag-modal-list { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); width: 400px; max-width: 70vw; }
+        .tag-modal-list .tag-modal-hint { margin: 0; }
         .tag-modal-hint { margin: 0 0 var(--ref-spacing-xs); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
         .tag-modal-image-area {
             position: relative; cursor: crosshair;
@@ -134,6 +145,7 @@ export class TagModalComponent {
     pendingPin = signal<{ x: number; y: number } | null>(null);
     readonly imageUrl: string | null;
     readonly products: boolean;
+    readonly list: boolean;
     readonly max: number;
     private readonly options: string[];
 
@@ -143,6 +155,7 @@ export class TagModalComponent {
     ) {
         this.imageUrl = data?.imageUrl ?? null;
         this.products = data?.mode === 'products';
+        this.list = data?.mode === 'x';
         this.max = data?.max ?? 20;
         this.options = data?.options ?? (this.products ? CATALOG_PRODUCTS : TAG_USERS);
         this.tags.set([...(data?.tags ?? [])]);
@@ -167,6 +180,10 @@ export class TagModalComponent {
         if (!pin) return;
         this.tags.update(t => [...t, { id: crypto.randomUUID(), x: pin.x, y: pin.y, username: username as string }]);
         this.pendingPin.set(null);
+    }
+
+    addListed(username: unknown): void {
+        if (this.tags().length < this.max) this.tags.update(t => [...t, { id: crypto.randomUUID(), x: 0, y: 0, username: username as string }]);
     }
 
     removeTag(id: string): void {

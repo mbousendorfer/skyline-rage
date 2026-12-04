@@ -140,6 +140,7 @@ import { cropStyle, ratioOf } from '../media-rules';
                     </div>
                     <div class="x-text">{{ text().length > 280 ? text().substring(0, 280) + '…' : text() }}</div>
                     <ng-container *ngTemplateOutlet="carousel; context: { x: true }"></ng-container>
+                    @if (xTagged(); as tagged) { <div class="x-tagged"><ap-symbol symbolId="user" size="xs" color="basic-grey"></ap-symbol>{{ tagged }}</div> }
                     <div class="x-actions">
                         <span class="x-action"><ap-symbol symbolId="ns-x_comment" size="xs" color="basic-grey"></ap-symbol> 12</span>
                         <span class="x-action"><ap-symbol symbolId="ns-x_repost" size="xs" color="basic-grey"></ap-symbol> 4</span>
@@ -151,6 +152,19 @@ import { cropStyle, ratioOf } from '../media-rules';
                         </span>
                     </div>
                 </div>
+                <!-- The thread's next Posts, joined by X's thread line. -->
+                @for (item of xThread(); track $index) {
+                    <div class="x-card x-thread-item">
+                        <div class="x-header">
+                            <ap-avatar [username]="p.name" [size]="40"></ap-avatar>
+                            <div class="x-meta">
+                                <span class="x-name">{{ p.name }}</span>
+                                <span class="x-handle">&#64;{{ xHandle() }} · 1h</span>
+                            </div>
+                        </div>
+                        <div class="x-text">{{ item }}</div>
+                    </div>
+                }
             }
         }
 
@@ -197,6 +211,16 @@ export class PostPreviewComponent {
 
     index = signal(0);
     showTags = signal(false);
+    private xOptions = computed(() => (this.profile().network === 'twitter' ? this.state.optionsFor('twitter', this.profile().id) : null));
+    xThread = computed(() => { const o = this.xOptions(); return o?.thread ? o.threadItems.filter(t => t.trim()) : []; });
+    /** X's "— with @a and n others" line, on photo posts only. */
+    xTagged = computed(() => {
+        const tags = this.xOptions()?.userTags ?? [];
+        const m = this.media();
+        if (!tags.length || !m.length || m.some(x => x.type !== 'image')) return '';
+        const [first, second] = tags.map(t => '@' + t.username);
+        return tags.length === 1 ? first : tags.length === 2 ? `${first} and ${second}` : `${first} and ${tags.length - 1} others`;
+    });
     liPoll = computed(() => {
         if (this.profile().network !== 'linkedin') return null;
         const o = this.state.optionsFor('linkedin', this.profile().id);

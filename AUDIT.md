@@ -144,8 +144,8 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 5.12 | IG : Story via notif mobile | **fait (6b)** | « Publish via Mobile notification » + « Select a Mobile Owner » ; exclusif avec first comment / PulseLink | Sélecteur de propriétaire mocké, exclusions et tooltips prod. |
 | 5.13 | LI : poll + durée | fait (6c) | question 140, 2-4 options de 30, durée 1 day / 3 days (défaut) / 1 week / 2 weeks, interdit avec un média | Toggle « Poll » → formulaire DS ; aperçu poll LinkedIn ; validations prod. |
 | 5.14 | LI : titre de document | absent (reporté : le proto n'accepte pas de PDF) | max 58, requis | Upload PDF accepté (LinkedIn seulement), champ « Document title », aperçu document. |
-| 5.15 | X : thread | partiel (toggle seul) | « X (Twitter) thread », items « #2 Post »…, « Add new Post », 280 par item | Liste d'items éditables (texte, compteur), aperçu en fil. |
-| 5.16 | X : tag users | absent | photo seulement, max 10 | Réutilise la modale de tags (handles X). |
+| 5.15 | X : thread | fait (6d, texte seul) | « X (Twitter) thread », items « #2 Post »…, « Add new Post », 280 par item | Liste d'items éditables (texte, compteur), aperçu en fil. |
+| 5.16 | X : tag users | fait (6d) | photo seulement, max 10 | Réutilise la modale de tags (handles X). |
 | 5.17 | Location | factice | icône dans la barre d'outils, FB + IG | Popover « Location » : recherche dans une liste de lieux mockée par réseau ; affiché dans l'aperçu FB (cf. D8). |
 | 5.18 | TikTok / YouTube | à moitié faits | — | **Retirés** (profils mock, options, signaux), conformément au brief. |
 | 5.19 | Hors liste du brief mais en prod (Album, Boost, Targeting, Audio on Reels, AI-generated content, X card…) | Boost, audience LI : factices ; X card : toggle sans effet | — | Selon **D9**. Le reste : non ajouté. |
@@ -504,3 +504,15 @@ le sélecteur avant son séparateur. Écart de densité voulu par rapport à la 
 - **Aperçu LinkedIn** : carte de sondage à la place du média (« You can see how people vote », options en
   pilules, « 0 votes · 3 days poll »).
 - **Document title (5.14) reporté** : il faut d'abord l'upload PDF, absent du proto. À trancher avec Matthieu.
+
+### Lot 6d — options X (2026-12-04)
+
+- **Thread** : sous le toggle « X (Twitter) thread », des items « #2 Post », « #3 Post »… avec « Write a Post here »,
+  emoji, compteur 280 et corbeille (dès 2 items), puis « Add new Post » (stroked-transparent bleu, comme la prod).
+  Erreur « You have reached the maximum character limit for the thread » au-delà de 280.
+- **Aperçu X** : les Posts du fil suivent le Post principal, chacun avec avatar et handle ; les items vides ne
+  s'affichent pas.
+- **Tag users** (photo seulement, comme la prod) : même ligne et même menu que sur Instagram. La modale de tags a
+  un mode liste pour X (pas de position sur l'image), « You can tag up to 10 users » et l'avertissement prod sur
+  les comptes non taggables. Aperçu : « @a », « @a and @b », « @a and n others » sous le média.
+- Écart : un item de fil n'a pas de média ni de mentions/chips (zone de texte simple).

@@ -135,6 +135,10 @@
 
 /* ── X (Twitter) — real look ── */
 .x-card { padding-bottom: 4px; }
+.x-tagged { display: flex; align-items: center; gap: 4px; padding: 0 14px 8px; font-size: 13px; color: var(--x-text-muted); }
+/* X joins a thread's Posts with a line under the avatar. */
+.x-thread-item { position: relative; margin-top: 0; }
+.x-thread-item::before { content: ''; position: absolute; left: 33px; top: -8px; height: 16px; border-left: 2px solid var(--x-border); }
 .x-header { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px 2px; }
 .x-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .x-name { font-size: 15px; font-weight: 700; color: var(--x-text); }

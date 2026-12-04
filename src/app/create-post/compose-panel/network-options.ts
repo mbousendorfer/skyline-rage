@@ -16,7 +16,7 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { NgTemplateOutlet } from '@angular/common';
-import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, LINKEDIN_POLL, MOBILE_OWNERS, POLL_DURATIONS, NetworkOptions, PostType } from '../compose-state';
+import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, LINKEDIN_POLL, MOBILE_OWNERS, POLL_DURATIONS, X_LIMITS, NetworkOptions, PostType } from '../compose-state';
 import { Network } from '../network-rules';
 import { CollabModalComponent } from './collab-modal.component';
 import { TagModalComponent, TagModalData } from './tag-modal.component';
@@ -251,6 +251,37 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
                     <div class="option-info"><span class="option-label" [id]="uid('xThread') + '-label'">X (Twitter) thread</span><span class="option-hint">Publish a thread attached to your Post</span></div>
                     <ap-toggle [name]="uid('xThread')" [aria-labelledby]="uid('xThread') + '-label'" [checked]="o.thread" (change)="flag(\'thread\', $event)"></ap-toggle>
                 </div>
+                @if (o.thread) {
+                    <div class="option-row column sub-row">
+                        @for (item of o.threadItems; track $index; let i = $index) {
+                            <div class="thread-item">
+                                <div class="thread-item-head">
+                                    <span class="option-label">#{{ i + 2 }} Post</span>
+                                    @if (o.threadItems.length > 1) { <ap-icon-button type="flat" symbolId="trash" color="none" [ariaLabel]="'Delete Post #' + (i + 2)" (onClick)="set({ threadItems: o.threadItems.filter((_, j) => j !== i) })"></ap-icon-button> }
+                                </div>
+                                <div class="first-comment-editor ap-textarea-field">
+                                    <textarea #threadText [value]="item" (input)="setThreadItem(i, value($event))" placeholder="Write a Post here" [attr.aria-label]="'Post #' + (i + 2)" rows="2"></textarea>
+                                    <div class="field-textarea-footer">
+                                        <app-emoji-picker (pick)="insertAt(threadText, $event); setThreadItem(i, threadText.value)"></app-emoji-picker>
+                                        <span class="char-counter" [class.limit-reached]="item.length > xLimits.threadItemMax"><ap-symbol symbolId="twitter-official" size="nano" color="twitter"></ap-symbol>{{ xLimits.threadItemMax - item.length }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <ap-button class="add-option" [config]="{ style: 'stroked-transparent', color: 'blue' }" (click)="set({ threadItems: [...o.threadItems, ''] })">Add new Post</ap-button>
+                    </div>
+                }
+                @if (xPhoto()) {
+                    <div class="option-row action-row">
+                        <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag users</span><span class="option-hint">{{ o.userTags.length ? o.userTags.length + ' user(s)' : 'No users' }}</span></div></div>
+                        @if (o.userTags.length === 0) {
+                            <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user" symbolPosition="left" (click)="openXTagModal()">Tag users</ap-button>
+                        } @else {
+                            <ap-icon-button symbolId="more" type="stroked" color="none" ariaLabel="Tagged users actions" [apActionDropdownTrigger]="xTagMenu"></ap-icon-button>
+                            <ap-action-dropdown #xTagMenu [items]="tagMenuItems" (itemClick)="$event.name === 'edit' ? openXTagModal() : set({ userTags: [] })"></ap-action-dropdown>
+                        }
+                    </div>
+                }
             }
         }
 
@@ -285,6 +316,8 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
         .option-row.column { flex-direction: column; align-items: stretch; .field-textarea-wrap { width: 100%; } }
         .sub-row { padding-top: 0; border-top: none; gap: var(--ref-spacing-xxs); }
         .owner-trigger, .add-option { align-self: flex-start; }
+        .thread-item { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        .thread-item-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
         .poll-option { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
         .poll-option ap-input-group { flex: 1; }
         .counters { display: inline-flex; gap: var(--ref-spacing-xs); }
@@ -355,9 +388,9 @@ export class NetworkOptionsComponent {
     videoTitleLeft = computed(() => FACEBOOK_VIDEO_TITLE_MAX - this.fb().videoTitle.length);
     fbTypeOptions = computed<SegmentedControlOption[]>(() => TYPE_OPTIONS.filter(t => this.fbTypes().includes(t.value as PostType)));
     igEff = computed(() => this.state.instagramEffective(this.profileId()));
-    private igMedia = computed(() => { const pid = this.profileId(); return pid ? this.state.getDisplayMedia(pid) : this.state.mediaItems(); });
-    igHasMedia = computed(() => this.igMedia().length > 0);
-    igHasImage = computed(() => this.igMedia().some(m => m.type === 'image'));
+    private targetMedia = computed(() => { const pid = this.profileId(); return pid ? this.state.getDisplayMedia(pid) : this.state.mediaItems(); });
+    igHasMedia = computed(() => this.targetMedia().length > 0);
+    igHasImage = computed(() => this.targetMedia().some(m => m.type === 'image'));
     igTypeOptions = computed<SegmentedControlOption[]>(() => TYPE_OPTIONS.filter(t => this.state.postTypesFor('instagram', this.profileId()).includes(t.value as PostType)));
     readonly igLimits = INSTAGRAM;
     igCommentTags = computed(() => hashtagCount(this.ig().firstCommentText));
@@ -382,6 +415,16 @@ export class NetworkOptionsComponent {
         this.set({ mobileNotif: value, ...(value && !this.ig().mobileOwner ? { mobileOwner: MOBILE_OWNERS.find(m => !m.disabled)!.id } : {}) });
     }
 
+    readonly xLimits = X_LIMITS;
+    /** Prod: X user tags are for photo posts only. */
+    xPhoto = computed(() => { const m = this.targetMedia(); return m.length > 0 && m.every(x => x.type === 'image'); });
+    setThreadItem(i: number, v: string): void { this.set({ threadItems: this.x().threadItems.map((x, j) => (j === i ? v : x)) }); }
+    openXTagModal(): void {
+        const pid = this.profileId();
+        const data: TagModalData = { mode: 'x', tags: this.x().userTags, max: X_LIMITS.maxUserTags };
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data } }, TagModalComponent)
+            .afterClosed().subscribe(result => { if (result) this.state.updateOptions('twitter', pid, { userTags: result }); });
+    }
     readonly pollLimits = LINKEDIN_POLL;
     readonly durationItems: ActionDropdownItem[] = POLL_DURATIONS.map(d => ({ name: d.id, label: d.label }));
     pollDurationLabel = computed(() => POLL_DURATIONS.find(d => d.id === this.li().pollDuration)!.label);
@@ -391,7 +434,7 @@ export class NetworkOptionsComponent {
     removePollOption(i: number): void { this.set({ pollOptions: this.li().pollOptions.filter((_, j) => j !== i) }); }
 
     /** Prod: tags need exactly one image. */
-    tagDisabledReason = computed(() => this.igMedia().length === 1 ? '' : 'Tags can only be applied when there is one image');
+    tagDisabledReason = computed(() => this.targetMedia().length === 1 ? '' : 'Tags can only be applied when there is one image');
     /** Prod: product tags are also off on the base when several Instagram profiles share it. */
     productDisabledReason = computed(() => {
         const several = this.profileId() === null && this.state.selectedProfiles().filter(p => p.network === 'instagram' && !this.state.getCustomization(p.id)).length > 1;
@@ -434,7 +477,7 @@ export class NetworkOptionsComponent {
         const key = mode === 'users' ? 'userTags' : 'productTags';
         const data: TagModalData = {
             mode,
-            imageUrl: this.igMedia().find(m => m.type === 'image')?.url ?? null,
+            imageUrl: this.targetMedia().find(m => m.type === 'image')?.url ?? null,
             tags: this.ig()[key],
             max: mode === 'users' ? INSTAGRAM.maxUserTags : INSTAGRAM.maxProductTags,
         };
