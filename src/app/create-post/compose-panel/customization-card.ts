@@ -60,7 +60,7 @@ const EXTRA_MEDIA = [
                     </button>
                     @for (item of c.mediaItems; track item.id) {
                         <div class="media-thumb">
-                            <img [src]="item.url" alt="Media" />
+                            <img [src]="item.url" [alt]="'Media ' + ($index + 1)" />
                             <div class="media-overlay">
                                 <ap-icon-button type="flat" symbolId="trash" color="red" ariaLabel="Remove media" (onClick)="state.removeCustomizationMedia(c.profileId, item.id)"></ap-icon-button>
                             </div>
@@ -75,22 +75,21 @@ const EXTRA_MEDIA = [
     styles: [`
         :host { display: block; }
         .custom-card {
-            border: 1px solid var(--sys-border-color-default);
+            border: 1px solid var(--ref-color-grey-20);
             border-radius: var(--sys-border-radius-md);
             overflow: hidden; margin-bottom: var(--ref-spacing-xxs); background: var(--ref-color-white);
-            transition: box-shadow 0.2s, border-color 0.2s;
+            transition: border-color 0.2s;
             &.has-error { border-color: var(--ref-color-red-60); }
         }
         @keyframes flashHighlight {
-            0%   { box-shadow: 0 0 0 3px var(--ref-color-electric-blue-40); border-color: var(--ref-color-electric-blue-60); }
-            70%  { box-shadow: 0 0 0 3px var(--ref-color-electric-blue-20); border-color: var(--ref-color-electric-blue-40); }
-            100% { box-shadow: none; border-color: var(--sys-border-color-default); }
+            0%, 70% { border-color: var(--ref-color-electric-blue-100); }
+            100%    { border-color: var(--ref-color-grey-20); }
         }
         .flash-highlight { animation: flashHighlight 1.4s ease-out forwards; }
         .custom-card-header {
             display: flex; align-items: center; justify-content: space-between;
             padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
-            border-bottom: 1px solid var(--sys-border-color-default);
+            border-bottom: 1px solid var(--ref-color-grey-20);
         }
         .profile-row { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
         .profile-label { font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); color: var(--sys-text-color-default); }
@@ -98,14 +97,14 @@ const EXTRA_MEDIA = [
         .custom-editor { padding: var(--ref-spacing-xs); }
         .custom-media-section {
             padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
-            border-top: 1px solid var(--sys-border-color-default);
+            border-top: 1px solid var(--ref-color-grey-20);
         }
         .custom-media-header { display: flex; align-items: center; gap: var(--ref-spacing-xxs); margin-bottom: var(--ref-spacing-xxs); }
         .custom-media-label { font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); color: var(--sys-text-color-default); }
         .custom-media-hint { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); }
         .media-grid { display: flex; gap: var(--ref-spacing-xxs); flex-wrap: wrap; }
         .add-media-btn {
-            width: 48px; height: 48px; border: 2px dashed var(--ref-color-grey-40);
+            width: 48px; height: 48px; border: 2px dashed var(--ref-color-grey-20);
             border-radius: var(--sys-border-radius-md); background: transparent; cursor: pointer;
             display: flex; align-items: center; justify-content: center; transition: all 0.15s;
             &:hover { background: var(--ref-color-grey-05); border-color: var(--ref-color-electric-blue-60); }
@@ -123,7 +122,7 @@ const EXTRA_MEDIA = [
             &:hover .media-overlay, &:focus-within .media-overlay { opacity: 1; }
             @media (hover: none), (max-width: 1024px) { .media-overlay { opacity: 1; } }
         }
-        app-network-options { border-top: 1px solid var(--sys-border-color-default); }
+        app-network-options { border-top: 1px solid var(--ref-color-grey-20); }
     `],
 })
 export class CustomizationCardComponent {

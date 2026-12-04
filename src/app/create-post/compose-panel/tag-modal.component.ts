@@ -5,6 +5,7 @@ import { Observable, of } from 'rxjs';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { AutocompleteComponent } from '@agorapulse/ui-components/autocomplete';
+import { TagComponent } from '@agorapulse/ui-components/tag';
 
 export interface TaggedUser { id: string; x: number; y: number; username: string; }
 
@@ -13,7 +14,7 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-tag-modal',
-    imports: [ModalComponent, ButtonComponent, AutocompleteComponent],
+    imports: [ModalComponent, ButtonComponent, AutocompleteComponent, TagComponent],
     template: `
         <ng-template #headerTemplate>
             <h2 class="tag-modal-title">Tag users</h2>
@@ -32,7 +33,6 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
                         <div class="tag-pin-dot"></div>
                         <div class="tag-pin-badge">
                             <span>&#64;{{ tag.username }}</span>
-                            <button class="tag-pin-remove" (click)="$event.stopPropagation(); removeTag(tag.id)">×</button>
                         </div>
                     </div>
                 }
@@ -46,6 +46,13 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
                     </div>
                 }
             </div>
+            @if (tags().length > 0) {
+                <div class="tag-list">
+                    @for (tag of tags(); track tag.id) {
+                        <ap-tag color="grey" [clearable]="true" (clear)="removeTag(tag.id)">&#64;{{ tag.username }}</ap-tag>
+                    }
+                </div>
+            }
         </ng-template>
 
         <ng-template #footerTemplate>
@@ -76,7 +83,7 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
         .tag-modal-img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .tag-modal-no-image {
             display: flex; align-items: center; justify-content: center; height: 100%;
-            color: var(--ref-color-grey-60); font-size: var(--sys-text-style-body-size);
+            color: var(--sys-text-color-light); font-size: var(--sys-text-style-body-size);
             text-align: center; padding: var(--ref-spacing-md);
         }
         .tag-pin {
@@ -96,10 +103,7 @@ const TAG_USERS = ['sarah_design', 'john_marketing', 'alex_creative', 'maya_soci
             padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
             pointer-events: all; white-space: nowrap;
         }
-        .tag-pin-remove {
-            background: none; border: none; color: var(--ref-color-white); cursor: pointer; padding: 0;
-            font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
-        }
+        .tag-list { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); padding-top: var(--ref-spacing-xs); max-width: 400px; }
         .tag-pin-autocomplete { pointer-events: all; min-width: 200px; }
         .tag-modal-footer {
             display: flex; justify-content: flex-end; gap: var(--ref-spacing-xxs);

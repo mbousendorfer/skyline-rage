@@ -62,7 +62,7 @@ import { Network, NETWORK_RULES } from '../network-rules';
         }
         .editor-toolbar {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-top: 1px solid var(--sys-border-color-default);
+            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-top: 1px solid var(--ref-color-grey-20);
             background: var(--ref-color-white);
         }
         .toolbar-icons { display: flex; }
@@ -71,7 +71,7 @@ import { Network, NETWORK_RULES } from '../network-rules';
            and the network icon, which that class does not cover. */
         .editor-footer {
             display: flex; align-items: center; gap: var(--ref-spacing-xs);
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); border-top: 1px solid var(--sys-border-color-default);
+            padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); border-top: 1px solid var(--ref-color-grey-20);
             background: var(--ref-color-grey-05);
         }
         .ap-textarea-counter {

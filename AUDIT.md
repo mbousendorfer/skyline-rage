@@ -191,6 +191,21 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | D8 | (a) | Location sur Facebook et Instagram. |
 | D9 | (b) | Boost, audience LinkedIn **et** X card : désactivés + tooltip. |
 
+### Réorientation du lot 2 (Matthieu, 2026-12-04)
+
+> « Reprendre l'UI telle qu'elle est actuellement en prod le plus proche possible, et y adapter toute la partie customize. »
+
+- La customisation reste éditée dans l'onglet central « Customized posts » (choix de Matthieu), pas dans la carte
+  d'aperçu comme en prod. C'est la seule divergence structurelle voulue dans la colonne centrale.
+- Référence : le code prod (templates, scss, i18n), pas de capture.
+- Arbitrage : la prod donne la structure, l'ordre, le wording et les dimensions ; les house rules et D1-D9 décident
+  des tokens (ex. bordures grey-20 même là où la prod est en grey-10). Chaque écart est listé ici.
+- Hors périmètre, non reproduit même si la prod l'affiche : Labels, approbation, Minimize.
+
+Lot 2 découpé en commits vérifiés : **2a** correctifs indépendants de la mise en page (modales U13/U13b, U6b, U8,
+U21-U24, U7, suppression média sans undo D6) ; **2b** shell + colonne centrale ; **2c** sélecteur de profils ;
+**2d** colonne d'aperçu ; **2e** footer (D1, D7) + fermeture (U6).
+
 ---
 
 ## 4. Lots

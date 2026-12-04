@@ -35,13 +35,13 @@ import { ComposeStateService } from '../compose-state';
                         </div>
                     }
                     <div class="media-grid">
-                        <button class="add-media-btn" [apActionDropdownTrigger]="uploadMenu">
+                        <button class="add-media-btn" aria-label="Add media" [apActionDropdownTrigger]="uploadMenu">
                             <ap-symbol symbolId="plus" size="sm" color="basic-grey"></ap-symbol>
                         </button>
                         <ap-action-dropdown #uploadMenu [items]="uploadMenuItems" (itemClick)="onUploadMenuAction($event)"></ap-action-dropdown>
                         @for (item of state.mediaItems(); track item.id) {
                             <div class="media-thumb">
-                                <img [src]="item.url" alt="Media" />
+                                <img [src]="item.url" [alt]="'Media ' + ($index + 1)" />
                                 <div class="media-overlay">
                                     <ap-icon-button class="media-overlay-btn" [apActionDropdownTrigger]="mediaMenu" type="flat" symbolId="more" ariaLabel="Media options"></ap-icon-button>
                                     <ap-action-dropdown #mediaMenu [items]="mediaMenuItems" (itemClick)="onMediaMenuAction(item.id, $event)"></ap-action-dropdown>
@@ -66,7 +66,7 @@ import { ComposeStateService } from '../compose-state';
         .section-count { font-size: var(--sys-text-style-caption-size); font-weight: var(--sys-text-style-caption-weight); color: var(--sys-text-color-light); }
         .media-grid { display: flex; gap: var(--ref-spacing-xxs); flex-wrap: wrap; }
         .add-media-btn {
-            width: 96px; height: 96px; border: 2px dashed var(--ref-color-grey-40);
+            width: 96px; height: 96px; border: 2px dashed var(--ref-color-grey-20);
             border-radius: var(--sys-border-radius-md); background: transparent; cursor: pointer;
             display: flex; align-items: center; justify-content: center; transition: all 0.15s;
             &:hover { background: var(--ref-color-grey-05); border-color: var(--ref-color-electric-blue-60); }

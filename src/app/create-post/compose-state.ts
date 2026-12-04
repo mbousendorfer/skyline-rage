@@ -97,15 +97,9 @@ export class ComposeStateService {
         this.mediaItems.update(list => [...list, item]);
     }
 
+    /** Direct deletion, no confirm and no undo, as prod (D6). */
     removeMediaItem(id: number): void {
-        const list = this.mediaItems();
-        const index = list.findIndex(m => m.id === id);
-        if (index === -1) return;
-        const removed = list[index];
         this.mediaItems.update(l => l.filter(m => m.id !== id));
-        this.offerUndo('Media removed', () =>
-            this.mediaItems.update(l => [...l.slice(0, index), removed, ...l.slice(index)])
-        );
     }
 
     // ── Base text ────────────────────────────────────────────────────────────
@@ -200,19 +194,8 @@ export class ComposeStateService {
     }
 
     removeCustomizationMedia(profileId: string, id: number): void {
-        const items = this.getCustomization(profileId)?.mediaItems ?? [];
-        const index = items.findIndex(m => m.id === id);
-        if (index === -1) return;
-        const removed = items[index];
         this.customizations.update(list =>
             list.map(c => c.profileId === profileId ? { ...c, mediaItems: c.mediaItems.filter(m => m.id !== id) } : c)
-        );
-        this.offerUndo('Media removed', () =>
-            this.customizations.update(list =>
-                list.map(c => c.profileId === profileId
-                    ? { ...c, mediaItems: [...c.mediaItems.slice(0, index), removed, ...c.mediaItems.slice(index)] }
-                    : c)
-            )
         );
     }
 
@@ -387,7 +370,9 @@ export class ComposeStateService {
         );
     }
 
+    // ap-checkbox's (change) also receives the bubbling native Event: ignore anything but a boolean.
     toggleProfile(profileId: string, checked: boolean): void {
+        if (typeof checked !== 'boolean') return;
         this.groups.update(groups =>
             groups.map(g => ({
                 ...g,
@@ -400,6 +385,7 @@ export class ComposeStateService {
     }
 
     toggleAll(checked: boolean): void {
+        if (typeof checked !== 'boolean') return;
         this.groups.update(groups =>
             groups.map(g => ({ ...g, profiles: g.profiles.map(p => ({ ...p, checked })) }))
         );

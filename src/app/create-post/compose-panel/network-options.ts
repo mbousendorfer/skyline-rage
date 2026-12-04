@@ -46,19 +46,19 @@ import { TagModalComponent } from './tag-modal.component';
                 <ap-segmented-control [options]="postTypeOptions" [value]="o.postType" (valueChange)="set({ postType: asPostType($event) })"></ap-segmented-control>
                 <div class="option-row toggle-row">
                     <div class="option-info"><span class="option-label">Publish via Mobile Notification</span><span class="option-hint">We'll send a push notification from our mobile app so the selected owner can complete the action from their smartphone.</span></div>
-                    <ap-toggle [name]="uid('igMobileNotif')" [checked]="o.mobileNotif" (change)="set({ mobileNotif: $event })"></ap-toggle>
+                    <ap-toggle [name]="uid('igMobileNotif')" [checked]="o.mobileNotif" (change)="flag(\'mobileNotif\', $event)"></ap-toggle>
                 </div>
                 @if (o.postType === 'reel') {
                     <div class="option-row toggle-row">
                         <div class="option-info"><span class="option-label">Also share to Feed</span></div>
-                        <ap-toggle [name]="uid('igShareToFeed')" [checked]="o.shareToFeed" (change)="set({ shareToFeed: $event })"></ap-toggle>
+                        <ap-toggle [name]="uid('igShareToFeed')" [checked]="o.shareToFeed" (change)="flag(\'shareToFeed\', $event)"></ap-toggle>
                     </div>
                 }
                 @if (o.postType !== 'story') {
                     <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
                     <div class="option-row toggle-row">
                         <div class="option-info"><span class="option-label">PulseLink in Bio</span><span class="option-hint">Add a link to your content on your PulseLink</span></div>
-                        <ap-toggle [name]="uid('igPulseLink')" [checked]="o.pulseLink" (change)="set({ pulseLink: $event })"></ap-toggle>
+                        <ap-toggle [name]="uid('igPulseLink')" [checked]="o.pulseLink" (change)="flag(\'pulseLink\', $event)"></ap-toggle>
                     </div>
                     @if (o.postType === 'post') {
                         <div class="option-row action-row">
@@ -88,11 +88,11 @@ import { TagModalComponent } from './tag-modal.component';
                 @let o = x();
                 <div class="option-row toggle-row">
                     <div class="option-info"><span class="option-label">X (Twitter) card</span><span class="option-hint">Post as an image instead of a X (Twitter) Card</span></div>
-                    <ap-toggle [name]="uid('xCard')" [checked]="o.card" (change)="set({ card: $event })"></ap-toggle>
+                    <ap-toggle [name]="uid('xCard')" [checked]="o.card" (change)="flag(\'card\', $event)"></ap-toggle>
                 </div>
                 <div class="option-row toggle-row">
                     <div class="option-info"><span class="option-label">X (Twitter) Thread</span><span class="option-hint">Publish a thread attached to your post</span></div>
-                    <ap-toggle [name]="uid('xThread')" [checked]="o.thread" (change)="set({ thread: $event })"></ap-toggle>
+                    <ap-toggle [name]="uid('xThread')" [checked]="o.thread" (change)="flag(\'thread\', $event)"></ap-toggle>
                 </div>
             }
         }
@@ -100,7 +100,7 @@ import { TagModalComponent } from './tag-modal.component';
         <ng-template #firstComment let-o>
             <div class="option-row toggle-row">
                 <div class="option-info"><span class="option-label">First comment</span><span class="option-hint">Publish a first comment with your post</span></div>
-                <ap-toggle [name]="uid('firstComment')" [checked]="o.firstComment" (change)="set({ firstComment: $event })"></ap-toggle>
+                <ap-toggle [name]="uid('firstComment')" [checked]="o.firstComment" (change)="flag(\'firstComment\', $event)"></ap-toggle>
             </div>
             @if (o.firstComment) {
                 <div class="first-comment-editor ap-textarea-field">
@@ -114,7 +114,7 @@ import { TagModalComponent } from './tag-modal.component';
         ap-segmented-control { display: block; padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0; }
         .option-row {
             display: flex; align-items: flex-start; justify-content: space-between;
-            padding: var(--ref-spacing-sm) var(--ref-spacing-xs); border-top: 1px solid var(--sys-border-color-default); gap: var(--ref-spacing-sm);
+            padding: var(--ref-spacing-sm) var(--ref-spacing-xs); border-top: 1px solid var(--ref-color-grey-20); gap: var(--ref-spacing-sm);
             &.toggle-row, &.action-row { align-items: center; }
         }
         .option-info { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
@@ -124,7 +124,7 @@ import { TagModalComponent } from './tag-modal.component';
         /* Padded band around a DS .ap-textarea-field (css-ui). */
         .first-comment-editor {
             padding: var(--ref-spacing-xxs) var(--ref-spacing-xs) var(--ref-spacing-xs);
-            border-top: 1px solid var(--sys-border-color-default);
+            border-top: 1px solid var(--ref-color-grey-20);
             background: var(--ref-color-grey-bg);
             > textarea { min-width: 0; }
         }
@@ -145,14 +145,14 @@ import { TagModalComponent } from './tag-modal.component';
         .field-textarea-wrap { position: relative; }
         .field-textarea-footer {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxxs); border-top: 1px solid var(--sys-border-color-default);
+            padding: var(--ref-spacing-xxxs); border-top: 1px solid var(--ref-color-grey-20);
             background: var(--ref-color-white);
         }
         /* LinkedIn audience targeting */
         .option-section-title {
             padding: var(--ref-spacing-xxs) var(--ref-spacing-xs) 0; font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height);
             color: var(--sys-text-color-default);
-            border-top: 1px solid var(--sys-border-color-default);
+            border-top: 1px solid var(--ref-color-grey-20);
         }
         .option-section-desc { padding: 0 var(--ref-spacing-xs) var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); line-height: var(--sys-text-style-caption-line-height); }
         .audience-btn { display: block; width: fit-content; margin: var(--ref-spacing-xxs) var(--ref-spacing-xs) 0; }
@@ -179,6 +179,14 @@ export class NetworkOptionsComponent {
 
     set(patch: Partial<NetworkOptions[Network]>): void {
         this.state.updateOptions(this.network(), this.profileId(), patch as never);
+    }
+
+    /**
+     * ap-toggle's (change) output shares its name with the native change event that
+     * bubbles from its inner checkbox, so the handler also receives an Event: keep booleans only.
+     */
+    flag(key: string, value: unknown): void {
+        if (typeof value === 'boolean') this.set({ [key]: value } as Partial<NetworkOptions[Network]>);
     }
 
     /** Unique form names/ids: the same option can be on screen for several profiles. */

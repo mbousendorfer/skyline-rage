@@ -105,7 +105,6 @@ const PREVIEW_ORDER: Network[] = ['facebook', 'linkedin', 'instagram', 'twitter'
                             }
                         </div>
                     }
-                    <div style="height: 24px; flex-shrink: 0;"></div>
                 </div>
             }
         </aside>
@@ -119,7 +118,7 @@ const PREVIEW_ORDER: Network[] = ['facebook', 'linkedin', 'instagram', 'twitter'
         }
         .status-bar {
             display: flex; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-xxs) var(--ref-spacing-sm); align-items: center;
-            background: var(--ref-color-grey-bg); border-bottom: 1px solid var(--sys-border-color-default);
+            background: var(--ref-color-grey-bg); border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0;
             /* Stays put while the preview list scrolls — it is the only way back to a problem. */
             position: sticky; top: 0; z-index: 3;
@@ -154,7 +153,7 @@ const PREVIEW_ORDER: Network[] = ['facebook', 'linkedin', 'instagram', 'twitter'
         .previews-list {
             flex: 1; min-height: 0; overflow-y: auto; background: var(--ref-color-grey-bg);
             display: flex; flex-direction: column; align-items: center;
-            scroll-behavior: smooth;
+            scroll-behavior: smooth; padding-bottom: var(--ref-spacing-md);
         }
         .network-section { width: 100%; max-width: 500px; padding: var(--ref-spacing-sm) var(--ref-spacing-sm) 0; }
         button.network-header {

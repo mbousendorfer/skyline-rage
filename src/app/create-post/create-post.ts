@@ -246,7 +246,7 @@ import { ComposeStateService } from './compose-state';
         .modal-header {
             display: flex; align-items: center; justify-content: space-between;
             padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
-            border-bottom: 1px solid var(--sys-border-color-default);
+            border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0; background: var(--ref-color-white);
         }
         .modal-title { font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight); line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default); margin: 0; }
@@ -255,13 +255,13 @@ import { ComposeStateService } from './compose-state';
            (height: 1px) and it paints with --sys-color-border-color-default, a token
            that does not exist in the theme (the real one is --sys-border-color-default),
            so it renders invisible. Two bugs to report to the DS team. */
-        .divider { width: 1px; height: var(--ref-spacing-sm); background: var(--sys-border-color-default); margin: 0 var(--ref-spacing-xxxs); }
+        .divider { width: 1px; height: var(--ref-spacing-sm); background: var(--ref-color-grey-20); margin: 0 var(--ref-spacing-xxxs); }
 
         .modal-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
         .modal-footer {
             display: flex; align-items: center; justify-content: space-between;
             padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
-            border-top: 1px solid var(--sys-border-color-default);
+            border-top: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0; background: var(--ref-color-white); gap: var(--ref-spacing-xs);
         }
         .footer-left { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
@@ -271,7 +271,7 @@ import { ComposeStateService } from './compose-state';
         /* ── Right panel ── */
         .right-panel {
             width: 300px; flex-shrink: 0;
-            border-left: 1px solid var(--sys-border-color-default);
+            border-left: 1px solid var(--ref-color-grey-20);
             display: flex; flex-direction: column;
             background: var(--ref-color-white);
             animation: slideIn 0.18s ease-out;
@@ -282,7 +282,7 @@ import { ComposeStateService } from './compose-state';
         }
         .right-panel-header {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xs); border-bottom: 1px solid var(--sys-border-color-default);
+            padding: var(--ref-spacing-xs); border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0;
         }
         .right-panel-title { font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
@@ -298,7 +298,7 @@ import { ComposeStateService } from './compose-state';
         .history-meta { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); }
         .history-diff {
             margin-top: var(--ref-spacing-xxxs); padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-radius: var(--sys-border-radius-sm);
-            background: var(--ref-color-grey-bg); border: 1px solid var(--sys-border-color-default);
+            background: var(--ref-color-grey-bg); border: 1px solid var(--ref-color-grey-20);
             font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-default); line-height: var(--sys-text-style-caption-line-height);
         }
 
@@ -327,7 +327,7 @@ import { ComposeStateService } from './compose-state';
         .conv-attachment {
             display: flex; align-items: center; gap: var(--ref-spacing-xxxs);
             padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-radius: var(--sys-border-radius-md);
-            background: var(--ref-color-grey-bg); border: 1px solid var(--sys-border-color-default);
+            background: var(--ref-color-grey-bg); border: 1px solid var(--ref-color-grey-20);
         }
         .conv-att-name { font-size: var(--sys-text-style-caption-bold-size); color: var(--sys-text-color-default); font-weight: var(--sys-text-style-caption-bold-weight); flex: 1; min-width: 0; }
         .conv-att-size { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); white-space: nowrap; }
@@ -341,7 +341,7 @@ import { ComposeStateService } from './compose-state';
 
         /* ── Composer ── */
         .conv-composer {
-            border-top: 1px solid var(--sys-border-color-default);
+            border-top: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0; background: var(--ref-color-white);
         }
         .conv-reply-strip {
@@ -363,7 +363,7 @@ import { ComposeStateService } from './compose-state';
         .conv-pending-attachments { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xs) var(--ref-spacing-xxs); }
         .conv-composer-footer {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-top: 1px solid var(--sys-border-color-default);
+            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-top: 1px solid var(--ref-color-grey-20);
         }
         .conv-composer-actions { display: flex; align-items: center; }
     `],

@@ -31,9 +31,9 @@ import { ComposeStateService, Profile } from '../compose-state';
                         <span class="fb-counts">12 comments · 3 shares</span>
                     </div>
                     <div class="fb-actions">
-                        <button class="fb-btn"><ap-symbol symbolId="ns-facebook_like" size="sm" color="basic-grey"></ap-symbol> Like</button>
-                        <button class="fb-btn"><ap-symbol symbolId="ns-facebook_comment" size="sm" color="basic-grey"></ap-symbol> Comment</button>
-                        <button class="fb-btn"><ap-symbol symbolId="ns-facebook_share" size="sm" color="basic-grey"></ap-symbol> Share</button>
+                        <span class="fb-btn"><ap-symbol symbolId="ns-facebook_like" size="sm" color="basic-grey"></ap-symbol> Like</span>
+                        <span class="fb-btn"><ap-symbol symbolId="ns-facebook_comment" size="sm" color="basic-grey"></ap-symbol> Comment</span>
+                        <span class="fb-btn"><ap-symbol symbolId="ns-facebook_share" size="sm" color="basic-grey"></ap-symbol> Share</span>
                     </div>
                     @if (firstComment()) {
                         <div class="first-comment-preview">
@@ -64,10 +64,10 @@ import { ComposeStateService, Profile } from '../compose-state';
                         <span class="li-counts">14 comments · 6 reposts</span>
                     </div>
                     <div class="li-actions">
-                        <button class="li-btn"><ap-symbol symbolId="ns-linkedin_like" size="sm" color="basic-grey"></ap-symbol> Like</button>
-                        <button class="li-btn"><ap-symbol symbolId="ns-linkedin_comment" size="sm" color="basic-grey"></ap-symbol> Comment</button>
-                        <button class="li-btn"><ap-symbol symbolId="ns-linkedin_repost" size="sm" color="basic-grey"></ap-symbol> Repost</button>
-                        <button class="li-btn"><ap-symbol symbolId="ns-linkedin_share" size="sm" color="basic-grey"></ap-symbol> Send</button>
+                        <span class="li-btn"><ap-symbol symbolId="ns-linkedin_like" size="sm" color="basic-grey"></ap-symbol> Like</span>
+                        <span class="li-btn"><ap-symbol symbolId="ns-linkedin_comment" size="sm" color="basic-grey"></ap-symbol> Comment</span>
+                        <span class="li-btn"><ap-symbol symbolId="ns-linkedin_repost" size="sm" color="basic-grey"></ap-symbol> Repost</span>
+                        <span class="li-btn"><ap-symbol symbolId="ns-linkedin_share" size="sm" color="basic-grey"></ap-symbol> Send</span>
                     </div>
                 </div>
             }
@@ -138,7 +138,7 @@ import { ComposeStateService, Profile } from '../compose-state';
                 <div class="carousel" [class.ig]="ig">
                     <div class="carousel-track" [style.transform]="'translateX(-' + index() * 100 + '%)'">
                         @for (img of items; track img.id) {
-                            <div class="carousel-slide"><img [src]="img.url" alt="Post" /></div>
+                            <div class="carousel-slide"><img [src]="img.url" alt="" /></div>
                         }
                     </div>
                     @if (items.length > 1) {

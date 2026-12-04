@@ -24,7 +24,7 @@ import { PostEditorComponent } from './post-editor';
                 </ap-tabs>
                 <div class="draft-toggle-tab" [class.is-on]="state.isDraft()">
                     <span class="draft-toggle-label">Draft</span>
-                    <ap-toggle name="isDraft" [checked]="state.isDraft()" (change)="state.isDraft.set($event)"></ap-toggle>
+                    <ap-toggle name="isDraft" [checked]="state.isDraft()" (change)="typeof $event === 'boolean' && state.isDraft.set($event)"></ap-toggle>
                 </div>
             </div>
 
@@ -35,7 +35,6 @@ import { PostEditorComponent } from './post-editor';
                 <div class="section">
                     <div class="section-header">
                         <div class="section-title">
-                            <ap-symbol symbolId="star" size="xs" color="blood-orange"></ap-symbol>
                             <h4>Base post</h4>
                         </div>
                         <span class="section-hint">Shared across all unless customized</span>
@@ -108,7 +107,7 @@ import { PostEditorComponent } from './post-editor';
         .compose-panel {
             display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0;
             background: var(--ref-color-white);
-            border-right: 1px solid var(--sys-border-color-default);
+            border-right: 1px solid var(--ref-color-grey-20);
             overflow: hidden;
         }
         .compose-tabs {

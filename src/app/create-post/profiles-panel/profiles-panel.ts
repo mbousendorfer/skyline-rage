@@ -124,14 +124,14 @@ import { ComposeStateService, Profile, ProfileGroup } from '../compose-state';
             min-height: 0;
             width: 220px;
             min-width: 220px;
-            border-right: 1px solid var(--sys-border-color-default);
+            border-right: 1px solid var(--ref-color-grey-20);
             background: var(--ref-color-grey-bg);
             overflow: hidden;
         }
 
         .search-box {
             padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
-            border-bottom: 1px solid var(--sys-border-color-default);
+            border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0;
 
             ap-input-search { display: block; }
@@ -140,14 +140,14 @@ import { ComposeStateService, Profile, ProfileGroup } from '../compose-state';
 
         .profiles-tabs {
             display: block;
-            border-bottom: 1px solid var(--sys-border-color-default);
+            border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0;
             ::ng-deep .ap-tabs__content { display: none; }
         }
 
         .select-all {
             padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
-            border-bottom: 1px solid var(--sys-border-color-default);
+            border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0;
         }
 
@@ -207,7 +207,7 @@ import { ComposeStateService, Profile, ProfileGroup } from '../compose-state';
 
         .ungrouped-profiles {
             padding-top: var(--ref-spacing-xxxs);
-            border-top: 1px solid var(--sys-border-color-default);
+            border-top: 1px solid var(--ref-color-grey-20);
             margin-top: var(--ref-spacing-xxxs);
         }
 
@@ -220,13 +220,13 @@ import { ComposeStateService, Profile, ProfileGroup } from '../compose-state';
 
         .selected-summary {
             padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
-            border-top: 1px solid var(--sys-border-color-default);
+            border-top: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0;
         }
 
         .selected-count {
             font-size: var(--sys-text-style-caption-size);
-            color: var(--ref-color-electric-blue-100);
+            color: var(--sys-text-color-light);
             font-weight: var(--sys-text-style-caption-weight);
         }
 
