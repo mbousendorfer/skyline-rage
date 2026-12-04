@@ -20,7 +20,7 @@ import { cropStyle, ratioOf } from '../media-rules';
                     <div class="post-header">
                         <ap-avatar [username]="p.name" [size]="40"></ap-avatar>
                         <div class="post-meta">
-                            <div class="post-author">{{ p.name }}</div>
+                            <div class="post-author">{{ p.name }}@if (place(); as pl) { <span class="fb-place"> is at {{ pl }}</span> }</div>
                             <div class="post-date">@if (fbType() === 'reel') { Reels · } @else if (fbType() === 'story') { Story · }27 November at 13:37 · <ap-symbol symbolId="web" size="xs" color="basic-grey"></ap-symbol></div>
                         </div>
                         <ap-symbol class="net-more" symbolId="more" size="sm" color="basic-grey"></ap-symbol>
@@ -92,7 +92,7 @@ import { cropStyle, ratioOf } from '../media-rules';
                 <div class="ig-card">
                     <div class="ig-header">
                         <ap-avatar [username]="p.name" [size]="32"></ap-avatar>
-                        <span class="ig-author">{{ p.name }}</span>
+                        <span class="ig-author">{{ p.name }}@if (place(); as pl) { <span class="ig-place">{{ pl }}</span> }</span>
                         @if (igType === 'reel') { <span class="ig-kind">Reels</span> } @else if (igType === 'story') { <span class="ig-kind">Story</span> }
                         <ap-symbol class="net-more" symbolId="more" size="sm" color="basic-grey"></ap-symbol>
                     </div>
@@ -211,6 +211,7 @@ export class PostPreviewComponent {
 
     index = signal(0);
     showTags = signal(false);
+    place = computed(() => { const n = this.profile().network; return n === 'facebook' || n === 'instagram' ? this.state.placeFor(n, this.profile().id) : null; });
     private xOptions = computed(() => (this.profile().network === 'twitter' ? this.state.optionsFor('twitter', this.profile().id) : null));
     xThread = computed(() => { const o = this.xOptions(); return o?.thread ? o.threadItems.filter(t => t.trim()) : []; });
     /** X's "— with @a and n others" line, on photo posts only. */

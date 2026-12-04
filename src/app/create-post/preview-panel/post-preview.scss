@@ -135,6 +135,8 @@
 
 /* ── X (Twitter) — real look ── */
 .x-card { padding-bottom: 4px; }
+.fb-place { font-weight: 400; }
+.ig-place { display: block; font-size: 12px; font-weight: 400; line-height: 16px; }
 .x-tagged { display: flex; align-items: center; gap: 4px; padding: 0 14px 8px; font-size: 13px; color: var(--x-text-muted); }
 /* X joins a thread's Posts with a line under the avatar. */
 .x-thread-item { position: relative; margin-top: 0; }

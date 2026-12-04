@@ -146,7 +146,7 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 5.14 | LI : titre de document | absent (reporté : le proto n'accepte pas de PDF) | max 58, requis | Upload PDF accepté (LinkedIn seulement), champ « Document title », aperçu document. |
 | 5.15 | X : thread | fait (6d, texte seul) | « X (Twitter) thread », items « #2 Post »…, « Add new Post », 280 par item | Liste d'items éditables (texte, compteur), aperçu en fil. |
 | 5.16 | X : tag users | fait (6d) | photo seulement, max 10 | Réutilise la modale de tags (handles X). |
-| 5.17 | Location | factice | icône dans la barre d'outils, FB + IG | Popover « Location » : recherche dans une liste de lieux mockée par réseau ; affiché dans l'aperçu FB (cf. D8). |
+| 5.17 | Location | fait (6e) | icône dans la barre d'outils, FB + IG | Popover « Location » : recherche dans une liste de lieux mockée par réseau ; affiché dans l'aperçu FB (cf. D8). |
 | 5.18 | TikTok / YouTube | à moitié faits | — | **Retirés** (profils mock, options, signaux), conformément au brief. |
 | 5.19 | Hors liste du brief mais en prod (Album, Boost, Targeting, Audio on Reels, AI-generated content, X card…) | Boost, audience LI : factices ; X card : toggle sans effet | — | Selon **D9**. Le reste : non ajouté. |
 | **6. Aperçus + validation** | | | | |
@@ -516,3 +516,16 @@ le sélecteur avant son séparateur. Écart de densité voulu par rapport à la 
   un mode liste pour X (pas de position sur l'image), « You can tag up to 10 users » et l'avertissement prod sur
   les comptes non taggables. Aperçu : « @a », « @a and @b », « @a and n others » sous le média.
 - Écart : un item de fil n'a pas de média ni de mentions/chips (zone de texte simple).
+
+### Lot 6e — Location (2026-12-04)
+
+- Icône « Location » de la barre d'outils de l'éditeur (base et customisation), comme le popover `places` de la
+  prod : une ligne par réseau qui l'accepte (Facebook, Instagram), puis une recherche « Type to search » dans une
+  liste de lieux mockée. Le lieu choisi remplace le nom du réseau sur sa ligne, avec une corbeille.
+- Tooltips prod : « Add your location here », « Location tagged », « Locations are only available for Facebook
+  pages and Instagram » (icône désactivée sans FB ni IG).
+- Exclusions prod : pas de lieu avec une vidéo (« You can not set a Location on Facebook if a video is uploaded. »,
+  « Location is disabled on Instagram for video posts. »). Sur le post de base avec plusieurs profils Instagram non
+  customisés, Instagram est désactivé (« Instagram places must be set by profile… »).
+- Aperçu : Facebook « Page is at Lieu », Instagram le lieu sous le nom du compte.
+- X : la prod propose aussi X avec la géolocalisation activée ; hors périmètre ici.

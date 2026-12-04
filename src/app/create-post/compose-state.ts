@@ -44,7 +44,10 @@ export type PostType = 'post' | 'reel' | 'story';
 
 /** A Facebook Page invited to collaborate on a Reel (prod: 1 max, FACEBOOK_REEL_MAX_COLLABORATORS). */
 export type FacebookPage = { id: string; name: string };
-export interface FacebookOptions { postType: PostType; videoTitle: string; firstComment: boolean; firstCommentText: string; collaborators: FacebookPage[]; }
+export interface FacebookOptions { postType: PostType; videoTitle: string; firstComment: boolean; firstCommentText: string; collaborators: FacebookPage[]; place: string | null; }
+export type PlaceNetwork = 'facebook' | 'instagram';
+/** Places the location search finds (mocked). */
+export const PLACES = ['Station F, Paris', 'Agorapulse HQ, Paris', 'Le Marais, Paris', 'Canal Saint-Martin, Paris', 'Vieux-Port, Marseille', 'Place Bellecour, Lyon'];
 export interface InstagramOptions {
     postType: PostType; mobileNotif: boolean; shareToFeed: boolean; firstComment: boolean; firstCommentText: string;
     pulseLink: boolean; userTags: TaggedUser[]; collaborators: Collaborator[];
@@ -54,6 +57,7 @@ export interface InstagramOptions {
     pulseLinkUrl: string;
     /** Product tags on the first image (max 5, prod's per-picture limit). */
     productTags: TaggedUser[];
+    place: string | null;
 }
 export type PollDuration = 'ONE_DAY' | 'THREE_DAYS' | 'SEVEN_DAYS' | 'FOURTEEN_DAYS';
 export interface LinkedinOptions {
@@ -182,8 +186,8 @@ export class ComposeStateService {
 
     /** Base options, applied to every profile of a network unless it is customized. */
     networkOptions = signal<NetworkOptions>({
-        facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '', collaborators: [] },
-        instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [], mobileOwner: null, stickerLink: '', pulseLinkUrl: '', productTags: [] },
+        facebook: { postType: 'post', videoTitle: '', firstComment: false, firstCommentText: '', collaborators: [], place: null },
+        instagram: { postType: 'post', mobileNotif: false, shareToFeed: true, firstComment: false, firstCommentText: '', pulseLink: false, userTags: [], collaborators: [], mobileOwner: null, stickerLink: '', pulseLinkUrl: '', productTags: [], place: null },
         linkedin: { firstComment: false, firstCommentText: '', poll: false, pollQuestion: '', pollOptions: ['', ''], pollDuration: 'THREE_DAYS' },
         twitter: { card: false, thread: false, threadItems: [''], userTags: [] },
     });
@@ -408,6 +412,16 @@ export class ComposeStateService {
      * Instagram options as they apply, after prod's exclusions: mobile notification needs media; it turns off
      * first comment and PulseLink; a story has no first comment and no PulseLink; share to Feed is a Reel option.
      */
+    /** The location that will publish: none on a post with a video (prod disables it on both networks). */
+    placeFor(network: PlaceNetwork, profileId: string | null): string | null {
+        const media = profileId ? this.getDisplayMedia(profileId) : this.mediaItems();
+        return media.some(m => m.type === 'video') ? null : this.optionsFor(network, profileId).place;
+    }
+
+    setPlace(network: PlaceNetwork, profileId: string | null, place: string | null): void {
+        this.updateOptions(network, profileId, { place });
+    }
+
     instagramEffective(profileId: string | null) {
         const o = this.optionsFor('instagram', profileId);
         const type = this.postTypeFor('instagram', profileId);

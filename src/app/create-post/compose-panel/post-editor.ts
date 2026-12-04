@@ -1,5 +1,4 @@
 import { ButtonComponent } from '@agorapulse/ui-components/button';
-import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild, isDevMode } from '@angular/core';
@@ -9,13 +8,14 @@ import { AvatarComponent } from '@agorapulse/ui-components/avatar';
 import { EmojiPickerComponent } from './emoji-picker';
 import { CustomFieldPickerComponent } from './custom-field-picker';
 import { HashtagPickerComponent } from './hashtag-picker';
+import { LocationPickerComponent } from './location-picker';
 import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, setCaret, textToNodes } from './rich-text';
 
 /** Text editor shared by the base post and every customization: chip-aware text field, toolbar, per-network counters. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-post-editor',
-    imports: [AvatarComponent, EmojiPickerComponent, CustomFieldPickerComponent, HashtagPickerComponent, ButtonComponent, IconButtonComponent, TooltipDirective, SymbolComponent],
+    imports: [AvatarComponent, EmojiPickerComponent, LocationPickerComponent, CustomFieldPickerComponent, HashtagPickerComponent, ButtonComponent, TooltipDirective, SymbolComponent],
     template: `
         <div class="text-editor" [class.focused]="focused()">
             <!-- Contenteditable, not a textarea, so mentions and custom fields show as chips (DS .ap-tag). The text
@@ -48,10 +48,7 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
             <div class="editor-toolbar">
                 <div class="toolbar-icons">
                     <app-emoji-picker (pick)="insert($event)"></app-emoji-picker>
-                    <!-- Still dead: each wrapper carries its own tooltip. -->
-                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
-                        <ap-icon-button symbolId="pin" ariaLabel="Location" type="flat" [disabled]="true"></ap-icon-button>
-                    </span>
+                    <app-location-picker [networks]="networks()" [profileId]="profileId()"></app-location-picker>
                     <app-hashtag-picker (pick)="insert($event)"></app-hashtag-picker>
                     <app-custom-field-picker (pick)="insert($event)"></app-custom-field-picker>
                 </div>
