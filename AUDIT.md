@@ -251,6 +251,23 @@ Référence complétée par une capture de la beta (app.beta, 1440×900, lecture
 - Non repris : lien « Why is that? » (cible inconnue).
 - Bug DS repéré : `ap-avatar` avec réseau Instagram rend un symbole vide (`instagram-official` absent de ui-symbol 21.0.6).
 
+**2c fait** (colonne de profils, comme `composer-nav-accounts-selector` en prod) :
+- Le sélecteur fait main est remplacé par le `ap-nav-selector` du DS en mode multiple : titre « Social Profiles »,
+  bouton réduire, recherche « Search an account », groupes avec case à cocher et dossier, avatars à pastille réseau.
+  Textes EN de la prod.
+- `#contentHeader` comme en prod : bascule Profiles / Queues (`ap-segmented-control` à la place du mat-button-toggle
+  de la prod), puis « Select all ». Queues est désactivé (hors périmètre, comme D9b) ; le contrôle DS n'a pas de
+  tooltip par option.
+- Largeur 250px, celle du composant DS et de la beta (220px avant ; ce n'était pas une décision, juste la valeur du
+  premier commit). La colonne centrale garde son max de 640px.
+- Sous 1280px le sélecteur se réduit tout seul, comme en prod (pas de `forceExpanded`).
+- Retiré : le résumé « n profiles selected » (pas en prod).
+- Écart de version : la beta a un bouton filtre à côté de la recherche ; le `ap-nav-selector` 21.1.17 ne l'a pas,
+  donc pas de bouton fait main.
+- Le DS demande `es-toolkit` en peer dep : ajouté (`--legacy-peer-deps`, à cause d'un conflit ui-animations /
+  ui-theme qui existait déjà).
+- Le bug Instagram de `ap-avatar` se voit maintenant sur chaque profil Instagram de la colonne.
+
 ---
 
 ## 4. Lots

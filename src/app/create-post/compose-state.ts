@@ -13,7 +13,6 @@ export interface Profile {
 export interface ProfileGroup {
     id: string;
     name: string;
-    expanded: boolean;
     profiles: Profile[];
 }
 
@@ -227,7 +226,6 @@ export class ComposeStateService {
         {
             id: 'g1',
             name: 'Group name',
-            expanded: true,
             profiles: [
                 { id: 'ap-fb', name: 'Agorapulse Facebook', network: 'facebook', checked: true },
                 { id: 'ap-x', name: 'Agorapulse X', network: 'twitter', checked: true },
@@ -238,7 +236,6 @@ export class ComposeStateService {
         {
             id: 'g2',
             name: 'Group name',
-            expanded: false,
             profiles: [
                 { id: 'g2-fb', name: 'Brand Facebook', network: 'facebook', checked: false },
                 { id: 'g2-ig', name: 'Brand Instagram', network: 'instagram', checked: false },
@@ -247,7 +244,6 @@ export class ComposeStateService {
         {
             id: 'g3',
             name: 'Group name',
-            expanded: false,
             profiles: [
                 { id: 'g3-li', name: 'Corp LinkedIn', network: 'linkedin', checked: false },
                 { id: 'g3-x', name: 'Corp X', network: 'twitter', checked: false },
@@ -343,11 +339,6 @@ export class ComposeStateService {
     }
 
     // ── Profile mutations ────────────────────────────────────────────────────
-    toggleGroup(groupId: string): void {
-        this.groups.update(groups =>
-            groups.map(g => (g.id === groupId ? { ...g, expanded: !g.expanded } : g))
-        );
-    }
 
     // ap-checkbox's (change) also receives the bubbling native Event: ignore anything but a boolean.
     toggleProfile(profileId: string, checked: boolean): void {
@@ -361,6 +352,16 @@ export class ComposeStateService {
         this.ungroupedProfiles.update(profiles =>
             profiles.map(p => (p.id === profileId ? { ...p, checked } : p))
         );
+    }
+
+    /** ap-nav-selector's selection. A no-op when the checked set is unchanged, so the DS echo can't loop. */
+    setSelected(ids: string[]): void {
+        const next = new Set(ids);
+        const current = this.selectedProfiles().map(p => p.id);
+        if (current.length === next.size && current.every(id => next.has(id))) return;
+        const mark = (p: Profile) => (p.checked === next.has(p.id) ? p : { ...p, checked: next.has(p.id) });
+        this.groups.update(groups => groups.map(g => ({ ...g, profiles: g.profiles.map(mark) })));
+        this.ungroupedProfiles.update(profiles => profiles.map(mark));
     }
 
     toggleAll(checked: boolean): void {
