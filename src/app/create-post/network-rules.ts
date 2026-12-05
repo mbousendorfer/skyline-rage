@@ -17,9 +17,9 @@ export interface NetworkRule {
 }
 
 export const NETWORK_RULES: Record<Network, NetworkRule> = {
-    facebook:  { label: 'Facebook',    symbol: 'facebook',   color: 'facebook',  tint: 'var(--ref-color-facebook-10)',  captionMax: 10000 },
-    instagram: { label: 'Instagram',   symbol: 'instagram',  color: 'instagram', tint: 'var(--ref-color-instagram-10)', captionMax: 2200 },
-    linkedin:  { label: 'LinkedIn',    symbol: 'linkedin',   color: 'linkedin',  tint: 'var(--ref-color-linkedin-10)',  captionMax: 3000 },
+    facebook:  { label: 'Facebook',    symbol: 'facebook-official',   color: 'facebook',  tint: 'var(--ref-color-facebook-10)',  captionMax: 10000 },
+    instagram: { label: 'Instagram',   symbol: 'instagram-official',  color: 'instagram', tint: 'var(--ref-color-instagram-10)', captionMax: 2200 },
+    linkedin:  { label: 'LinkedIn',    symbol: 'linkedin-official',   color: 'linkedin',  tint: 'var(--ref-color-linkedin-10)',  captionMax: 3000 },
     twitter:   { label: 'X (Twitter)', symbol: 'x-official', color: 'twitter',   tint: 'var(--ref-color-twitter-10)',   captionMax: 280 },
 };
 

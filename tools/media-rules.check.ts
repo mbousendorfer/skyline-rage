@@ -1,6 +1,6 @@
 // Self-check of the media rules. Run: node --experimental-strip-types tools/media-rules.check.ts
 import assert from 'node:assert/strict';
-import { cropSize, formatRatio, mediaIssues } from '../src/app/create-post/media-rules.ts';
+import { cropFromRect, cropRect, cropSize, cropStyle, formatRatio, isNoCrop, mediaCountLine, mediaIssues, ratioOf, moveCrop, zoomCrop } from '../src/app/create-post/media-rules.ts';
 
 let id = 0;
 const img = (width: number, height: number, extra = {}) => ({ id: ++id, url: '', type: 'image' as const, width, height, ...extra });
@@ -36,6 +36,7 @@ assert.deepEqual(kinds(mediaIssues('twitter', [img(800, 800, { mime: 'image/webp
 assert.deepEqual(mediaIssues('twitter', [...five, img(10, 10, { upload: { progress: 40 } })]).length, 1);
 
 assert.equal(formatRatio(1.91), '1.91:1');
+assert.equal(formatRatio(5 / 4), '5:4'); // a rotated 4:5 portrait
 assert.equal(formatRatio(1080 / 1920), '9:16');
 assert.equal(formatRatio(1.5), '1.5:1');
 // Crop: a 3000x1000 image cropped to 4:5 keeps the full height; zoom shrinks the output; a 4:5 crop fixes Instagram's ratio.
@@ -46,4 +47,40 @@ assert.deepEqual(kinds(mediaIssues('instagram', [img(3000, 1000, { crop: { ratio
 // Instagram requires a media, but not while the first one is still uploading.
 assert.deepEqual(kinds(mediaIssues('instagram', [])), ['MEDIA_REQUIRED']);
 assert.deepEqual(kinds(mediaIssues('instagram', [img(1080, 1350, { upload: { progress: 10 } })])), []);
+// Tray status line: the strictest capped network; nothing for mixed or uncapped media.
+assert.equal(mediaCountLine(['facebook', 'twitter', 'instagram'], 3, 0), '3 of 4 for X (Twitter)');
+assert.equal(mediaCountLine(['instagram', 'linkedin'], 0, 1), '1 of 1 for LinkedIn');
+assert.equal(mediaCountLine(['facebook'], 5, 0), '');
+assert.equal(mediaCountLine(['twitter'], 1, 1), '');
+
+// Rotation: a quarter turn swaps the sides, for the published ratio and the crop geometry.
+const portrait = img(1000, 2000);
+assert.equal(ratioOf({ ...portrait, crop: { ratio: null, x: 50, y: 50, zoom: 1, rotate: 90 } }), 2);
+assert.equal(ratioOf({ ...portrait, crop: { ratio: 1.91, x: 50, y: 50, zoom: 1, rotate: 90 } }), 1.91);
+assert.equal(ratioOf({ ...portrait, crop: { ratio: null, x: 50, y: 50, zoom: 1, rotate: 180 } }), 0.5);
+assert.deepEqual(cropSize(1000, 2000, { ratio: 1, x: 50, y: 50, zoom: 1, rotate: 90 }), { width: 1000, height: 1000 });
+// A rotated landscape now fits Instagram's range: 3000x1000 turned is 1:3, still too narrow; cropped 4:5 it passes.
+assert.deepEqual(kinds(mediaIssues('instagram', [img(3000, 1000, { crop: { ratio: 0.8, x: 50, y: 50, zoom: 1, rotate: 90 } })])), []);
+// The frame sits in the slack: x 0 = left edge, 100 = right edge; zoom shrinks it about that spot.
+assert.deepEqual(cropRect(2000, 1000, { ratio: 1, x: 0, y: 50, zoom: 1 }), { left: 0, top: 0, width: 1000, height: 1000, imageW: 2000, imageH: 1000 });
+assert.equal(cropRect(2000, 1000, { ratio: 1, x: 100, y: 50, zoom: 2 }).left, 1500);
+// cropFromRect inverts cropRect.
+const c0 = { ratio: 4 / 5, x: 30, y: 70, zoom: 1.6, rotate: 270 as const, flipX: true };
+const k0 = cropRect(4000, 3000, c0);
+const back = cropFromRect(4000, 3000, c0, k0.left, k0.top, k0.width);
+for (const key of ['x', 'y', 'zoom'] as const) assert.ok(Math.abs(back[key] - c0[key]) < 1e-9, key);
+assert.equal(cropFromRect(4000, 3000, c0, 0, 0, 10).zoom, 4); // clamped to ×4
+// CSS: no crop fills the frame; a centred 1:1 crop of a 2:1 image is twice the frame's width.
+assert.deepEqual([cropStyle(img(800, 600)).width, cropStyle(img(800, 600)).left], ['100%', '50%']);
+assert.equal(cropStyle(img(2000, 1000, { crop: { ratio: 1, x: 50, y: 50, zoom: 1 } })).width, '200%');
+assert.ok(cropStyle(img(2000, 1000, { crop: { ratio: null, x: 50, y: 50, zoom: 1, rotate: 90, flipY: true } })).transform.includes('scale(1, -1) rotate(90deg)'));
+// Move and zoom keep the other side fixed: zoom about the centre, move clamped to the image.
+const z = zoomCrop(2000, 1000, { ratio: 1, x: 50, y: 50, zoom: 1 }, 2);
+assert.deepEqual([z.zoom, Math.round(z.x), Math.round(z.y)], [2, 50, 50]);
+assert.equal(moveCrop(2000, 1000, { ratio: 1, x: 50, y: 50, zoom: 1 }, 5000, 0).x, 100);
+assert.equal(Math.round(moveCrop(2000, 1000, { ratio: 1, x: 50, y: 50, zoom: 1 }, -250, 0).x), 25);
+// A rotate-only edit is still an edit.
+assert.ok(isNoCrop({ ratio: null, x: 50, y: 50, zoom: 1 }));
+assert.ok(!isNoCrop({ ratio: null, x: 50, y: 50, zoom: 1, rotate: 90 }));
+assert.ok(!isNoCrop({ ratio: null, x: 50, y: 50, zoom: 1, flipX: true }));
 console.log('media-rules: all checks passed');

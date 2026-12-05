@@ -18,10 +18,9 @@ import { ComposeStateService } from '../compose-state';
             [apSelectionDropdownTrigger]="dropdown"
             [apTooltip]="tooltip()" apTooltipPosition="bottom" [apTooltipShowDelay]="200"></ap-icon-button>
         <ap-selection-dropdown #dropdown
-            title="Apply labels"
+            [i18n]="{ title: 'Apply labels', footerButton: createText() }"
             [items]="items()"
             [(searchTerm)]="search"
-            [footerButtonText]="createText()"
             footerButtonSymbolId="plus"
             (selectionChange)="select($event)"
             (footerButtonClick)="create()"></ap-selection-dropdown>
@@ -51,7 +50,7 @@ export class LabelsSelectComponent {
         const applied = new Set(this.state.postLabelIds());
         const ruleOf = new Map(this.state.labelRules().flatMap(r => r.labelIds.map(id => [id, r.name] as const)));
         const item = (id: string, name: string, groupLabel: string): SelectionDropdownItem =>
-            ({ htmlId: `label-${id}`, text: name, selected: applied.has(id), groupLabel });
+            ({ htmlId: `label-${id}`, selected: applied.has(id), i18n: { label: name, group: groupLabel } });
         const inRules = this.state.labelRules().flatMap(r =>
             r.labelIds.map(id => item(id, this.state.labels().find(l => l.id === id)?.name ?? id, `Required - ${r.name}`)));
         const others = this.state.labels().filter(l => !ruleOf.has(l.id)).map(l => item(l.id, l.name, 'Labels'));

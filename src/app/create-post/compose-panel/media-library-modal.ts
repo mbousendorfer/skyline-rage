@@ -5,9 +5,11 @@ import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MediaItem } from '../compose-state';
+import { MediaViewComponent } from '../media-view';
 
 const photo = (id: string, name: string, width: number, height: number): Omit<MediaItem, 'id'> => ({
-    url: `https://images.unsplash.com/photo-${id}?w=${Math.round(width / 4)}&h=${Math.round(height / 4)}&fit=crop`,
+    // Big enough for the editor stage (≤ 1600px on the long side), the aspect ratio of the declared size.
+    url: `https://images.unsplash.com/photo-${id}?w=${Math.round(width * Math.min(1, 1600 / Math.max(width, height)))}&h=${Math.round(height * Math.min(1, 1600 / Math.max(width, height)))}&fit=crop`,
     name, mime: 'image/jpeg', width, height, type: 'image',
 });
 
@@ -24,13 +26,20 @@ export const LIBRARY_ASSETS: Omit<MediaItem, 'id'>[] = [
     photo('1555041469-a586c61ea9bc', 'sofa-detail.jpg', 1080, 1440),
     photo('1567538096630-e0c55bd6374c', 'reading-corner.jpg', 1600, 900),
     photo('1556909114-f6e7ad7d3136', 'kitchen-banner.jpg', 2000, 1000),
+    // One image per AI notice variant of the prod cropper (cropper.modal.ai-notice.*).
+    { ...photo('1618220179428-22790b461013', 'ai-living-room.jpg', 1080, 1350), aiMetadata: 'label-kept' },
+    { ...photo('1600210492486-724fe5c67fb0', 'ai-bedroom-c2pa.jpg', 1600, 1200), aiMetadata: 'c2pa-removed-label-kept' },
+    { ...photo('1600585154340-be6161a56a0c', 'c2pa-exterior.jpg', 2400, 1600), aiMetadata: 'c2pa-removed' },
+    // A playable video (same origin, so frames can be drawn) and one the browser can't read.
+    { url: 'media/showroom-tour.mp4', name: 'showroom-tour.mp4', mime: 'video/mp4', width: 1280, height: 720, durationSec: 16, sizeBytes: 752535, type: 'video' },
+    { url: 'media/unreadable.mp4', name: 'interview.hevc.mp4', mime: 'video/mp4', width: 1920, height: 1080, durationSec: 42, sizeBytes: 200000, type: 'video' },
 ];
 
 /** "Upload from Library" stub: picks mock assets, returns them to the media section. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-library-modal',
-    imports: [ModalComponent, ButtonComponent, CheckboxComponent],
+    imports: [ModalComponent, ButtonComponent, CheckboxComponent, MediaViewComponent],
     template: `
         <ng-template #headerTemplate>
             <h2 class="lib-title">Library</h2>
@@ -41,11 +50,11 @@ export const LIBRARY_ASSETS: Omit<MediaItem, 'id'>[] = [
             <div class="lib-grid">
                 @for (a of assets; track $index) {
                     <label class="lib-tile" [class.selected]="picked().has($index)">
-                        <img [src]="a.url" alt="" />
+                        <app-media-view class="lib-media" [item]="$any(a)" altText=""></app-media-view>
                         <span class="lib-check">
                             <ap-checkbox [name]="'lib-' + $index" [checked]="picked().has($index)" [aria-label]="a.name" (change)="toggle($index, $event)"></ap-checkbox>
                         </span>
-                        <span class="lib-meta">{{ a.width }}×{{ a.height }}</span>
+                        <span class="lib-meta">{{ a.type === 'video' ? 'Video' : a.aiMetadata ? 'AI' : '' }} {{ a.width }}×{{ a.height }}</span>
                     </label>
                 }
             </div>
@@ -73,7 +82,7 @@ export const LIBRARY_ASSETS: Omit<MediaItem, 'id'>[] = [
             position: relative; display: block; width: 120px; height: 120px; cursor: pointer;
             border: 2px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md); overflow: hidden;
             &:hover, &.selected { border-color: var(--ref-color-electric-blue-100); }
-            img { width: 100%; height: 100%; object-fit: cover; display: block; }
+            .lib-media { width: 100%; height: 100%; }
         }
         .lib-check { position: absolute; top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); }
         .lib-meta {

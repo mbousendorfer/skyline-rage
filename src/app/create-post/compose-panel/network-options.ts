@@ -379,8 +379,8 @@ export class NetworkOptionsComponent {
     });
     ownerName = computed(() => MOBILE_OWNERS.find(m => m.id === this.ig().mobileOwner)?.name ?? 'Select a Mobile Owner');
     ownerItems = computed<ActionDropdownItem[]>(() => MOBILE_OWNERS.map(m => ({
-        name: m.id, label: m.name, disabled: m.disabled,
-        itemTooltipText: m.disabled ? 'Please connect first to your Agorapulse mobile app' : undefined,
+        name: m.id, disabled: m.disabled,
+        i18n: { label: m.name, tooltip: m.disabled ? 'Please connect first to your Agorapulse mobile app' : undefined },
     })));
 
     /** Turning the notification on picks the first owner on the mobile app, so the post is never left without one. */
@@ -417,7 +417,7 @@ export class NetworkOptionsComponent {
             .afterClosed().subscribe(result => { if (result) this.state.updateOptions('twitter', pid, { userTags: result }); });
     }
     readonly pollLimits = LINKEDIN_POLL;
-    readonly durationItems: ActionDropdownItem[] = POLL_DURATIONS.map(d => ({ name: d.id, label: d.label }));
+    readonly durationItems: ActionDropdownItem[] = POLL_DURATIONS.map(d => ({ name: d.id, i18n: { label: d.label } }));
     pollDurationLabel = computed(() => POLL_DURATIONS.find(d => d.id === this.li().pollDuration)!.label);
     /** Prod: no poll once the post has media (an existing poll can still be turned off). */
     pollBlocked = computed(() => !this.li().poll && (this.profileId() ? this.state.getDisplayMedia(this.profileId()!) : this.state.mediaItems()).length > 0);
@@ -432,13 +432,13 @@ export class NetworkOptionsComponent {
         return several ? 'Multiple Instagram accounts selected, you need to customize posts to be able to tag products' : this.tagDisabledReason();
     });
     readonly tagMenuItems: ActionDropdownItem[] = [
-        { name: 'edit', label: 'Edit tagging', startSymbolId: 'pen' },
-        { name: 'remove', label: 'Remove all', startSymbolId: 'trash', redModeEnabled: true },
+        { name: 'edit', startSymbolId: 'pen', i18n: { label: 'Edit tagging' } },
+        { name: 'remove', startSymbolId: 'trash', redModeEnabled: true, i18n: { label: 'Remove all' } },
     ];
 
     readonly collabMenuItems: ActionDropdownItem[] = [
-        { name: 'edit', label: 'Edit collaborators', startSymbolId: 'pen' },
-        { name: 'remove', label: 'Remove all collaborators', startSymbolId: 'trash', redModeEnabled: true },
+        { name: 'edit', startSymbolId: 'pen', i18n: { label: 'Edit collaborators' } },
+        { name: 'remove', startSymbolId: 'trash', redModeEnabled: true, i18n: { label: 'Remove all collaborators' } },
     ];
 
 
@@ -471,7 +471,7 @@ export class NetworkOptionsComponent {
             mode,
             imageUrl: img?.url ?? null,
             ratio: img ? ratioOf(img) : 1,
-            imgStyle: cropStyle(img?.crop),
+            imgStyle: img ? cropStyle(img) : {},
             tags: this.ig()[key],
             max: mode === 'users' ? INSTAGRAM.maxUserTags : INSTAGRAM.maxProductTags,
         };

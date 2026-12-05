@@ -93,8 +93,8 @@ export class SchedulingListComponent {
         return n === 1 ? this.data.profiles.find(p => p.id === r.profileIds[0])!.name : `${n} profiles`;
     }
     whoItems = (r: Row): SelectionDropdownItem[] => this.data.profiles.map(p => ({
-        htmlId: p.id, text: p.name, network: p.network, badgeText: zoneOf(p).replace(/^\([^)]*\)\s*/, ''), selected: r.profileIds.includes(p.id),
-        disabled: this.xLocked(p, r), disabledTooltip: TWITTER_ONE_DATE,
+        htmlId: p.id, network: p.network, selected: r.profileIds.includes(p.id), disabled: this.xLocked(p, r),
+        i18n: { label: p.name, badge: zoneOf(p).replace(/^\([^)]*\)\s*/, ''), disabledTooltip: TWITTER_ONE_DATE },
     }));
     /** Three times per network of the row; the first is the most active hour; past ones are disabled. */
     bestItems(r: Row): ActionDropdownItem[] {
@@ -102,8 +102,8 @@ export class SchedulingListComponent {
         return networks.flatMap(n => BEST_TIMES[n].map((slot, i) => {
             const past = at(r.t, slot) < this.now();
             return {
-                name: slot, label: timeLabel(slot), description: networks.length > 1 ? NETWORK_LABEL[n] : undefined,
-                badgeLabel: i === 0 ? 'Most active hour' : undefined, disabled: past, itemTooltipText: past ? TIME_IN_PAST : undefined, dividerEnabled: i === 0 && n !== networks[0],
+                name: slot, disabled: past, dividerEnabled: i === 0 && n !== networks[0],
+                i18n: { label: timeLabel(slot), description: networks.length > 1 ? NETWORK_LABEL[n] : undefined, badge: i === 0 ? 'Most active hour' : undefined, tooltip: past ? TIME_IN_PAST : undefined },
             };
         }));
     }

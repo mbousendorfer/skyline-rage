@@ -2,7 +2,7 @@ import { SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thre
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { captionLength, Network, NETWORK_RULES, NETWORKS } from './network-rules';
 import type { TaggedUser } from './compose-panel/tag-modal.component';
-import { MediaCrop, mediaIssues } from './media-rules';
+import { AiMetadata, MediaCrop, mediaIssues, MediaThumbnail } from './media-rules';
 
 /** features-by-service: facebook.videoTitleMaxLength. */
 export const FACEBOOK_VIDEO_TITLE_MAX = 200;
@@ -149,6 +149,10 @@ export interface MediaItem {
     durationSec?: number;
     alt?: string;
     crop?: MediaCrop;
+    /** Video only: the thumbnail chosen in the editor; none = the network picks one. */
+    thumbnail?: MediaThumbnail;
+    /** AI markers read from the file (prod inspects XMP / C2PA; mocks carry it). Drives the cropper notice. */
+    aiMetadata?: AiMetadata;
     /** Present while the (simulated) upload runs; removed when done. */
     upload?: { progress: number };
 }
@@ -163,7 +167,7 @@ export class ComposeStateService {
      * "Are you sure?" without reading it.
      */
     private offerUndo(message: string, restore: () => void): void {
-        this.snackbars.add({ snackbarText: message, snackbarType: 0, actionName: 'Undo', callback: restore }, 8000);
+        this.snackbars.add({ i18n: { message, action: 'Undo' }, snackbarType: 0, callback: restore }, 8000);
     }
 
     private nameOf(profileId: string): string {
@@ -172,7 +176,7 @@ export class ComposeStateService {
 
     // ── Media ────────────────────────────────────────────────────────────────
     mediaItems = signal<MediaItem[]>([
-        { id: 1, url: 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=320&h=180&fit=crop', width: 4208, height: 2370, type: 'image' },
+        { id: 1, url: 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=1600&h=901&fit=crop', width: 4208, height: 2370, type: 'image' },
     ]);
 
     hasMedia = computed(() => this.mediaItems().length > 0);
@@ -318,11 +322,11 @@ export class ComposeStateService {
 
     // ── Media lot (MEDIA.md): target = null for the base, else a profile id ──
     /** Media rules of one profile, on its effective media and format. Read by buildValidations and the thumbnails. */
-    mediaIssuesFor(profileId: string) {
+    mediaIssuesFor(profileId: string, items: MediaItem[] = this.getDisplayMedia(profileId)) {
         const n = this.profileNetwork(profileId);
         const o = this.optionsFor(n, profileId) as Partial<InstagramOptions>;
         const mobileNotif = n === 'instagram' ? this.instagramEffective(profileId).mobileNotif : o.mobileNotif;
-        return mediaIssues(n, this.getDisplayMedia(profileId), { postType: this.postTypeFor(n, profileId), mobileNotif });
+        return mediaIssues(n, items, { postType: this.postTypeFor(n, profileId), mobileNotif });
     }
 
     mediaOf(target: string | null): MediaItem[] {
