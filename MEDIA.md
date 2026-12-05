@@ -324,7 +324,8 @@ ligne, rempli = une rangée de vignettes) et **facile** (chaque geste à un clic
 | Zone | Avant (v1) | Après (v2) | Cible |
 |---|---|---|---|
 | Base, aucun média | 245 px | **36 px** | ≤ 40 |
-| Base, 1 à 8 médias | 219 px | **96 px** avec un bouton Fix ou « Use base media », 78 px sans | ≤ 96 |
+| Base, 1 à 7 médias (une rangée à 1440) | 219 px | **96 px** avec un bouton Fix ou « Use base media », 78 px sans | ≤ 96 |
+| Base, 8 médias et plus | — | 142 px : la bande passe à la ligne (8 vignettes + la tuile Ajouter = 568 px pour une colonne de 562 px), jamais de défilement horizontal | ≤ 96 dépassé, assumé |
 | Profil qui hérite | 53 px | **52 px** (36 + padding de la carte) | ≤ 52 |
 | Profil personnalisé, rempli | 282 px | **112 px** (bande 96 + padding 16) | — |
 | Alt text sur 4 images | 4 × (menu au survol → modale → Save) | **4 × (clic sur « +ALT » → taper)**, vérifié au vrai clavier | — |
@@ -354,6 +355,15 @@ ligne, rempli = une rangée de vignettes) et **facile** (chaque geste à un clic
   « … isn't in the recommended ratio for … » + Fix ; autres règles → titre prod verbatim, réseaux groupés
   (« Facebook, LinkedIn, X (Twitter): Mixed media aren't allowed »), « (+n more) ».
 - Durée vidéo au format existant (`formatDuration` : « 1.9 s », « 3:00 »).
+- **Pendant un upload**, une vignette ne s'ouvre pas (souris comme clavier) : supprimer un média à moitié envoyé puis
+  l'annuler ramènerait un média bloqué en upload.
+- **Coller du texte avec des fichiers** (copie depuis Excel ou Word, qui joint une image des cellules) : l'éditeur prend le
+  texte, la bande n'ajoute rien. Un fichier ou une capture seuls s'ajoutent.
+- **Aucun profil sélectionné** : le panneau s'ouvre, champ alt et ratios verrouillés (« Select a social profile first »),
+  pas de compteur (aucune limite à afficher).
+- **Tags Instagram** : ratios et « Adjust crop » désactivés, infobulle prod « You cannot crop an image while it has tags ».
+- Le ratio actif est annoncé par son nom accessible (« 4:5, selected ») : `ap-button` ne transmet pas `aria-pressed` au
+  bouton interne.
 
 ### Wording nouveau, à valider (pas de clé prod)
 

@@ -235,12 +235,14 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                                           placeholder="Describe the image for people who use screen readers"
                                           (input)="setAlt(m, $any($event.target).value)"></textarea>
                             </div>
+                            @if (altMax(); as max) {
                             <span class="caption counter">
-                                {{ (m.alt ?? '').length }} / {{ altMax() }} characters
+                                {{ (m.alt ?? '').length }} / {{ max }} characters
                                 @if (mixedLimits()) {
                                     <span [apTooltip]="minLimitText()" apTooltipPosition="top" tabindex="0" [attr.aria-label]="minLimitText()"><app-severity-icon type="info"></app-severity-icon></span>
                                 }
                             </span>
+                            }
                         </div>
                         <!-- Common crop in one click: the selected networks' presets + Original, centred (Q4). -->
                         <div class="panel-field">
@@ -248,7 +250,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                             <div class="ratios" role="group" [attr.aria-labelledby]="ratioId()" [apTooltip]="cropLock()" [apTooltipDisabled]="!cropLock()" apTooltipPosition="top">
                                 @for (r of ratioOptions(m); track r.text) {
                                     <ap-button [config]="{ style: 'stroked', color: r.active ? 'blue' : 'grey' }" [disabled]="!!cropLock()"
-                                               [attr.aria-pressed]="r.active" [attr.title]="r.title" (click)="setRatio(m, r.ratio)">{{ r.text }}</ap-button>
+                                               [ariaLabel]="r.text + (r.active ? ', selected' : '')" [attr.title]="r.title" (click)="setRatio(m, r.ratio)">{{ r.text }}</ap-button>
                                 }
                             </div>
                         </div>
@@ -547,7 +549,8 @@ export class MediaSectionComponent {
     });
     cropLock = computed(() => this.editLock() || (this.tagged() ? 'You cannot crop an image while it has tags' : ''));
 
-    altMax = computed(() => Math.min(...this.networks().map(n => ALT_TEXT_MAX[n])));
+    // No profile selected: no limit to show (the field is locked by editLock anyway).
+    altMax = computed(() => (this.networks().length ? Math.min(...this.networks().map(n => ALT_TEXT_MAX[n])) : null));
     mixedLimits = computed(() => new Set(this.networks().map(n => ALT_TEXT_MAX[n])).size > 1);
     // Prod wording (publishing-composer), with the network that sets the limit.
     minLimitText = computed(() => {
@@ -594,6 +597,8 @@ export class MediaSectionComponent {
 
     onThumbClick(e: MouseEvent, item: MediaItem): void {
         if (this.dragged) { this.dragged = false; return; }
+        // Same rule as the keyboard: no panel while an upload runs (deleting a half-uploaded item would let Undo bring it back stuck).
+        if (this.uploading()) return;
         if ((e.target as Element).closest('ap-close-button, .mark.issue button')) return;
         this.openPanel(item, e.currentTarget as HTMLElement);
     }
@@ -807,6 +812,8 @@ export class MediaSectionComponent {
      */
     @HostListener('document:paste', ['$event'])
     onPaste(e: ClipboardEvent): void {
+        // Text with files (a copy from Excel or Word ships a picture of the cells too): the editor takes the text, no upload.
+        if (e.clipboardData?.getData('text/plain').trim()) return;
         const files = Array.from(e.clipboardData?.files ?? []);
         const from = e.target as Element | null;
         if (!files.length || !from?.closest?.('app-compose-panel')) return;
