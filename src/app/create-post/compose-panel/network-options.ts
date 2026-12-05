@@ -471,7 +471,7 @@ export class NetworkOptionsComponent {
             mode,
             imageUrl: img?.url ?? null,
             ratio: img ? ratioOf(img) : 1,
-            imgStyle: cropStyle(img?.crop),
+            imgStyle: img ? cropStyle(img) : {},
             tags: this.ig()[key],
             max: mode === 'users' ? INSTAGRAM.maxUserTags : INSTAGRAM.maxProductTags,
         };

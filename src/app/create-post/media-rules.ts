@@ -13,13 +13,51 @@ import type { Network } from './network-rules';
  * `node --experimental-strip-types tools/media-rules.check.ts` to check them.
  */
 
-/** Non-destructive crop. `ratio` null = original frame; x / y = focal point in %; zoom ≥ 1. */
+/**
+ * Non-destructive crop. `ratio` null = original frame; x / y = where the frame sits in the slack, in %;
+ * zoom ≥ 1 shrinks the frame from the largest one that fits (×4 at most). `rotate` and the flips apply to the
+ * image first: the frame, x and y live in the rotated and flipped image, as the user sees it.
+ */
 export interface MediaCrop {
     ratio: number | null;
     x: number;
     y: number;
     zoom: number;
+    rotate?: Rotation;
+    flipX?: boolean;
+    flipY?: boolean;
 }
+export type Rotation = 0 | 90 | 180 | 270;
+
+export const ZOOM_MAX = 4;
+export const NO_CROP: MediaCrop = { ratio: null, x: 50, y: 50, zoom: 1, rotate: 0, flipX: false, flipY: false };
+
+/** True when the crop changes nothing: Save stores no crop then. */
+export function isNoCrop(c?: MediaCrop): boolean {
+    return !c || (c.ratio == null && c.zoom === 1 && c.x === 50 && c.y === 50 && !c.rotate && !c.flipX && !c.flipY);
+}
+
+/** Video thumbnail (prod video-thumbnail-picker): a generated frame, a frame the user picked, or an upload. */
+export interface MediaThumbnail {
+    kind: 'predefined' | 'picked' | 'uploaded';
+    url: string;
+    /** Position in the video, in seconds (none for an upload). */
+    offsetSec?: number;
+}
+
+/**
+ * AI markers found in an image (prod reads XMP / C2PA; the proto's mocks carry the result). Keys are the
+ * prod notice variants of `cropper.modal.ai-notice.*`, with their infobox type and wording.
+ */
+export type AiMetadata = 'label-kept' | 'c2pa-removed-label-kept' | 'c2pa-removed';
+export const AI_NOTICES: Record<AiMetadata, { type: 'info' | 'warning'; text: string }> = {
+    'label-kept': { type: 'info', text: 'This image is marked as AI-generated. The cropped image keeps this label.' },
+    'c2pa-removed-label-kept': { type: 'warning', text: 'Cropping removes Content Credentials (C2PA). The AI label is kept.' },
+    'c2pa-removed': {
+        type: 'warning',
+        text: 'Cropping removes Content Credentials (C2PA), so networks may no longer label this image as AI-generated. Declare it in the composer if it is.',
+    },
+};
 
 export interface MediaIssue {
     kind: string;
@@ -44,7 +82,7 @@ const GB = 1024 * MB;
 
 const NAMED_RATIOS: [number, string][] = [
     [9 / 16, '9:16'], [1 / 4, '1:4'], [1 / 3, '1:3'], [4 / 5, '4:5'], [3 / 4, '3:4'], [1, '1:1'],
-    [4 / 3, '4:3'], [1.67, '1.67:1'], [16 / 9, '16:9'], [1.91, '1.91:1'], [2, '2:1'], [3, '3:1'], [4, '4:1'],
+    [5 / 4, '5:4'], [4 / 3, '4:3'], [1.67, '1.67:1'], [16 / 9, '16:9'], [1.91, '1.91:1'], [2, '2:1'], [3, '3:1'], [4, '4:1'],
 ];
 
 export const isVideo = (m: MediaItem) => m.type === 'video';
@@ -56,27 +94,75 @@ export function extOf(m: MediaItem): string {
 }
 const isGif = (m: MediaItem) => extOf(m) === 'gif';
 
-/** Ratio as published: the crop's when there is one. */
-export const ratioOf = (m: MediaItem) => m.crop?.ratio ?? m.width / m.height;
+const quarterTurn = (c?: MediaCrop) => c?.rotate === 90 || c?.rotate === 270;
+/** Ratio as published: the crop's when there is one; a quarter turn swaps the original's sides. */
+export const ratioOf = (m: MediaItem) => m.crop?.ratio ?? (quarterTurn(m.crop) ? m.height / m.width : m.width / m.height);
 /** Prod compares ratios rounded to 2 decimals. */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
+/** A crop as a rectangle in px of the rotated image (`imageW` × `imageH`), plus that image's size. */
+export interface CropRect { left: number; top: number; width: number; height: number; imageW: number; imageH: number }
+
+/** The one geometry of the crop: the editor stages, the output size and the CSS all derive from it. */
+export function cropRect(width: number, height: number, c: MediaCrop = NO_CROP): CropRect {
+    const [W, H] = quarterTurn(c) ? [height, width] : [width, height];
+    const r = c.ratio ?? W / H;
+    const [maxW, maxH] = W / H > r ? [H * r, H] : [W, W / r];
+    const w = maxW / c.zoom;
+    const h = maxH / c.zoom;
+    return { left: ((W - w) * c.x) / 100, top: ((H - h) * c.y) / 100, width: w, height: h, imageW: W, imageH: H };
+}
+
+/** Inverse of cropRect: the crop that frames `left, top, w` (the height follows the ratio). Clamped to the image. */
+export function cropFromRect(width: number, height: number, base: MediaCrop, left: number, top: number, w: number): MediaCrop {
+    const full = cropRect(width, height, { ...base, zoom: 1 });
+    const zoom = Math.min(ZOOM_MAX, Math.max(1, full.width / w));
+    const cw = full.width / zoom;
+    const ch = full.height / zoom;
+    const pct = (pos: number, slack: number) => (slack > 0.5 ? Math.min(100, Math.max(0, (pos / slack) * 100)) : 50);
+    return { ...base, zoom, x: pct(left, full.imageW - cw), y: pct(top, full.imageH - ch) };
+}
+
+/** Moves the crop by dx, dy px of the rotated image (clamped to it). */
+export function moveCrop(width: number, height: number, c: MediaCrop, dx: number, dy: number): MediaCrop {
+    const k = cropRect(width, height, c);
+    return cropFromRect(width, height, c, k.left + dx, k.top + dy, k.width);
+}
+
+/** Zooms the crop about its centre (1 to ZOOM_MAX). */
+export function zoomCrop(width: number, height: number, c: MediaCrop, zoom: number): MediaCrop {
+    const k = cropRect(width, height, c);
+    const w = cropRect(width, height, { ...c, zoom: 1 }).width / Math.min(ZOOM_MAX, Math.max(1, zoom));
+    const h = (w * k.height) / k.width;
+    return cropFromRect(width, height, c, k.left + (k.width - w) / 2, k.top + (k.height - h) / 2, w);
+}
+
 /**
- * Non-destructive crop as CSS, shared by the editor stage and the previews: the frame takes `aspect-ratio`,
- * the <img> fills it with `object-fit: cover`, these place and zoom it around the focal point (x, y in %).
+ * The crop as CSS for an <img> inside a frame at the crop's ratio (position: relative; overflow: hidden).
+ * The image is placed absolutely, rotated and flipped about its centre; shared by every renderer.
  */
-export function cropStyle(c?: MediaCrop): Record<string, string> {
-    if (!c) return {};
-    const pos = `${c.x}% ${c.y}%`;
-    return { 'object-position': pos, 'transform-origin': pos, transform: `scale(${c.zoom})` };
+export function cropStyle(m: Pick<MediaItem, 'width' | 'height' | 'crop'>): Record<string, string> {
+    const c = { ...NO_CROP, ...m.crop };
+    const k = cropRect(m.width, m.height, c);
+    const wf = k.width / k.imageW;
+    const hf = k.height / k.imageH;
+    const r = k.width / k.height;
+    // Box of the rotated image, in % of the frame; its centre places the element.
+    const cx = (-k.left / k.width + 1 / (2 * wf)) * 100;
+    const cy = (-k.top / k.height + 1 / (2 * hf)) * 100;
+    const [ew, eh] = quarterTurn(c) ? [100 / (r * hf), (100 * r) / wf] : [100 / wf, 100 / hf];
+    const flip = `scale(${c.flipX ? -1 : 1}, ${c.flipY ? -1 : 1})`;
+    return {
+        position: 'absolute', 'max-width': 'none', 'max-height': 'none', 'object-fit': 'fill',
+        left: `${cx}%`, top: `${cy}%`, width: `${ew}%`, height: `${eh}%`,
+        transform: `translate(-50%, -50%) ${flip} rotate(${c.rotate ?? 0}deg)`,
+    };
 }
 
 /** Output size in px of a crop on a width x height image. */
 export function cropSize(width: number, height: number, c?: MediaCrop): { width: number; height: number } {
-    const r = c?.ratio ?? width / height;
-    const [w, h] = width / height > r ? [height * r, height] : [width, width / r];
-    const zoom = c?.zoom ?? 1;
-    return { width: Math.round(w / zoom), height: Math.round(h / zoom) };
+    const k = cropRect(width, height, { ...NO_CROP, ...c });
+    return { width: Math.round(k.width), height: Math.round(k.height) };
 }
 
 /** Alt text cap per network (prod); the editor uses the smallest among the selected networks. */
