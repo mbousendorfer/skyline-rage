@@ -1,0 +1,151 @@
+:host { display: block; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Post cards — faux social feed. Deliberately OUTSIDE the Agorapulse DS:
+   they reproduce each network's own chrome so the user can judge the real
+   rendering. Colours come from src/_network-chrome.scss (--fb-*, --li-*,
+   --ig-*, --x-*, --net-*); the px type scales below are the networks' own.
+   Nothing here may be tokenized to DS colour tokens — see that file.
+   ───────────────────────────────────────────────────────────────────── */
+.fb-card, .li-card, .ig-card, .x-card {
+    border: 1px solid var(--ref-color-grey-20);
+    /* Prod: the border stays neutral; the "Needs attention" status carries the issue. */
+    border-radius: var(--sys-border-radius-lg); overflow: hidden; background: var(--ref-color-white);
+    font-family: var(--net-font-family);
+}
+/* Not interactive yet — do not fake the affordance. */
+.net-more { margin-left: auto; flex-shrink: 0; }
+
+.post-header { display: flex; align-items: center; gap: var(--ref-spacing-xxs); padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); }
+.post-meta { flex: 1; }
+.post-author { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
+.post-date { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); }
+.post-text { padding: var(--ref-spacing-xxxs) var(--ref-spacing-xs) var(--ref-spacing-xxs); font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-default); line-height: var(--sys-text-style-body-line-height); }
+/* Carousel */
+.carousel {
+    position: relative; overflow: hidden;
+    &.x { margin: 0 14px 10px; border: 1px solid var(--x-border); border-radius: 16px; }
+}
+.carousel-track { display: flex; height: 100%; transition: transform 0.3s ease; }
+.carousel-slide { flex: 0 0 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.media-frame {
+    position: relative; overflow: hidden;
+    img, video { width: 100%; height: 100%; object-fit: cover; display: block; }
+}
+/* X's own ALT badge on media that has a description. */
+.x-alt-badge {
+    position: absolute; left: 12px; bottom: 12px; padding: 0 4px; border-radius: 4px;
+    background: var(--net-scrim-hover); color: #fff; font-size: 13px; font-weight: 700; line-height: 16px;
+}
+/* LinkedIn's poll card, in the network's own look. */
+.li-poll {
+    display: flex; flex-direction: column; gap: 8px; margin: 0 12px 12px; padding: 12px;
+    border: 1px solid var(--ref-color-grey-20); border-radius: 8px;
+}
+.li-poll-question { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--sys-text-color-default); }
+.li-poll-hint { font-size: 12px; line-height: 16px; color: var(--sys-text-color-light); }
+.li-poll-option {
+    padding: 4px 12px; border: 1px solid var(--ref-color-linkedin-100); border-radius: 16px; text-align: center;
+    font-size: 14px; font-weight: 600; line-height: 20px; color: var(--ref-color-linkedin-100);
+}
+/* Instagram's own tag pill and badge, on the network's scrim. */
+.ig-tag {
+    position: absolute; transform: translate(-50%, 8px); padding: 4px 8px; border-radius: 4px; white-space: nowrap;
+    background: var(--net-scrim-hover); color: #fff; font-size: 12px; font-weight: 600; line-height: 16px; pointer-events: none;
+}
+.ig-tag-badge {
+    position: absolute; left: 12px; bottom: 12px; width: 24px; height: 24px; border: none; border-radius: 50%;
+    background: var(--net-scrim-hover); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+/* Hand-built: no DS component for a media carousel arrow. Scrim from the network layer. */
+.carousel-btn {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    background: var(--net-scrim); border: none; border-radius: 50%;
+    width: var(--ref-spacing-md); height: var(--ref-spacing-md); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s; z-index: 2;
+    &:hover:not(:disabled) { background: var(--net-scrim-hover); }
+    &:disabled { opacity: 0.25; cursor: default; }
+    &.prev { left: var(--ref-spacing-xxs); }
+    &.next { right: var(--ref-spacing-xxs); }
+}
+/* DS Dot Stepper, positioned over the media. .dots inside is width:100% + centered. */
+.carousel-dots {
+    position: absolute; bottom: var(--ref-spacing-xxs); left: 0; right: 0; z-index: 2;
+}
+/* Network chrome, not an Agorapulse link: muted, not interactive. */
+.see-more { color: inherit; opacity: 0.7; }
+.fb-card .see-more { color: var(--fb-text-muted); opacity: 1; }
+.li-card .see-more { color: var(--li-text-muted); opacity: 1; }
+
+/* ── Facebook — real look ── */
+.fb-card .post-author { font-size: 15px; font-weight: 600; color: var(--fb-text); line-height: 1.2; }
+.fb-card .post-date { font-size: 13px; color: var(--fb-text-muted); }
+.fb-card .post-text { font-size: 15px; color: var(--fb-text); line-height: 1.3333; padding: 4px 12px 10px; }
+.fb-card .fb-video-title { margin: 0; padding: 4px 12px 0; font-size: 15px; font-weight: 600; color: var(--fb-text); line-height: 1.3333; }
+.fb-engagement { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; font-size: 13px; color: var(--fb-text-muted); border-bottom: 1px solid var(--fb-divider); }
+.fb-reactions { display: flex; align-items: center; gap: 5px; }
+.fb-actions { display: flex; padding: 4px; }
+.fb-btn {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px; background: none; border: none; border-radius: 6px;
+    font-size: 15px; font-weight: 600; color: var(--fb-text-muted); font-family: inherit;
+}
+/* Agorapulse chrome again below — the first-comment preview is our UI, not Facebook's */
+.first-comment-preview {
+    display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs);
+    padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); border-top: 1px solid var(--ref-color-grey-20);
+    background: var(--ref-color-grey-bg);
+}
+.comment-bubble {
+    flex: 1; background: var(--ref-color-grey-05); border-radius: var(--sys-border-radius-lg);
+    padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-default); line-height: var(--sys-text-style-caption-line-height);
+}
+/* ── LinkedIn — real look ── */
+.li-card .post-header { align-items: flex-start; }
+.li-card .post-author { font-size: 14px; font-weight: 600; color: var(--li-text); line-height: 1.28; }
+.li-sub { font-size: 12px; color: var(--li-text-muted); line-height: 1.33; }
+.li-card .post-date { font-size: 12px; color: var(--li-text-muted); }
+.li-card .post-text { font-size: 14px; color: var(--li-text); line-height: 1.43; }
+.li-social { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 12px; color: var(--li-text-muted); border-bottom: 1px solid var(--li-divider); }
+.li-reactions { display: flex; align-items: center; gap: 4px; }
+.li-actions { display: flex; padding: 4px; }
+.li-btn {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 4px; background: none; border: none; border-radius: 4px;
+    font-size: 14px; font-weight: 600; color: var(--li-text-muted); font-family: inherit;
+}
+/* ── Instagram — real look ── */
+.ig-card { border-color: var(--ig-border); }
+.ig-header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+.ig-author { font-size: 14px; font-weight: 600; color: var(--ig-text); }
+.ig-actions { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 4px; }
+.ig-actions-left { display: flex; gap: 16px; }
+.ig-likes { padding: 2px 14px; font-size: 14px; font-weight: 600; color: var(--ig-text); }
+.ig-caption { padding: 2px 14px 4px; font-size: 14px; color: var(--ig-text); line-height: 1.4; }
+.ig-caption strong, .ig-first-comment strong { font-weight: 600; }
+.ig-caption .see-more { color: var(--ig-text-muted); font-weight: 400; }
+.ig-kind + .net-more { margin-left: 0; }
+.ig-kind { margin-left: auto; margin-right: 8px; font-size: 13px; font-weight: 600; color: var(--ig-text); }
+.ig-first-comment { padding: 4px 14px; font-size: 14px; color: var(--ig-text); }
+.ig-postdate { padding: 4px 14px 12px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2px; color: var(--ig-text-muted); }
+.ig-collaborators { display: flex; align-items: center; gap: 6px; padding: 4px 14px; }
+.ig-collab-with { font-size: 12px; color: var(--ig-text-muted); }
+.ig-collab-avatar { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--ig-avatar-ring); }
+
+/* ── X (Twitter) — real look ── */
+.x-card { padding-bottom: 4px; }
+.fb-place { font-weight: 400; }
+.ig-place { display: block; font-size: 12px; font-weight: 400; line-height: 16px; }
+.x-tagged { display: flex; align-items: center; gap: 4px; padding: 0 14px 8px; font-size: 13px; color: var(--x-text-muted); }
+/* X joins a thread's Posts with a line under the avatar. */
+.x-thread-item { position: relative; margin-top: 0; }
+.x-thread-item::before { content: ''; position: absolute; left: 33px; top: -8px; height: 16px; border-left: 2px solid var(--x-border); }
+.x-header { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px 2px; }
+.x-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.x-name { font-size: 15px; font-weight: 700; color: var(--x-text); }
+.x-handle { font-size: 14px; color: var(--x-text-muted); }
+.x-text { padding: 2px 14px 10px; font-size: 15px; color: var(--x-text); line-height: 1.35; }
+.x-actions { display: flex; align-items: center; justify-content: space-between; padding: 2px 14px 8px; }
+.x-action { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--x-text-muted); }
+.x-action-right { display: flex; align-items: center; gap: 16px; }

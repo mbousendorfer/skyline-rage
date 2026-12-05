@@ -5,6 +5,7 @@ import { Observable, of } from 'rxjs';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { AutocompleteComponent } from '@agorapulse/ui-components/autocomplete';
+import { TagComponent } from '@agorapulse/ui-components/tag';
 
 export type CollabUser = { handle: string; name: string; avatar: string };
 
@@ -20,7 +21,7 @@ const COLLAB_MOCK_USERS: CollabUser[] = [
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-collab-modal',
-    imports: [ModalComponent, ButtonComponent, AutocompleteComponent],
+    imports: [ModalComponent, ButtonComponent, AutocompleteComponent, TagComponent],
     template: `
         <ng-template #headerTemplate>
             <div class="collab-modal-titles">
@@ -46,11 +47,10 @@ const COLLAB_MOCK_USERS: CollabUser[] = [
                 @if (pending().length > 0) {
                     <div class="collab-chips">
                         @for (user of pending(); track user.handle) {
-                            <div class="collab-chip">
-                                <img class="collab-avatar-sm" [src]="user.avatar" [alt]="user.name" />
-                                <span class="collab-chip-handle">{{ user.handle }}</span>
-                                <button class="collab-chip-remove" (click)="remove(user.handle)">×</button>
-                            </div>
+                            <ap-tag color="grey" [clearable]="true" (clear)="remove(user.handle)">
+                                <img class="collab-avatar-sm" [src]="user.avatar" alt="" />
+                                {{ user.handle }}
+                            </ap-tag>
                         }
                     </div>
                 }
@@ -79,7 +79,7 @@ const COLLAB_MOCK_USERS: CollabUser[] = [
         }
         .collab-modal-subtitle {
             font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
-            color: var(--ref-color-grey-60);
+            color: var(--sys-text-color-light);
         }
         .collab-modal-body {
             padding: var(--ref-spacing-xs) var(--ref-spacing-sm);
@@ -87,24 +87,11 @@ const COLLAB_MOCK_USERS: CollabUser[] = [
         }
         .collab-max-reached {
             font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
-            color: var(--ref-color-grey-60); padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
+            color: var(--sys-text-color-light); padding: var(--ref-spacing-xxs) var(--ref-spacing-xs);
             background: var(--ref-color-grey-05); border-radius: var(--sys-border-radius-sm);
         }
         .collab-chips { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
-        .collab-chip {
-            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs);
-            height: var(--ref-spacing-md); padding: 0 var(--ref-spacing-xxs);
-            border-radius: var(--comp-label-border-radius); background: var(--ref-color-grey-10);
-        }
-        .collab-avatar-sm { width: var(--ref-spacing-md); height: var(--ref-spacing-md); border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .collab-chip-handle {
-            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
-            color: var(--ref-color-grey-100);
-        }
-        .collab-chip-remove {
-            background: none; border: none; color: var(--ref-color-grey-60); cursor: pointer; padding: 0;
-            font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
-        }
+        .collab-avatar-sm { width: var(--ref-spacing-sm); height: var(--ref-spacing-sm); border-radius: 50%; object-fit: cover; flex-shrink: 0; }
         .collab-modal-footer {
             display: flex; justify-content: flex-end; gap: var(--ref-spacing-xxs);
             padding: var(--ref-spacing-xs) var(--ref-spacing-sm);

@@ -1,7 +1,9 @@
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { CloseButtonComponent } from '@agorapulse/ui-components/close-button';
-import { SnackbarsThreadComponent } from '@agorapulse/ui-components/snackbars-thread';
-import { StatusComponent } from '@agorapulse/ui-components/status';
+import { SnackbarsThreadComponent, SnackbarsThreadService, generateCodeStatus } from '@agorapulse/ui-components/snackbars-thread';
+import { ConfirmModalComponent } from '@agorapulse/ui-components/confirm-modal';
+import { ModalComponent } from '@agorapulse/ui-components/modal';
+import { MatDialog } from '@angular/material/dialog';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { SegmentedControlComponent } from '@agorapulse/ui-components/segmented-control';
 import { AvatarComponent } from '@agorapulse/ui-components/avatar';
@@ -9,25 +11,28 @@ import { TagComponent } from '@agorapulse/ui-components/tag';
 import { ActionDropdownComponent, ActionDropdownTriggerDirective, ActionDropdownItem } from '@agorapulse/ui-components/action-dropdown';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ProfilesPanelComponent } from './profiles-panel/profiles-panel';
 import { ComposePanelComponent } from './compose-panel/compose-panel';
 import { PreviewPanelComponent } from './preview-panel/preview-panel';
 import { ComposeStateService } from './compose-state';
+import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling-modal';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-create-post',
-    imports: [ButtonComponent, CloseButtonComponent, IconButtonComponent, SegmentedControlComponent, AvatarComponent, TagComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, StatusComponent, TooltipDirective, SymbolComponent, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent],
+    imports: [ButtonComponent, CloseButtonComponent, IconButtonComponent, SegmentedControlComponent, AvatarComponent, TagComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, SymbolComponent, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent],
     template: `
         <div class="modal-container">
             <header class="modal-header">
+                <!-- Prod (publishing-composer-header): title, then history and conversation; close on the right. Minimize is out of scope. -->
+                <div class="header-left">
                 <h2 class="modal-title">Create post</h2>
                 <div class="header-actions">
                     <ap-icon-button
                         symbolId="history"
                         ariaLabel="Post history"
-                        [type]="rightPanel() === 'history' ? 'stroked' : 'flat'"
+                        type="stroked"
                         [color]="rightPanel() === 'history' ? 'blue' : 'none'"
                         [apTooltip]="'Post modification history'"
                         apTooltipPosition="bottom"
@@ -37,16 +42,16 @@ import { ComposeStateService } from './compose-state';
                     <ap-icon-button
                         symbolId="single-chat-bubble"
                         ariaLabel="Post conversation"
-                        [type]="rightPanel() === 'conversation' ? 'stroked' : 'flat'"
+                        type="stroked"
                         [color]="rightPanel() === 'conversation' ? 'blue' : 'none'"
                         [apTooltip]="'Post conversation'"
                         apTooltipPosition="bottom"
                         [apTooltipShowDelay]="400"
                         (onClick)="togglePanel('conversation')">
                     </ap-icon-button>
-                    <div class="divider"></div>
-                    <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="close.emit()"></ap-icon-button>
                 </div>
+                </div>
+                    <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="requestClose()"></ap-icon-button>
             </header>
 
             <div class="modal-body">
@@ -165,62 +170,51 @@ import { ComposeStateService } from './compose-state';
                 }
             </div>
 
+            <!-- Prod's composer toolbar (publishing-composer › composer-toolbar), creation mode: everything on the right. -->
             <footer class="modal-footer">
-                <div class="footer-left">
-                    <ap-button
-                        [config]="{ style: 'stroked', color: state.activeCampaign() ? 'blue' : 'grey' }"
-                        symbolId="megaphone"
-                        symbolPosition="left"
-                        [apTooltip]="state.activeCampaign() ? 'Change advocacy campaign' : 'Link this post to an advocacy campaign'"
-                        apTooltipPosition="top"
-                        [apTooltipShowDelay]="400"
-                        (click)="state.activeCampaign.set('Summer Promo 2025')">
-                        {{ state.activeCampaign() || 'Advocacy campaign' }}
+
+                <div class="labelled">
+                    <span class="section-label">Advocacy campaign</span>
+                    <span [apTooltip]="advocacyDraftReason" [apTooltipDisabled]="!state.isDraft()" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="feature-advocacy" symbolPosition="left"
+                            [disabled]="state.isDraft()" [apActionDropdownTrigger]="campaignMenu">
+                            {{ state.activeCampaign() || 'No campaign' }}
+                        </ap-button>
+                    </span>
+                    <ap-action-dropdown #campaignMenu [items]="campaignItems" (itemClick)="state.activeCampaign.set($event.name === 'none' ? null : $event.label ?? null)"></ap-action-dropdown>
+                </div>
+                <div class="separator"></div>
+
+                <!-- Approval is out of scope; the reasons are prod's. -->
+                <span [apTooltip]="approvalReason()" apTooltipPosition="top">
+                    <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="user--arrow-right" symbolPosition="left" [disabled]="true">Select approval type</ap-button>
+                </span>
+                <!-- Prod's schedulingDates button: grey, blue once dated, red ghost with a past date. -->
+                @let pastDates = state.pastDateProfiles();
+                <span [apTooltip]="dateReason() || (pastDates ? 'You can’t schedule your post in the past' : '')" [apTooltipDisabled]="!dateReason() && !pastDates" apTooltipPosition="top">
+                    <ap-button [config]="pastDates ? { style: 'ghost', color: 'red' } : { style: 'stroked-transparent', color: state.hasScheduling() ? 'blue' : 'grey' }"
+                        symbolId="calendar" symbolPosition="left" [disabled]="!!dateReason()" (click)="openScheduling()">
+                        {{ dateLabel() }}
                     </ap-button>
-
-                    @if (state.activeCampaign()) {
-                        <ap-button
-                            [config]="{ style: 'stroked', color: 'grey' }"
-                            symbolId="close"
-                            symbolPosition="left"
-                            [apTooltip]="'Remove campaign attribution'"
-                            apTooltipPosition="top"
-                            [apTooltipShowDelay]="400"
-                            (click)="state.activeCampaign.set(null)">
-                            No campaign
+                </span>
+                <!-- D1: disabled with prod's reason while something blocks it. Prod's main group once a date is set: Schedule, then
+                     Publish now in its split menu. ap-split-button imports the DS root barrel, which needs a private package
+                     (@agorapulse/ngx-daterangepicker-material) this npm build can't install: Publish now stays a separate stroked button. -->
+                @if (state.hasScheduling() && !state.isDraft()) {
+                    @let blockers = scheduleBlockers();
+                    <span [apTooltip]="ctaBlockers().join(' ')" [apTooltipDisabled]="ctaBlockers().length === 0" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" [disabled]="ctaBlockers().length > 0" (click)="submit('publish')">Publish now</ap-button>
+                    </span>
+                    <span [apTooltip]="blockers.join(' ')" [apTooltipDisabled]="blockers.length === 0" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="blockers.length > 0" (click)="submit('schedule')">Schedule</ap-button>
+                    </span>
+                } @else {
+                    <span [apTooltip]="ctaBlockers().join(' ')" [apTooltipDisabled]="ctaBlockers().length === 0" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="ctaBlockers().length > 0" (click)="submit(state.isDraft() ? 'draft' : 'publish')">
+                            {{ state.isDraft() ? 'Save draft' : 'Publish now' }}
                         </ap-button>
-                    }
-
-                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="check" symbolPosition="left" [apTooltip]="'Require approval before publishing'" apTooltipPosition="top" [apTooltipShowDelay]="400">Select approval type</ap-button>
-                </div>
-                <div class="footer-right">
-                    <!-- Draft is a document-level mode; surface it where its consequence lives. -->
-                    @if (state.isDraft()) {
-                        <ap-status color="orange">Draft</ap-status>
-                    }
-
-                    <!-- The CTA stays enabled with blocking errors: a disabled button explains
-                         nothing. Clicking it surfaces what to fix and jumps to the first offender. -->
-                    @if (blockingCount() > 0) {
-                        <ap-button
-                            [config]="{ style: 'stroked', color: 'red' }"
-                            symbolId="error"
-                            symbolPosition="left"
-                            [apTooltip]="blockingSummary()"
-                            apTooltipPosition="top"
-                            (click)="reviewErrors()">
-                            {{ blockingCount() }} to fix
-                        </ap-button>
-                    }
-
-                    @if (!state.isDraft()) {
-                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="calendar" symbolPosition="left">Date &amp; Time</ap-button>
-                        <ap-button [config]="{ style: 'primary', color: 'orange' }" [apActionDropdownTrigger]="scheduleMenu" symbolId="chevron-down" symbolPosition="right">Schedule</ap-button>
-                        <ap-action-dropdown #scheduleMenu [items]="scheduleMenuItems"></ap-action-dropdown>
-                    } @else {
-                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="bookmark" symbolPosition="left" class="save-draft-btn">Save draft</ap-button>
-                    }
-                </div>
+                    </span>
+                }
             </footer>
 
             <ap-snackbars-thread></ap-snackbars-thread>
@@ -245,33 +239,33 @@ import { ComposeStateService } from './compose-state';
         }
         .modal-header {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
-            border-bottom: 1px solid var(--sys-border-color-default);
+            /* Prod: 60px, padding 0 16 0 24. */
+            height: 60px; padding: 0 var(--ref-spacing-sm) 0 var(--ref-spacing-md);
+            border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0; background: var(--ref-color-white);
         }
-        .modal-title { font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight); line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default); margin: 0; }
-        .header-actions { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
-        /* Hand-built on purpose: the DS .ap-divider helper is a HORIZONTAL rule
-           (height: 1px) and it paints with --sys-color-border-color-default, a token
-           that does not exist in the theme (the real one is --sys-border-color-default),
-           so it renders invisible. Two bugs to report to the DS team. */
-        .divider { width: 1px; height: var(--ref-spacing-sm); background: var(--sys-border-color-default); margin: 0 var(--ref-spacing-xxxs); }
+        .header-left { display: flex; align-items: center; gap: var(--ref-spacing-lg); }
+        /* Prod 20px/800; h0 is the DS's 20px style (900). */
+        .modal-title { font-size: var(--sys-text-style-h0-size); font-weight: var(--sys-text-style-h0-weight); line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default); margin: 0; }
+        .header-actions { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
 
         .modal-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+        /* Prod: 60px, padding 0 24px, 16px between items, right-aligned. */
         .modal-footer {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
-            border-top: 1px solid var(--sys-border-color-default);
-            flex-shrink: 0; background: var(--ref-color-white); gap: var(--ref-spacing-xs);
+            display: flex; align-items: center; justify-content: flex-end;
+            height: 60px; padding: 0 var(--ref-spacing-md);
+            border-top: 1px solid var(--ref-color-grey-20);
+            flex-shrink: 0; background: var(--ref-color-white); gap: var(--ref-spacing-sm);
         }
-        .footer-left { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
-        .footer-right { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
+        .labelled { display: flex; align-items: center; gap: var(--ref-spacing-xs); }
+        .section-label { font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-default); }
+        .separator { width: 1px; height: var(--ref-spacing-md); background: var(--ref-color-grey-20); }
 
 
         /* ── Right panel ── */
         .right-panel {
             width: 300px; flex-shrink: 0;
-            border-left: 1px solid var(--sys-border-color-default);
+            border-left: 1px solid var(--ref-color-grey-20);
             display: flex; flex-direction: column;
             background: var(--ref-color-white);
             animation: slideIn 0.18s ease-out;
@@ -282,7 +276,7 @@ import { ComposeStateService } from './compose-state';
         }
         .right-panel-header {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xs); border-bottom: 1px solid var(--sys-border-color-default);
+            padding: var(--ref-spacing-xs); border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0;
         }
         .right-panel-title { font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
@@ -298,7 +292,7 @@ import { ComposeStateService } from './compose-state';
         .history-meta { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); }
         .history-diff {
             margin-top: var(--ref-spacing-xxxs); padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-radius: var(--sys-border-radius-sm);
-            background: var(--ref-color-grey-bg); border: 1px solid var(--sys-border-color-default);
+            background: var(--ref-color-grey-bg); border: 1px solid var(--ref-color-grey-20);
             font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-default); line-height: var(--sys-text-style-caption-line-height);
         }
 
@@ -327,7 +321,7 @@ import { ComposeStateService } from './compose-state';
         .conv-attachment {
             display: flex; align-items: center; gap: var(--ref-spacing-xxxs);
             padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-radius: var(--sys-border-radius-md);
-            background: var(--ref-color-grey-bg); border: 1px solid var(--sys-border-color-default);
+            background: var(--ref-color-grey-bg); border: 1px solid var(--ref-color-grey-20);
         }
         .conv-att-name { font-size: var(--sys-text-style-caption-bold-size); color: var(--sys-text-color-default); font-weight: var(--sys-text-style-caption-bold-weight); flex: 1; min-width: 0; }
         .conv-att-size { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); white-space: nowrap; }
@@ -341,7 +335,7 @@ import { ComposeStateService } from './compose-state';
 
         /* ── Composer ── */
         .conv-composer {
-            border-top: 1px solid var(--sys-border-color-default);
+            border-top: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0; background: var(--ref-color-white);
         }
         .conv-reply-strip {
@@ -363,35 +357,110 @@ import { ComposeStateService } from './compose-state';
         .conv-pending-attachments { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xs) var(--ref-spacing-xxs); }
         .conv-composer-footer {
             display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-top: 1px solid var(--sys-border-color-default);
+            padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-top: 1px solid var(--ref-color-grey-20);
         }
         .conv-composer-actions { display: flex; align-items: center; }
     `],
 })
 export class CreatePostComponent {
-    close = output<void>();
     state = inject(ComposeStateService);
 
-    readonly scheduleMenuItems: ActionDropdownItem[] = [
-        { name: 'now', label: 'Schedule now', startSymbolId: 'clock' },
-        { name: 'optimal', label: 'Schedule at optimal time', startSymbolId: 'sparkles' },
-        { name: 'queue', label: 'Add to queue', startSymbolId: 'calendar' },
+    private dialog = inject(MatDialog);
+    private snackbars = inject(SnackbarsThreadService);
+
+    readonly campaignItems: ActionDropdownItem[] = [
+        { name: 'none', label: 'No campaign' },
+        { name: 'summer', label: 'Summer Promo 2025' },
     ];
 
-    /** Blocking validation errors, read from the shared state so the footer can never
-     *  disagree with what the preview panel is showing. */
-    blockingCount = computed(() => this.state.blockingErrors().length);
+    /** Errors as the issue panel counts them: one per issue type and network. */
+    private errorCount = computed(() => new Set(this.state.selectedProfiles().flatMap(p =>
+        this.state.validations(p.id).filter(v => v.type === 'error').map(v => `${v.kind}-${p.network}`))).size);
 
-    blockingSummary = computed(() => {
-        const names = this.state.blockingErrors().map(p => p.name);
-        return names.length === 1
-            ? `${names[0]} exceeds its character limit — fix it before scheduling`
-            : `${names.length} profiles exceed their character limit: ${names.join(', ')}`;
+    /** Prod's disabled reasons for the main CTA, in order (mandatory labels last). */
+    ctaBlockers = computed(() => {
+        const reasons: string[] = [];
+        if (this.state.selectedProfiles().length === 0) reasons.push('At least one valid profile must be configured to perform the action');
+        if (this.state.isDraft()) {
+            if (!this.state.baseText().trim() && this.state.mediaItems().length === 0) reasons.push('A draft must contain at least a message or a media');
+        } else if (this.errorCount() > 0) {
+            reasons.push(`You can't perform this action. The post has ${this.errorCount()} error(s) that must to be fixed first.`);
+        }
+        // Prod's `policy.unsatisfied` (publishing.composer.toolbar.error.policy.unsatisfied); drafts are exempt.
+        if (this.state.labelsBlocking()) reasons.push(`Add the required labels before posting. ${this.state.unsatisfiedLabelRules().length} mandatory label rule(s) are not satisfied.`);
+        return reasons;
     });
 
-    /** Hands off to the preview panel, which owns the per-card scroll + highlight. */
-    reviewErrors(): void {
-        this.state.reviewErrorsRequested.update(n => n + 1);
+    readonly advocacyDraftReason = `You can't create an Advocacy campaign when the "This is a draft" option is enabled`;
+    approvalReason = computed(() => this.state.isDraft()
+        ? "It's not possible to assign a draft post. Disable draft mode to assign this post."
+        : 'Not available in this prototype');
+
+    /** Draft scheduling is prod's separate draft-scheduling modal, out of scope: the button stays off in draft mode. */
+    dateReason = computed(() =>
+        this.state.selectedProfiles().length === 0 ? 'No profile selected'
+        : this.state.isDraft() ? 'You cannot perform this action on a draft'
+        : '');
+
+    /** Prod's selectUniqueDates: the earliest date names the button, the other distinct dates count (99 max). */
+    private uniqueDates = computed(() => [...new Set(Object.values(this.state.selectedScheduleDates()).flat())].sort((a, b) => a - b));
+    dateLabel = computed(() => {
+        const [first] = this.uniqueDates();
+        if (first === undefined) return 'Date & time';
+        const more = Math.min(this.uniqueDates().length - 1, 99);
+        return more ? `${formatDay(first)} +${more}` : `${formatDay(first)} at ${formatTime(first)}`;
+    });
+
+    /** Schedule adds prod's schedulingChecks to the common reasons; Publish now ignores the dates. A method, not a
+     * computed, so the past-date check reads the clock again on each render and in submit(). */
+    scheduleBlockers(): string[] {
+        const reasons = [...this.ctaBlockers()];
+        if (this.state.profilesWithoutDates()) reasons.push(`There are ${this.state.profilesWithoutDates()} profile(s) with missing scheduling date`);
+        const past = this.state.pastDateProfiles();
+        if (past) reasons.push(`There are ${past} profile(s) with scheduling date in the past`);
+        return reasons;
+    }
+
+    openScheduling(): void {
+        ModalComponent.openDialog(
+            this.dialog,
+            { matDialogConfig: { data: { profiles: this.state.selectedProfiles(), dates: this.state.scheduleDates() } } },
+            SchedulingModalComponent,
+        ).afterClosed().subscribe((result?: ScheduleDates) => {
+            if (result) this.state.scheduleDates.update(all => ({ ...all, ...result }));
+        });
+    }
+
+    /** Snapshot after first render, so closing an untouched composer asks nothing (U6). */
+    private initialSnapshot = '';
+    private snapshot = () => JSON.stringify([
+        this.state.baseText(), this.state.mediaItems(), this.state.isDraft(), this.state.activeCampaign(),
+        this.state.networkOptions(), this.state.customizations(), this.state.selectedProfiles().map(p => p.id),
+        this.state.postLabelIds(), this.state.splitPosts(), this.state.scheduleDates(),
+    ]);
+
+    constructor() {
+        afterNextRender(() => (this.initialSnapshot = this.snapshot()));
+    }
+
+    /** Prod closes the composer after the action; the proto confirms with a snackbar (invented wording) and stays. */
+    submit(kind: 'publish' | 'schedule' | 'draft'): void {
+        if (kind === 'schedule' && this.scheduleBlockers().length) return; // a date may have passed since the last render
+        const text = { publish: 'Post published', schedule: 'Post scheduled', draft: 'Draft saved' }[kind];
+        const { snackbarText, snackbarType } = generateCodeStatus(text, 'success');
+        this.snackbars.add({ snackbarText, snackbarType }, 4000);
+        this.initialSnapshot = this.snapshot(); // what was just saved is no longer a pending change
+    }
+
+    /** Prod's close confirmation. There is no shell to return to, so discarding reloads a fresh composer. */
+    requestClose(): void {
+        if (this.snapshot() === this.initialSnapshot) { location.reload(); return; }
+        ConfirmModalComponent.open(this.dialog, {
+            headerTitle: 'Discard your changes?',
+            contentText: 'Your changes won’t be saved.',
+            footerCancelButtonId: 'cancel', footerCancelButtonLabel: 'Cancel',
+            footerConfirmButtonId: 'confirm', footerConfirmButtonLabel: 'Discard changes',
+        }).afterClosed().subscribe(ok => ok && location.reload());
     }
 
     rightPanel = signal<'history' | 'conversation' | null>(null);
