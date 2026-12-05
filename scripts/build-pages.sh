@@ -19,8 +19,9 @@ BUILD_DIR="$ROOT_DIR/dist/compose-claude/browser"
 [ -f "$BUILD_DIR/index.html" ] || { echo "error: build output not found at $BUILD_DIR" >&2; exit 1; }
 
 # --base-href doesn't rewrite absolute URLs hardcoded in SCSS (url(/assets/lib-ui-theme/fonts/...) in theme.scss).
+# index.html carries Angular's inlined critical CSS, so it gets the same rewrite.
 echo "==> Rewriting absolute /assets/ URLs in built CSS"
-find "$BUILD_DIR" -type f -name '*.css' -exec perl -pi -e "s|url\(/assets/|url(${BASE_HREF}assets/|g" {} +
+find "$BUILD_DIR" -maxdepth 1 -type f \( -name '*.css' -o -name 'index.html' \) -exec perl -pi -e "s|url\(/assets/|url(${BASE_HREF}assets/|g" {} +
 
 # The DS avatar resolves network badges as `../../assets/lib-ui-symbol/...`, which escapes the base href.
 echo "==> Rewriting ../../assets/ URLs in built JS"
