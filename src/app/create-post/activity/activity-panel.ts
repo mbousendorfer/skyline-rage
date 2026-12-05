@@ -1,6 +1,6 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { CloseButtonComponent } from '@agorapulse/ui-components/close-button';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
 import { ActivityService } from './activity.service';
 import { CommentComposerComponent } from './comment-composer';
 import { CommentThreadComponent } from './comment-thread';
@@ -37,6 +37,7 @@ import { HistoryListComponent } from './history-list';
 })
 export class ActivityPanelComponent {
     activity = inject(ActivityService);
+    private host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
     title = () => (this.activity.view() === 'history' ? 'Post history' : 'Post conversation');
-    onEscape(event: Event): void { if (ActivityService.escapeIsOurs(event)) this.activity.close(); }
+    onEscape(event: Event): void { if (ActivityService.escapeIsOurs(event, this.host)) this.activity.close(); }
 }

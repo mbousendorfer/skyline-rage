@@ -1,6 +1,6 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { TabComponent, TabsComponent } from '@agorapulse/ui-components/tabs';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from '@angular/core';
 import { ActivityService } from './activity.service';
 import { CommentComposerComponent } from './comment-composer';
 import { CommentThreadComponent } from './comment-thread';
@@ -50,6 +50,7 @@ import { HistoryListComponent } from './history-list';
 })
 export class ActivityTabsComponent {
     activity = inject(ActivityService);
+    private host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
     index = computed(() => ({ comments: 1, history: 2 } as Record<string, number>)[this.activity.view() ?? ''] ?? 0);
 
     select(index: number): void {
@@ -57,5 +58,5 @@ export class ActivityTabsComponent {
         else this.activity.open(index === 1 ? 'comments' : 'history');
     }
 
-    onEscape(event: Event): void { if (ActivityService.escapeIsOurs(event)) this.activity.close(); }
+    onEscape(event: Event): void { if (ActivityService.escapeIsOurs(event, this.host)) this.activity.close(); }
 }

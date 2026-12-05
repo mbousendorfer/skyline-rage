@@ -1,7 +1,7 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { SegmentedControlComponent } from '@agorapulse/ui-components/segmented-control';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from '@angular/core';
 import { ActivityService, CommentMessage, FeedFilter, HistoryEntry, byDay } from './activity.service';
 import { CommentComposerComponent } from './comment-composer';
 import { CommentMessageComponent } from './comment-message';
@@ -69,6 +69,7 @@ type FeedItem = { kind: 'comment'; key: string; minutesAgo: number; message: Com
 })
 export class ActivityFeedComponent {
     activity = inject(ActivityService);
+    private host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
 
     groups = computed(() => {
         const filter = this.activity.feedFilter();
@@ -84,5 +85,5 @@ export class ActivityFeedComponent {
         this.activity.syncUrl();
     }
 
-    onEscape(event: Event): void { if (ActivityService.escapeIsOurs(event)) this.activity.close(); }
+    onEscape(event: Event): void { if (ActivityService.escapeIsOurs(event, this.host)) this.activity.close(); }
 }

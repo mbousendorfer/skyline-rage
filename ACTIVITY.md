@@ -26,8 +26,8 @@ Non trouvés sur Mobbin : Planable, Sprout (approbateurs externes), Figma, Googl
 
 - **Pas de 4e colonne, pas de couche flottante.** Chaque direction réutilise une colonne existante ou s'insère dans le
   formulaire. Le DS n'a ni tiroir ni panneau, et le composer est déjà une surface élevée.
-- **Post neuf : rien.** Il n'y a ni historique ni conversation à montrer, et la prod n'autorise pas de commentaire avant le
-  premier enregistrement. A, B et C n'affichent aucun déclencheur. « Current » garde les icônes désactivées de la prod.
+- **Post neuf : rien.** Il n'y a ni historique ni conversation à montrer, et la prod ne semble pas permettre de commenter
+  avant le premier enregistrement (déduit de l'infobulle « No conversation yet » sur l'icône désactivée, non vérifié). A, B et C n'affichent aucun déclencheur. « Current » garde les icônes désactivées de la prod.
 - **Audience en clair.** Le composer de commentaire dit qui verra le message : « Visible to your team only » ou « Visible
   to your team and shared calendar viewers ». Le bouton répète le choix (« Send internally » / « Send externally »).
   Sur chaque message, un tag Internal (gris) ou External (orange), avec la même phrase en infobulle. Un client qui
@@ -38,6 +38,8 @@ Non trouvés sur Mobbin : Planable, Sprout (approbateurs externes), Figma, Googl
   `comment-thread`, `comment-composer`, puis un conteneur par direction (`activity-panel` pour l'actuel,
   `activity-tabs`, `activity-feed`, `activity-inline`), les déclencheurs (`activity-triggers`) et la barre de démo.
   `create-post.ts` perd ~280 lignes.
+- « Current » utilise déjà les nouvelles feuilles (tag gris, groupes par jour, phrase d'audience). La vraie référence
+  est dans les captures `before-*`.
 
 ## Direction A : onglets de l'aperçu
 
@@ -59,8 +61,10 @@ Non trouvés sur Mobbin : Planable, Sprout (approbateurs externes), Figma, Googl
   l'onglet.
 - **Pour** : aucune colonne en plus ; l'éditeur reste visible pendant qu'on lit une remarque, on peut la traiter tout de
   suite ; cohérent avec le post publié ; deux natures, deux onglets.
-- **Contre** : on ne voit plus l'aperçu en lisant les commentaires, alors qu'on commente souvent le rendu. Les onglets
-  et le titre « Social Media Preview » se répètent : à fusionner en phase 2. Le compteur n'apprend pas *qui* a écrit.
+- **Contre** : les onglets Comments et History masquent toute la colonne aperçu : le rendu, mais aussi le panneau
+  d'erreurs et d'avertissements et les crayons « Customize post ». On commente souvent le rendu, et une erreur qui
+  apparaît pendant qu'on lit passe inaperçue. Les onglets et le titre « Social Media Preview » se répètent : à fusionner
+  en phase 2. Le compteur n'apprend pas *qui* a écrit.
 
 ## Direction B : un fil à la place du formulaire
 
@@ -81,8 +85,10 @@ Non trouvés sur Mobbin : Planable, Sprout (approbateurs externes), Figma, Googl
 - **Geste audacieux** : la phrase d'en-tête qui dit ce qui est nouveau, en mots.
 - **Pour** : on voit le rendu en le commentant ; un seul déclencheur ; le résumé signale le nouveau sans ouvrir ; le
   filtre rend les deux vues séparées à la demande. « Go back to your post » est le libellé prod.
-- **Contre** : le formulaire disparaît, il faut revenir pour corriger ; le fil mêlé est plus dense ; l'ordre
-  antichronologique se lit à l'envers d'une conversation (une réponse apparaît au-dessus du message cité).
+- **Contre** : le formulaire disparaît (y compris les posts customisés), il faut revenir pour corriger ; le fil mêlé est
+  plus dense ; l'ordre antichronologique se lit à l'envers d'une conversation (une réponse apparaît au-dessus du message
+  cité). En prod, l'en-tête porte aussi l'état du workflow d'approbation et les assignés : la phrase de résumé leur
+  dispute la place.
 
 ## Direction C : dans le post
 
@@ -103,7 +109,21 @@ Non trouvés sur Mobbin : Planable, Sprout (approbateurs externes), Figma, Googl
 - **Pour** : tout est visible en même temps (formulaire, aperçu, conversation) ; aucune couche à gérer.
 - **Contre** : le bloc est au bout d'un formulaire long (options par réseau) ; il apparaît aussi sous l'onglet
   « Customized posts » ; l'historique est relégué ; Escape n'a pas de couche à fermer : il rend seulement le focus au
-  bouton d'en-tête si on est venu par lui.
+  bouton d'en-tête si on est venu par lui. Le bouton d'en-tête n'a pas d'état actif, puisque rien ne s'ouvre : un point
+  de la checklist de parité qu'il faudrait réinterpréter.
+
+## Revue contre le brief
+
+| Problème du brief | A. Onglets | B. Fil | C. Dans le post |
+|---|---|---|---|
+| Deux icônes jumelles pour deux natures | Deux onglets nommés, chacun sa vue | Un seul bouton « Activity », un fil filtrable | Un bouton qui porte le compte ; l'historique replié sous la conversation |
+| 4e colonne exclusive à côté de trois colonnes serrées | Réglé : la colonne aperçu sert | Réglé : la colonne centrale sert, comme en prod | Réglé : aucune colonne |
+| Rien ne signale le nouveau | En partie : « Comments 4 » toujours visible, sans l'auteur | Oui : « 4 comments, latest from Claire D. 4 min ago » | En partie : « 4 comments » |
+| Qui voit quoi, à qui on écrit | Identique dans les trois : phrase d'audience au moment d'écrire, tag et infobulle sur chaque message, « via shared calendar » | ← | ← |
+| Post neuf, puis édition | Aucun onglet, puis les onglets | Aucun bouton, puis bouton et phrase | Aucun bloc, puis le bloc |
+| Panneau en ligne dans `create-post.ts` | Réglé dans les trois : un composant par bloc dans `activity/` | ← | ← |
+| Parité « état actif du déclencheur » | Onglet sélectionné | Bouton bleu | **Non** : rien ne s'ouvre |
+| Ce qui est masqué quand la vue est ouverte | Aperçu, erreurs, crayons | Formulaire, posts customisés | Rien |
 
 ## Captures (Chrome headless, 1280 × 800)
 
@@ -112,21 +132,29 @@ Non trouvés sur Mobbin : Planable, Sprout (approbateurs externes), Figma, Googl
 | Post neuf | ![](docs/activity/current-new.jpg) | ![](docs/activity/a-new.jpg) | ![](docs/activity/b-new.jpg) | ![](docs/activity/c-new.jpg) |
 | Post existant, sans commentaire | ![](docs/activity/current-quiet.jpg) | ![](docs/activity/a-quiet.jpg) | ![](docs/activity/b-quiet.jpg) | ![](docs/activity/c-quiet.jpg) |
 | Post existant avec activité | ![](docs/activity/current-active.jpg) | ![](docs/activity/a-active.jpg) | ![](docs/activity/b-active.jpg) | ![](docs/activity/c-active.jpg) |
-| Message externe reçu (client) | ![](docs/activity/current-client.jpg) | ![](docs/activity/a-client.jpg) | ![](docs/activity/b-client.jpg) | ![](docs/activity/c-client.jpg) |
+| Message externe reçu, vue fermée | ![](docs/activity/current-client-closed.jpg) | ![](docs/activity/a-client-closed.jpg) | ![](docs/activity/b-client-closed.jpg) | ![](docs/activity/c-client-closed.jpg) |
+| Message externe reçu, vue ouverte | ![](docs/activity/current-client.jpg) | ![](docs/activity/a-client.jpg) | ![](docs/activity/b-client.jpg) | ![](docs/activity/c-client.jpg) |
 | 4 profils customisés, 1280 px | ![](docs/activity/current-custom4.jpg) | ![](docs/activity/a-custom4.jpg) | ![](docs/activity/b-custom4.jpg) | ![](docs/activity/c-custom4.jpg) |
 | Historique | ![](docs/activity/current-history.jpg) | ![](docs/activity/a-history.jpg) | ![](docs/activity/b-history.jpg) | ![](docs/activity/c-history.jpg) |
+| Clavier : Entrée sur le déclencheur | ![](docs/activity/current-kbd-open.jpg) | ![](docs/activity/a-kbd-open.jpg) | ![](docs/activity/b-kbd-open.jpg) | ![](docs/activity/c-kbd-open.jpg) |
+| Clavier : puis Escape (focus rendu) | ![](docs/activity/current-kbd-escape.jpg) | ![](docs/activity/a-kbd-escape.jpg) | ![](docs/activity/b-kbd-escape.jpg) | ![](docs/activity/c-kbd-escape.jpg) |
 
 Avant (main) : [fermé](docs/activity/before-closed.jpg), [historique](docs/activity/before-history.jpg),
 [conversation](docs/activity/before-conversation.jpg). À 1280 px, le panneau actuel de 300 px écrase le formulaire :
 « Customized posts » chevauche « This is a draft ».
 
-**Clavier et Escape** (vérifié dans le navigateur intégré, pas en capture) :
-- Current : ouvrir à la souris, Escape ferme, le focus revient à l'icône (« Post conversation », « Post history »).
-- A : clic sur l'onglet History, Escape revient à Preview, le focus reste sur l'onglet.
-- B : « Activity », Escape ferme le fil, le focus revient au bouton « Activity ».
-- C : « 4 comments » descend au bloc et place le curseur dans le champ ; Escape rend le focus à « 4 comments ».
-- Escape ne ferme jamais la vue quand une couche interne est ouverte (popover emoji, dialogue) : elle se ferme d'abord.
-- Les déclencheurs actifs sont bleus (icône de Current, bouton Activity de B, onglet sélectionné de A).
+Les captures se refont avec `node tools/capture.mjs tools/activity-shots.json` (serveur sur le port 4240). Les deux
+dernières lignes envoient de vraies touches (CDP `Input.dispatchKeyEvent`) : focus sur le déclencheur, Entrée, puis
+Escape. L'anneau de focus est visible sur le déclencheur après Escape.
+
+**Clavier et Escape**, vérifiés aussi avec de vraies touches dans le navigateur intégré (sur A) :
+- Entrée sur l'onglet Comments l'ouvre ; Escape revient à Preview et le focus reste sur l'onglet, avec son anneau.
+- Popover emoji ouvert dans la vue : Escape ferme d'abord le popover seul, puis un second Escape ferme la vue.
+- Escape tapé dans l'éditeur du post ne ferme pas la vue : Escape n'agit que si le focus est dans la vue, sur son
+  déclencheur ou nulle part.
+- Répondre : le bandeau « Replying to Claire D. » apparaît, le curseur va dans le champ ; la croix l'annule.
+- Current, B, C : Entrée puis Escape en capture ; le focus revient à l'icône, au bouton « Activity », au bouton
+  « 4 comments ».
 
 ## Cohabitation avec la planification
 
@@ -154,7 +182,7 @@ occupant à la fois.**
 - **Libellés inventés** : « Visible to your team only », « Visible to your team and shared calendar viewers » (la prod
   dit « visible to internal users » / « visible to external (shared calendar) users »), « via shared calendar »,
   « Activity », « 4 comments, latest from… », « No comments. Last change by… », « Last change by… », « Show all 5
-  changes », « Hide history », les onglets « Preview / Comments / History » (la prod dit « Conversation » sur le post
+  changes », « Hide changes », les onglets « Preview / Comments / History » (la prod dit « Conversation » sur le post
   publié).
 - Le bouton d'envoi n'envoie rien, comme avant.
 
@@ -167,20 +195,22 @@ occupant à la fois.**
 
 ## Recommandation
 
-**A, onglets de l'aperçu.** C'est le seul modèle qui règle les trois problèmes de place sans rien masquer
-d'indispensable. Il n'ajoute pas de colonne. L'éditeur reste visible pour agir sur une remarque. Les deux natures
-(lire l'historique, écrire dans la conversation) ont chacune leur onglet. Le produit utilise déjà ces onglets sur le
-post publié, donc le composer et le post publié parleraient la même langue. Son défaut, ne plus voir l'aperçu en
-lisant, se compense par l'onglet Preview à un clic, alors que B masque le formulaire et que C enterre la conversation.
+**A, onglets de l'aperçu**, en connaissant son coût. Il n'ajoute pas de colonne. Il garde l'éditeur visible pour agir
+sur une remarque. Il donne un onglet à chaque nature : lire l'historique, écrire dans la conversation. Et il reprend les
+onglets que le produit montre déjà sur le post publié. Son coût est réel : tant qu'un onglet Comments ou History est
+ouvert, on ne voit ni l'aperçu ni le panneau d'erreurs. L'onglet Preview est à un clic, et l'éditeur, lui, ne disparaît
+jamais. B, à l'inverse, masque le formulaire et les posts customisés ; C enterre la conversation au bout du formulaire et
+perd l'état actif du déclencheur.
 
-B est le meilleur second si Matthieu tient à garder l'aperçu en vue pendant la discussion : c'est le modèle de la prod,
-amélioré par le fil unique et le résumé d'en-tête.
+**B est le meilleur second** si Matthieu tient à voir le rendu pendant la discussion. C'est le modèle de la prod,
+amélioré par le fil unique et la phrase d'en-tête, mais cette phrase disputerait l'en-tête au workflow d'approbation.
 
 ## Vérifié
 
 - `ng build` sans erreur (avertissements CommonJS préexistants).
-- Console du navigateur : aucune erreur sur A, B, C et Current.
-- Les quatre états de post sur les quatre variantes, en capture ; clavier et Escape comme décrit plus haut.
+- Console du navigateur : aucune erreur après avoir parcouru A, B (filtres, répondre), C (dépliage de l'historique) et
+  Current, sur les quatre états de post.
+- Les quatre états de post sur les quatre variantes, en capture, plus vue fermée, clavier et Escape.
 - Emoji : le picker du composer insère dans le champ de commentaire et y rend le focus.
 - Non vérifié : lecteur d'écran ; l'ajout de pièces jointes via le sélecteur de fichiers (même logique qu'avant).
 

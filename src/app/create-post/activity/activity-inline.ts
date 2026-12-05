@@ -1,6 +1,6 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { ButtonComponent } from '@agorapulse/ui-components/button';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
 import { ComposerCardComponent } from '../compose-panel/composer-card';
 import { ActivityService, relativeTimeInline } from './activity.service';
 import { CommentComposerComponent } from './comment-composer';
@@ -27,7 +27,7 @@ import { HistoryListComponent } from './history-list';
                             <div class="history-line">
                                 <span class="history-text"><strong>Last change by {{ change.author }}</strong>, {{ when(change.minutesAgo) }}: {{ change.action }}</span>
                                 <ap-button [config]="{ style: 'ghost', color: 'blue' }" [attr.aria-expanded]="showHistory()" (click)="showHistory.set(!showHistory())">
-                                    {{ showHistory() ? 'Hide history' : 'Show all ' + activity.history().length + ' changes' }}
+                                    {{ showHistory() ? 'Hide changes' : 'Show all ' + activity.history().length + ' changes' }}
                                 </ap-button>
                             </div>
                             @if (showHistory()) {
@@ -51,12 +51,13 @@ import { HistoryListComponent } from './history-list';
 })
 export class ActivityInlineComponent {
     activity = inject(ActivityService);
+    private host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
     showHistory = signal(false);
     when = (m: number) => relativeTimeInline(m);
 
     onEscape(event: Event): void {
         const trigger = this.activity.inlineTrigger;
-        if (!trigger?.isConnected || !ActivityService.escapeIsOurs(event)) return;
+        if (!trigger?.isConnected || !ActivityService.escapeIsOurs(event, this.host)) return;
         this.activity.inlineTrigger = null;
         trigger.focus();
     }

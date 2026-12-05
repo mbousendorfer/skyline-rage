@@ -164,9 +164,14 @@ export class ActivityService {
         setTimeout(() => (typeof trigger === 'string' ? document.querySelector<HTMLElement>(trigger) : trigger?.isConnected ? trigger : null)?.focus());
     }
 
-    /** Escape belongs to the innermost layer: a dialog or a popover with a backdrop closes first. */
-    static escapeIsOurs(event: Event): boolean {
-        return !event.defaultPrevented && !document.querySelector('.cdk-overlay-backdrop');
+    /**
+     * Escape closes the view only when it is the innermost layer (no dialog or popover backdrop open) and focus is in
+     * the view, on its trigger, or nowhere: Escape in the post editor must not close the comments.
+     */
+    static escapeIsOurs(event: Event, view: HTMLElement): boolean {
+        if (event.defaultPrevented || document.querySelector('.cdk-overlay-backdrop')) return false;
+        const focused = document.activeElement;
+        return !focused || focused === document.body || view.contains(focused) || !!focused.closest('app-activity-triggers');
     }
 
     /** Demo state survives a reload, and each scenario has a URL for the captures. */
