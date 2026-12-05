@@ -4,6 +4,7 @@ import { TagComponent } from '@agorapulse/ui-components/tag';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { HistoryChangesComponent } from './history-changes';
 import { BADGE, HistoryEvent, SYSTEM_TYPES, VERB, historyTime } from './history-events';
 
 /**
@@ -15,7 +16,7 @@ import { BADGE, HistoryEvent, SYSTEM_TYPES, VERB, historyTime } from './history-
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-history-row',
-    imports: [AvatarComponent, TagComponent, TooltipDirective, SymbolComponent],
+    imports: [AvatarComponent, TagComponent, TooltipDirective, SymbolComponent, HistoryChangesComponent],
     host: { '[attr.data-tone]': 'badge().tone' },
     template: `
         <div class="badge"><ap-symbol size="sm" [symbolId]="$any(badge().symbolId)"></ap-symbol></div>
@@ -54,6 +55,9 @@ import { BADGE, HistoryEvent, SYSTEM_TYPES, VERB, historyTime } from './history-
             </div>
             @if (event().quote; as quote) {
                 <blockquote class="quote" [class.danger]="quote.tone === 'danger'">{{ quote.text }}</blockquote>
+            }
+            @if (event().changes?.length) {
+                <app-history-changes [changes]="event().changes!"></app-history-changes>
             }
             @if (event().restored) {
                 <p class="meta">restored from previous version</p>

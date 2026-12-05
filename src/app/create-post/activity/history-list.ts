@@ -56,7 +56,9 @@ const SORT_LABEL: Record<Sort, string> = { latest: 'Latest first', oldest: 'Olde
         .toolbar { display: flex; justify-content: flex-end; }
         .sort { width: auto; min-width: 160px; }
         .day { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
+        /* Sticky so the day stays named while its card scrolls (proto addition). */
         .day-header {
+            position: sticky; top: 0; z-index: 1; background: var(--ref-color-grey-bg);
             margin: 0; padding: var(--ref-spacing-sm) 0 var(--ref-spacing-xxs);
             font-size: var(--ref-font-size-xs); line-height: var(--ref-font-line-height-xs); font-weight: var(--ref-font-weight-bold); color: var(--ref-color-grey-80);
         }
