@@ -1,6 +1,6 @@
 # Audit — compose-claude (« Create post »)
 
-Branche `claude/composer-audit-parity-2fc0be`, base `553305e`. Audit du 2026-12-04.
+Branche `claude/composer-audit-parity-2fc0be`, base `553305e`. Audit du 2026-12-04, clos le 2026-12-05 (bilan en §4).
 
 - **Proto** : `src/app/create-post/` (Angular 22, DS `@agorapulse/ui-components` 21.1.17, `ui-symbol` 21.0.6).
 - **Prod de référence** : `~/code/platform/content/publishing/frontend` (checkout local `b94abd0` du 19/11 ;
@@ -373,6 +373,35 @@ Un lot = un commit, vérifié dans le navigateur (captures pleine échelle des z
 
 Chaque lot de feature (3 à 6) livre en même temps le contrôle, l'état dans le store, l'effet dans l'aperçu et la
 règle de validation qui va avec : pas de contrôle « en attente » du lot 7.
+
+### Bilan de clôture (2026-12-05)
+
+| Lot | État | Commits |
+|---|---|---|
+| 1. Store et découpage | fait | `6e2aca7` |
+| 2. UI / DS | fait (2a à 2e, puis bloc unique base / customize) | `2bc344c` … `85a4808`, `7eb7841` … `06e7d86` |
+| 3. Profils | fait, sauf Queues (désactivé, décision Matthieu) | `a245140`, `293504d`, `6c083fc` |
+| 4. Outils de texte | fait (emoji, hashtags, custom fields, mentions en chips) | `17edf37` … `f839afd` |
+| 5. Média | fait, session déléguée (PR #2, mergée) | voir MEDIA.md §7 |
+| Labels obligatoires | fait, session déléguée (PR #1, mergée) | `215425f` |
+| 6a-6e. Options réseau | fait (FB, IG, LI, X, location), puis une seule anatomie des options | `4326c7e` … `3864765`, `76d9cfa` |
+| 7. Validation, finitions | fait | `8a07a8a`, `1bfd3ff` |
+| 8. Planification | fait (7.1-7.4) ; 7.5 hors périmètre avec Queues | `5077e8c`, `2e434c9`, `6f5dfb4` |
+| 9. Clôture | ce bilan, PR avec captures | — |
+
+**Reporté, et pourquoi**
+- Queues et « Add to queue » (1.2, 7.5) : désactivés à la demande de Matthieu.
+- 5.14, upload PDF LinkedIn : signalé, hors du lot média livré.
+- Product tags sur les Reels, médias dans les Posts d'un fil X : coupés pour garder les lots 6b et 6d bornés.
+- Modale de planification : calendrier latéral des posts déjà planifiés, avertissements d'heure de l'appareil et de
+  fuseau non défini, planification des brouillons (modale à part en prod).
+- `ap-split-button` (paquet privé requis par le barrel du DS) et timepicker (absent du DS npm) : remplacés, voir
+  lot 8.
+- Montée de version du DS (21 → 22) : PR à part.
+
+**Écarts assumés avec la prod** (tous notés dans leur lot) : anatomie unique des options réseau, Apply autorisé sans
+aucune date, « Publish now » en bouton séparé, snackbars de confirmation au lieu de fermer le composer, fuseaux
+mockés sans conversion.
 
 ### Ce que je ne ferai pas
 
