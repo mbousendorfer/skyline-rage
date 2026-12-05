@@ -38,15 +38,12 @@ const clock = (sec: number) => {
  * The prod video thumbnail picker, inside the media editor: predefined frames generated from the video, the frame
  * under the playhead ("Choose frame from video"), or an uploaded image (8 MB max). States: predefined, picked,
  * uploaded, none. An unreadable video disables picking with the prod tooltip and keeps the upload.
- *
- * "split": player on the left, choices in a 320px rail (direction A). "stacked": player on top, frames as a
- * timeline row under it (direction B).
+ * Player on the left, choices in a 320px rail beside it.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-video-cover-picker',
     imports: [ButtonComponent, InfoboxComponent, TooltipDirective, LoaderComponent, SymbolComponent],
-    host: { '[class.split]': "layout() === 'split'", '[class.stacked]': "layout() === 'stacked'" },
     template: `
         <input #file type="file" hidden accept="image/jpg,image/jpeg,image/png,image/bmp" (click)="file.value = ''" (change)="onFile(file)" />
 
@@ -88,7 +85,7 @@ const clock = (sec: number) => {
             @if (!unreadable()) {
                 <section class="frames-block" aria-labelledby="vcp-frames-title">
                     <span class="title" id="vcp-frames-title">{{ copy.predefined }}</span>
-                    <div class="frames" role="listbox" aria-labelledby="vcp-frames-title" [attr.aria-orientation]="layout() === 'stacked' ? 'horizontal' : null" (keydown)="onFramesKey($event)">
+                    <div class="frames" role="listbox" aria-labelledby="vcp-frames-title" (keydown)="onFramesKey($event)">
                         @for (f of frames(); track f.offsetSec; let i = $index) {
                             @let on = isPredefinedOn(f);
                             <button type="button" class="frame" role="option" [attr.aria-selected]="on" [attr.tabindex]="i === frameFocus() ? 0 : -1"
@@ -106,8 +103,7 @@ const clock = (sec: number) => {
     `,
     styles: [`
         :host { display: grid; gap: var(--ref-spacing-md); min-height: 0; }
-        :host(.split) { grid-template-columns: minmax(0, 1fr) 320px; }
-        :host(.stacked) { grid-template-columns: minmax(0, 1fr); gap: var(--ref-spacing-sm); }
+        :host { grid-template-columns: minmax(0, 1fr) 320px; }
         .player-col { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); min-width: 0; }
         .player {
             display: flex; align-items: center; justify-content: center; height: var(--stage-h, 420px);
@@ -123,8 +119,6 @@ const clock = (sec: number) => {
         .error { margin: 0; color: var(--ref-color-red-100); font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height); }
 
         .side-col { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); min-width: 0; min-height: 0; overflow-y: auto; }
-        :host(.stacked) .side-col { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; overflow: visible; }
-        :host(.stacked) .side-col > ap-infobox, :host(.stacked) .side-col > .error { grid-column: 1 / -1; }
         .current { display: flex; gap: var(--ref-spacing-sm); align-items: flex-start; }
         .current-media {
             width: 112px; aspect-ratio: 16 / 9; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
@@ -137,7 +131,6 @@ const clock = (sec: number) => {
 
         .frames-block { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); min-width: 0; }
         .frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ref-spacing-xxs); padding: 2px; }
-        :host(.stacked) .frames { display: flex; overflow-x: auto; scrollbar-width: thin; }
         .frame {
             position: relative; padding: 0; border: none; cursor: pointer; aspect-ratio: 16 / 9; border-radius: var(--sys-border-radius-sm);
             overflow: hidden; background: var(--ref-color-grey-05);
@@ -148,7 +141,6 @@ const clock = (sec: number) => {
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
             &:disabled { cursor: not-allowed; opacity: 0.6; }
         }
-        :host(.stacked) .frame { width: 96px; flex-shrink: 0; }
         .frame-index {
             position: absolute; right: 2px; bottom: 2px; padding: 0 3px; border-radius: var(--sys-border-radius-sm);
             background: var(--ref-color-white); color: var(--sys-text-color-default); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums;
@@ -159,7 +151,6 @@ const clock = (sec: number) => {
 export class VideoCoverPickerComponent {
     item = input.required<MediaItem>();
     thumbnail = input<MediaThumbnail | undefined>(undefined);
-    layout = input<'split' | 'stacked'>('split');
     /** Prod `checkCustomThumbnailPickingEnabled`: false on an Instagram-only post that isn't a Reel. */
     customAllowed = input(true);
     lock = input('');
@@ -264,7 +255,7 @@ export class VideoCoverPickerComponent {
 
     onFramesKey(e: KeyboardEvent): void {
         const n = this.frames().length;
-        const step = { ArrowRight: 1, ArrowDown: this.layout() === 'split' ? 4 : 1, ArrowLeft: -1, ArrowUp: this.layout() === 'split' ? -4 : -1 }[e.key];
+        const step = { ArrowRight: 1, ArrowDown: 4, ArrowLeft: -1, ArrowUp: -4 }[e.key];
         if (!step || !n) return;
         e.preventDefault();
         const list = e.currentTarget as HTMLElement;
