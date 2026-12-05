@@ -1,3 +1,4 @@
+import { ActivityInlineComponent } from '../activity/activity-inline';
 import { TabComponent, TabsComponent } from '@agorapulse/ui-components/tabs';
 import { ToggleComponent } from '@agorapulse/ui-components/toggle';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal } from '@angular/core';
@@ -12,7 +13,7 @@ import { LabelsSelectComponent } from '../labels/labels-select';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-compose-panel',
-    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent],
+    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent, ActivityInlineComponent],
     template: `
         <main class="compose-panel">
             <!-- The one structural divergence from prod: customizations get their own tab. -->
@@ -57,6 +58,7 @@ import { LabelsSelectComponent } from '../labels/labels-select';
                     <app-customization-card class="custom-block" [custom]="custom" [flashing]="flashingId() === custom.profileId"></app-customization-card>
                 }
             </div>
+            <app-activity-inline></app-activity-inline>
             </div>
         </main>
     `,
