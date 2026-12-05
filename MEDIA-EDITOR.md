@@ -183,6 +183,5 @@ Pas d'élévation imbriquée : la modale DS est la seule surface élevée. Le ra
    filtrage ?
 3. **Zoom ×4** relatif à l'ajustement plutôt qu'aux pixels naturels (§3) : OK ?
 
-4. **Alt text sous la ligne de flottaison.** Avec une seule image (1440×900) ou à 1280×720, le rail défile pour
-   atteindre l'alt text. Piste issue de B : passer le rail en onglets « Crop ratio » / « Alternative text » quand la
-   hauteur manque. Pas construit sans ton accord.
+4. ~~**Alt text sous la ligne de flottaison.**~~ Tranché par Matthieu : on garde le défilement du rail, pas
+   d'onglets.
