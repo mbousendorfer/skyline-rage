@@ -14,10 +14,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
-import { cropStyle, formatDuration, formatSize, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { ALT_TEXT_MAX, cropStyle, formatDuration, formatRatio, formatSize, MediaCrop, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { Severity, SeverityIconComponent } from '../severity-icon';
 import { MediaLibraryModalComponent } from './media-library-modal';
-import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, MediaEditorTab } from './media-editor-modal';
+import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, MediaEditorTab, PRESETS } from './media-editor-modal';
 
 const MB = 1024 * 1024;
 let nextId = Date.now();
@@ -25,11 +25,14 @@ let nextId = Date.now();
 const NOT_IN_PROTO = 'Not available in this prototype';
 const WAIT_UPLOAD = 'Please wait for the end of the upload';
 
-/** Under the thumbnail, flipped above when there is no room below (text-tool-popover's positions). */
+/** Under the thumbnail, flipped above when there is no room below; never pushed over the thumbnails. */
 const PANEL_POSITIONS: ConnectedPosition[] = [
     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 8 },
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -8 },
 ];
+
+/** Height an image panel needs below its thumbnail (measured: ~500px with the four networks' presets). */
+const PANEL_ROOM = 520;
 
 interface StatusLine { severity?: Severity; text: string; fixId?: number }
 
@@ -136,6 +139,19 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                                     <!-- Mark 2: rule problem, top left. -->
                                     <span class="mark issue" [apTooltip]="issue.text" apTooltipPosition="top"><app-severity-icon [type]="issue.type"></app-severity-icon></span>
                                 }
+                                @if (item.type === 'image') {
+                                    <!-- Mark 3: alt text, bottom left, images only (X / Bluesky "+ALT", Q-E). -->
+                                    @if (item.alt) {
+                                        <span class="mark alt done" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom">
+                                            <ap-symbol symbolId="alt-text" size="xs" color="basic-grey"></ap-symbol>
+                                        </span>
+                                    } @else {
+                                        <span class="mark alt-wrap" [apTooltip]="editLock()" [apTooltipDisabled]="!editLock()" apTooltipPosition="bottom">
+                                            <button type="button" class="mark alt add" aria-label="Add alternative text" [disabled]="!!editLock()"
+                                                    (click)="$event.stopPropagation(); openPanelById(item.id)">+ALT</button>
+                                        </span>
+                                    }
+                                }
                                 @if (item.type === 'video' && item.durationSec !== undefined) {
                                     <!-- Mark 4: a duration says "video" at 56px. -->
                                     <span class="mark duration">{{ duration(item.durationSec) }}</span>
@@ -169,7 +185,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                         <ap-button class="push" [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(pid)">Use base media</ap-button>
                     }
                 </div>
-                <span [id]="helpId()" class="visually-hidden">Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
+                <span [id]="helpId()" class="visually-hidden">Press Enter to open details, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
                 <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
             }
 
@@ -185,9 +201,10 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
         <!-- Detail panel: a connected overlay anchored to the open thumbnail. No backdrop, so a click on another
              thumbnail moves the panel there in one click (the alt-text criterion). -->
         <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="panelOrigin()" [cdkConnectedOverlayOpen]="!!panelItem()"
-            [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true"
+            [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayFlexibleDimensions]="true" [cdkConnectedOverlayViewportMargin]="8"
+            cdkConnectedOverlayPanelClass="media-panel-pane"
             (overlayOutsideClick)="onPanelOutside($event)" (detach)="closePanel(false)"
-            (overlayKeydown)="$event.key === 'Escape' && closePanel(true)">
+            (overlayKeydown)="$event.key === 'Escape' && cancelPanel()">
             @if (panelItem(); as m) {
                 <div class="panel" role="dialog" [attr.aria-label]="m.type === 'video' ? 'Video details' : 'Image details'" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
                     <div class="panel-preview">
@@ -200,15 +217,49 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                         }
                     </div>
                     <p class="caption panel-meta">{{ meta(m) }}</p>
+                    @if (m.type === 'image') {
+                        <!-- Alt text: written as you type (Q-D); Escape puts back the text the panel opened with. -->
+                        <div class="panel-field">
+                            <div class="panel-field-head">
+                                <label class="panel-label" [for]="altId()">Alternative text</label>
+                                <span class="ai-wrap" [apTooltip]="notInProto" apTooltipPosition="top">
+                                    <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" [disabled]="true">Generate with AI</ap-button>
+                                </span>
+                            </div>
+                            <div class="ap-textarea-field">
+                                <textarea [id]="altId()" rows="3" [value]="m.alt ?? ''" [attr.maxlength]="altMax()" [disabled]="!!editLock()" cdkFocusInitial
+                                          placeholder="Describe the image for people who use screen readers"
+                                          (input)="setAlt(m, $any($event.target).value)"></textarea>
+                            </div>
+                            <span class="caption counter">
+                                {{ (m.alt ?? '').length }} / {{ altMax() }} characters
+                                @if (mixedLimits()) {
+                                    <span [apTooltip]="minLimitText()" apTooltipPosition="top" tabindex="0" [attr.aria-label]="minLimitText()"><app-severity-icon type="info"></app-severity-icon></span>
+                                }
+                            </span>
+                        </div>
+                        <!-- Common crop in one click: the selected networks' presets + Original, centred (Q4). -->
+                        <div class="panel-field">
+                            <span class="panel-label" [id]="ratioId()">Ratio</span>
+                            <div class="ratios" role="group" [attr.aria-labelledby]="ratioId()" [apTooltip]="cropLock()" [apTooltipDisabled]="!cropLock()" apTooltipPosition="top">
+                                @for (r of ratioOptions(m); track r.text) {
+                                    <ap-button [config]="{ style: 'stroked', color: r.active ? 'blue' : 'grey' }" [disabled]="!!cropLock()"
+                                               [attr.aria-pressed]="r.active" [attr.title]="r.title" (click)="setRatio(m, r.ratio)">{{ r.text }}</ap-button>
+                                }
+                            </div>
+                        </div>
+                    }
                     <div class="panel-footer">
                         <ap-button [config]="{ style: 'ghost', color: 'red' }" (click)="remove(m)">{{ m.type === 'video' ? 'Delete video' : 'Delete image' }}</ap-button>
                         <span class="push"></span>
                         @if (m.type === 'image') {
-                            <span [apTooltip]="editLock()" [apTooltipDisabled]="!editLock()" apTooltipPosition="top">
-                                <ap-button [config]="{ style: 'ghost', color: 'blue' }" [disabled]="!!editLock()" (click)="openEditor(m, 'crop')">Adjust crop</ap-button>
+                            <span [apTooltip]="cropLock()" [apTooltipDisabled]="!cropLock()" apTooltipPosition="top">
+                                <ap-button [config]="{ style: 'ghost', color: 'blue' }" [disabled]="!!cropLock()" (click)="openEditor(m, 'crop')">Adjust crop</ap-button>
                             </span>
+                            <ap-button [config]="{ style: 'primary', color: 'blue' }" (click)="closePanel(true)">Done</ap-button>
+                        } @else {
+                            <ap-button [config]="{ style: 'primary', color: 'blue' }" cdkFocusInitial (click)="closePanel(true)">Done</ap-button>
                         }
-                        <ap-button [config]="{ style: 'primary', color: 'blue' }" (click)="closePanel(true)">Done</ap-button>
                     </div>
                 </div>
             }
@@ -263,6 +314,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
         /* The thumbnail is this block's one bold element: it states upload, problem, alt and duration without words. */
         .thumb {
             position: relative; width: 56px; height: 56px; flex-shrink: 0; border-radius: var(--sys-border-radius-md); overflow: hidden;
+            scroll-margin-top: var(--ref-spacing-xxxl); /* keeps the editor's last lines in view when a panel opens */
             background: var(--ref-color-grey-05); cursor: pointer;
             img, video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
             &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
@@ -295,17 +347,40 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
 
         /* Detail panel: floats above the page, so it takes the dropdown elevation (house rule: floating only). */
         .panel {
-            width: 320px; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--ref-spacing-xs);
+            /* 360, not 320: the eight distinct presets of all four networks then fit on two rows. */
+            width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--ref-spacing-xs);
             padding: var(--ref-spacing-sm); background: var(--ref-color-white);
             border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
             box-shadow: var(--comp-action-dropdown-box-shadow);
+            /* When neither below nor above has room, the panel scrolls rather than cover the thumbnails (pane: styles.scss). */
+            min-height: 0; overflow-y: auto;
         }
-        .panel-preview { display: flex; justify-content: center; height: 160px; border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-05); overflow: hidden; }
+        .counter { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); align-self: flex-end; }
+        .panel-preview { display: flex; justify-content: center; flex-shrink: 0; height: 120px; border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-05); overflow: hidden; }
         .panel-preview video { width: 100%; height: 100%; object-fit: contain; }
         .panel-frame { height: 100%; max-width: 100%; overflow: hidden; }
         .panel-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .panel-meta { overflow-wrap: anywhere; }
         .panel-footer { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
+        .panel-field { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); align-items: flex-start; }
+        .panel-field > .ap-textarea-field { align-self: stretch; }
+        .panel-field-head { display: flex; align-items: center; justify-content: space-between; align-self: stretch; }
+        .panel-label { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+        .ai-wrap { display: inline-flex; }
+        .ratios { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
+
+        /* "+ALT" is an acronym chip (X / Bluesky convention), not a styled uppercase label (house rule). */
+        .mark.alt-wrap { left: 2px; bottom: 2px; }
+        .mark.alt { left: 2px; bottom: 2px; height: 16px; border-radius: var(--sys-border-radius-sm); background: var(--ref-color-white); }
+        .mark.alt-wrap .mark.alt { position: static; }
+        .mark.alt.done { width: 16px; }
+        .mark.alt.add {
+            border: none; padding: 0 var(--ref-spacing-xxxs); cursor: pointer; color: var(--ref-color-electric-blue-100);
+            font-family: inherit; font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: 16px;
+            &:hover:not(:disabled) { background: var(--ref-color-electric-blue-10); }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
+            &:disabled { cursor: default; color: var(--sys-text-color-light); }
+        }
     `],
 })
 export class MediaSectionComponent {
@@ -325,6 +400,9 @@ export class MediaSectionComponent {
     private dragTimer?: ReturnType<typeof setTimeout>;
     errors = signal<string[]>([]);
     readonly waitUpload = WAIT_UPLOAD;
+    readonly notInProto = NOT_IN_PROTO;
+    altId = computed(() => `media-alt-${this.target() ?? 'base'}`);
+    ratioId = computed(() => `media-ratio-${this.target() ?? 'base'}`);
     readonly positions = PANEL_POSITIONS;
 
     /** A customized profile that still shows the base media: read-only, every write is blocked. */
@@ -408,7 +486,15 @@ export class MediaSectionComponent {
             return { ids, where };
         };
         const n = (count: number) => `${count} image${count > 1 ? 's' : ''}`;
-        const others = (type: 'error' | 'warning') => issues.filter(i => i.type === type && i.mediaIds.length && i.kind !== 'IMAGE_RATIO_RANGE' && i.kind !== 'IMAGE_RECOMMENDED_RATIO');
+        /** Non-ratio issues grouped by prod title: "Facebook, LinkedIn: Mixed media aren't allowed". */
+        const others = (type: 'error' | 'warning') => {
+            const byTitle = new Map<string, string[]>();
+            for (const i of issues) {
+                if (i.type !== type || !i.mediaIds.length || i.kind === 'IMAGE_RATIO_RANGE' || i.kind === 'IMAGE_RECOMMENDED_RATIO') continue;
+                byTitle.set(i.title, [...new Set([...(byTitle.get(i.title) ?? []), i.network])]);
+            }
+            return [...byTitle].map(([title, nets]) => ({ title, network: nets.join(', ') }));
+        };
         const more = (rest: number) => (rest > 0 ? ` (+${rest} more)` : '');
 
         const crop = ratio('error');
@@ -446,6 +532,49 @@ export class MediaSectionComponent {
         return '';
     });
 
+    /** Prod forbids cropping while an Instagram profile has user or product tags. */
+    private tagged = computed(() => {
+        const pid = this.target();
+        const ids = pid ? [pid] : this.state.selectedProfiles().map(p => p.id);
+        return ids.some(id => this.state.profileNetwork(id) === 'instagram'
+            && (this.state.optionsFor('instagram', id).userTags.length > 0 || this.state.optionsFor('instagram', id).productTags.length > 0));
+    });
+    cropLock = computed(() => this.editLock() || (this.tagged() ? 'You cannot crop an image while it has tags' : ''));
+
+    altMax = computed(() => Math.min(...this.networks().map(n => ALT_TEXT_MAX[n])));
+    mixedLimits = computed(() => new Set(this.networks().map(n => ALT_TEXT_MAX[n])).size > 1);
+    // Prod wording (publishing-composer), with the network that sets the limit.
+    minLimitText = computed(() => {
+        const n = this.networks().find(x => ALT_TEXT_MAX[x] === this.altMax())!;
+        return `Character limit is set to the minimum supported across selected networks (${NETWORK_RULES[n].label}: ${this.altMax()}). You can customize per profile in Previews.`;
+    });
+
+    /** Original + the selected networks' prod presets, one button per distinct ratio. */
+    ratioOptions(m: MediaItem): { text: string; title: string; ratio: number | null; active: boolean }[] {
+        const current = m.crop?.ratio ?? null;
+        const seen = new Map<string, { text: string; titles: string[]; ratio: number }>();
+        for (const n of this.networks()) {
+            for (const p of PRESETS[n]) {
+                const e = seen.get(p.text) ?? { text: p.text, titles: [], ratio: p.ratio };
+                e.titles.push(`${NETWORK_RULES[n].label} ${p.label.toLowerCase()}`);
+                seen.set(p.text, e);
+            }
+        }
+        return [
+            { text: 'Original', title: formatRatio(m.width / m.height), ratio: null, active: current === null },
+            ...[...seen.values()].map(e => ({ text: e.text, title: e.titles.join(', '), ratio: e.ratio, active: current !== null && Math.abs(current - e.ratio) < 0.01 })),
+        ];
+    }
+
+    setRatio(m: MediaItem, ratio: number | null): void {
+        const crop: MediaCrop | undefined = ratio === null ? undefined : { ratio, x: 50, y: 50, zoom: 1 };
+        this.state.updateMedia(this.target(), m.id, { crop });
+    }
+
+    setAlt(m: MediaItem, alt: string): void {
+        this.state.updateMedia(this.target(), m.id, { alt: alt || undefined });
+    }
+
     // ── Detail panel ────────────────────────────────────────────────────────
     panelId = signal<number | null>(null);
     panelItem = computed(() => this.list().find(m => m.id === this.panelId()) ?? null);
@@ -460,15 +589,36 @@ export class MediaSectionComponent {
         this.openPanel(item, e.currentTarget as HTMLElement);
     }
 
+    /** Alt text as it was when the panel opened on this media: Escape restores it (interaction-patterns §9). */
+    private altAtOpen: string | undefined;
+
     openPanel(item: MediaItem, el: HTMLElement): void {
+        if (this.panelId() !== item.id) this.tidyAlt();
+        this.altAtOpen = item.alt;
+        // Room for the whole panel below the thumbnail, else bring the tray up first (scroll-margin-top in the styles).
+        if (window.innerHeight - el.getBoundingClientRect().bottom < PANEL_ROOM) el.scrollIntoView({ block: 'start' });
         this.originEl.set(el);
         this.panelId.set(item.id);
+        // "One click, then type": focus the alt field, also when re-anchoring (the focus trap only captures on creation).
+        setTimeout(() => document.getElementById(this.altId())?.focus());
     }
 
     openPanelById(id: number): void {
         const el = this.thumbEl(id);
         const item = this.list().find(m => m.id === id);
         if (el && item) this.openPanel(item, el);
+    }
+
+    cancelPanel(): void {
+        const m = this.panelItem();
+        if (m && m.type === 'image') this.state.updateMedia(this.target(), m.id, { alt: this.altAtOpen });
+        this.closePanel(true);
+    }
+
+    /** Trim once, when leaving the media: trimming on each keystroke would eat the space being typed. */
+    private tidyAlt(): void {
+        const m = this.panelItem();
+        if (m?.alt !== undefined && m.alt.trim() !== m.alt) this.state.updateMedia(this.target(), m.id, { alt: m.alt.trim() || undefined });
     }
 
     /** A click on one of this tray's thumbnails re-anchors the panel (handled by the thumbnail): keep it open. */
@@ -483,6 +633,7 @@ export class MediaSectionComponent {
     closePanel(refocus: boolean): void {
         const id = this.panelId();
         if (id === null) return;
+        this.tidyAlt();
         this.panelId.set(null);
         if (refocus) this.thumbEl(id)?.focus();
     }
@@ -515,6 +666,17 @@ export class MediaSectionComponent {
         if (e.target !== e.currentTarget || this.uploading()) return;
         const total = this.list().length;
         const name = item.type === 'video' ? 'Video' : 'Image';
+        // Q-G: Enter opens the details, Space picks up (v1 grabbed on both).
+        if (e.key === 'Enter' && this.grabbed() !== item.id) {
+            e.preventDefault();
+            this.openPanel(item, e.currentTarget as HTMLElement);
+            return;
+        }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && this.grabbed() !== item.id) {
+            e.preventDefault();
+            this.remove(item);
+            return;
+        }
         if (e.key === ' ' || e.key === 'Enter') {
             e.preventDefault();
             if (this.grabbed() === item.id) {
@@ -568,11 +730,8 @@ export class MediaSectionComponent {
     openEditor(media: MediaItem, tab: MediaEditorTab): void {
         if (this.inherited()) return;
         const target = this.target();
-        const ids = target ? [target] : this.state.selectedProfiles().map(p => p.id);
-        const cropLocked = ids.some(id => this.state.profileNetwork(id) === 'instagram'
-            && (this.state.optionsFor('instagram', id).userTags.length > 0 || this.state.optionsFor('instagram', id).productTags.length > 0));
-        const data: MediaEditorData = { items: this.list(), startId: media.id, tab, networks: this.networks(), cropLocked };
-        this.panelId.set(null);
+        const data: MediaEditorData = { items: this.list(), startId: media.id, tab, networks: this.networks(), cropLocked: this.tagged() };
+        this.closePanel(false);
         ModalComponent.openDialog(this.dialog, { matDialogConfig: { data } }, MediaEditorModalComponent)
             .afterClosed().subscribe((result: MediaEditorResult | undefined) =>
                 result?.forEach(({ id, ...patch }) => this.state.updateMedia(target, id, patch)));
