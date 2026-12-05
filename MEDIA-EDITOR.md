@@ -188,7 +188,7 @@ Pas d'élévation imbriquée : la modale DS est la seule surface élevée. Le ra
 3. **Zoom ×4** relatif à l'ajustement : OK.
 4. **Alt text sous la ligne de flottaison** : on garde le défilement du rail, pas d'onglets.
 5. **Les erreurs de règles réseau n'ont pas leur place dans le bloc Media ni dans l'éditeur** (2026-12-05). Retirés :
-   bordures et pastilles rouges des vignettes, ligne de résumé et son bouton Fix, ligne d'erreur de la rangée
+   bordures et pastilles rouges des vignettes, ligne de résumé et son bouton Fix, « An image or a video is required » de l'état vide, ligne d'erreur de la rangée
    héritée, ligne de règle du rail, pastilles de la pellicule. Le bloc garde une ligne neutre (« 4 images, 1 video »)
    et les erreurs d'upload. Les règles restent dans les vérifications de la colonne d'aperçu.
    Effet de bord : avec moins de contenu, l'alt text tient maintenant dans le rail à 1440×900.
