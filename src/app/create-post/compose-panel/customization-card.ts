@@ -61,8 +61,6 @@ import { PostEditorComponent } from './post-editor';
         .group-body { background: var(--ref-color-white); }
         app-post-editor { display: block; padding: var(--ref-spacing-sm); }
         .block { display: block; border-top: 1px solid var(--ref-color-grey-20); }
-        .group-body ::ng-deep app-media-section .inherited-row,
-        .group-body ::ng-deep app-media-section .ap-accordion:not(.highlight) { border: none; border-radius: 0; } /* the dashed drag highlight still shows */
     `],
 })
 export class CustomizationCardComponent {

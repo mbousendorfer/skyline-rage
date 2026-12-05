@@ -2,21 +2,21 @@
 import { LoaderComponent } from '@agorapulse/ui-animations';
 import { ActionDropdownComponent, ActionDropdownItem, ActionDropdownTriggerDirective } from '@agorapulse/ui-components/action-dropdown';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
-import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
-import { InfoboxComponent } from '@agorapulse/ui-components/infobox';
+import { CloseButtonComponent } from '@agorapulse/ui-components/close-button';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
-import { cropStyle, formatDuration, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { ALT_TEXT_MAX, cropStyle, formatDuration, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { Severity, SeverityIconComponent } from '../severity-icon';
 import { ComposerCardComponent } from './composer-card';
-import { SeverityIconComponent } from '../severity-icon';
 import { MediaLibraryModalComponent } from './media-library-modal';
-import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, MediaEditorTab } from './media-editor-modal';
+import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult } from './media-editor-modal';
 
 const MB = 1024 * 1024;
 let nextId = Date.now();
@@ -24,26 +24,55 @@ let nextId = Date.now();
 const NOT_IN_PROTO = 'Not available in this prototype';
 const WAIT_UPLOAD = 'Please wait for the end of the upload';
 
+interface StatusLine { severity?: Severity; text: string; fixId?: number }
+
 /**
- * The Media card (MEDIA.md §3.1). One component for the base (`profileId` null) and for a
- * customized profile. Writes to the store; uploads are simulated (no server), metadata is real.
+ * The Media block (v3): a bounded "Media" card like the options cards, 96px thumbnails, one status line, and
+ * one DS modal to edit (crop, alternative text, ratio). On the base post it is a collapsible composer card;
+ * inside a customization group (one box only) it is a flat section with the same head row.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    imports: [ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, IconButtonComponent, InfoboxComponent, LoaderComponent, SymbolComponent, TooltipDirective],
+    imports: [NgTemplateOutlet, ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
+
+        <ng-template #headActions>
+            @if (profileId(); as pid) {
+                @if (inherited()) {
+                    <span [apTooltip]="list().length ? '' : noBaseMedia" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="!list().length" (click)="state.customizeMedia(pid)">Customize media</ap-button>
+                    </span>
+                } @else {
+                    <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(pid)">Use base media</ap-button>
+                }
+            }
+        </ng-template>
+
+        @if (profileId() === null) {
+            <app-composer-card cardTitle="Media" symbolId="multiple-images" [(expanded)]="expanded" [meta]="list().length ? '(' + list().length + ')' : ''" [highlight]="dragActive()">
+                <div class="body"><ng-container *ngTemplateOutlet="body"></ng-container></div>
+            </app-composer-card>
+        } @else {
+            <!-- Inside a customization group: a flat section, same head row as the card (no box in a box). -->
+            <section class="flat" [class.drag-over]="dragActive()" aria-label="Media">
+                <div class="flat-head">
+                    <ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>
+                    <h4 class="flat-title">Media</h4>
+                    <span class="push"><ng-container *ngTemplateOutlet="headActions"></ng-container></span>
+                </div>
+                <ng-container *ngTemplateOutlet="body"></ng-container>
+            </section>
+        }
+
+        <ng-template #body>
         @if (inherited()) {
-            <!-- A customized profile that uses the base media: one row, read-only (Matthieu: condense the group). -->
-            @let pid = profileId()!;
-            <div class="inherited-row">
-                <ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>
-                <span class="inherited-title">Media</span>
-                <span class="media-meta">Same as base post</span>
+            <!-- A customized profile that uses the base media: read-only (Q3). -->
+            <div class="inherited">
                 @if (list().length) {
                     <div class="mini-thumbs" role="list" [attr.aria-label]="summary()">
-                        @for (item of list().slice(0, 4); track item.id) {
+                        @for (item of list().slice(0, 6); track item.id) {
                             <span class="mini-thumb" role="listitem" [apTooltip]="item.name ?? ''" apTooltipPosition="top">
                                 @if (item.type === 'video') {
                                     <video [src]="item.url" [muted]="true" preload="metadata" [attr.aria-label]="item.name ?? 'Video ' + ($index + 1)"></video>
@@ -52,211 +81,215 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                 }
                             </span>
                         }
-                        @if (list().length > 4) { <span class="media-meta">+{{ list().length - 4 }}</span> }
+                        @if (list().length > 6) { <span class="caption">+{{ list().length - 6 }}</span> }
                     </div>
-                    @if (firstIssue(); as issue) {
-                        <span [apTooltip]="issue.text" apTooltipPosition="top" [attr.aria-label]="issue.text"><app-severity-icon [type]="issue.type"></app-severity-icon></span>
-                    }
                 }
-                <span class="push" [apTooltip]="list().length ? '' : noBaseMedia" apTooltipPosition="top">
-                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="!list().length" (click)="state.customizeMedia(pid)">Customize media</ap-button>
-                </span>
+                @if (pasteNote()) {
+                    <span class="status problem" role="status"><app-severity-icon type="info"></app-severity-icon>{{ pasteNote() }}</span>
+                } @else if (firstIssue(); as issue) {
+                    <span class="status problem"><app-severity-icon [type]="issue.type"></app-severity-icon>{{ issue.text }}</span>
+                } @else {
+                    <span class="caption">{{ list().length ? 'Same media as the base post' : 'The base post has no media' }}</span>
+                }
             </div>
         } @else {
-        <div (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
-        <app-composer-card cardTitle="Media" symbolId="multiple-images" [meta]="list().length ? '(' + list().length + ')' : ''"
-            [highlight]="dragActive()" [(expanded)]="expanded">
-                <div class="ap-accordion-content media-body">
-                    <!-- A customized profile shows the base media read-only until "Customize media" (Q3). -->
-                    @if (profileId(); as pid) {
-                        <div class="source-row">
-                            @if (inherited()) {
-                                <span class="media-meta">Same as base post</span>
-                                <span [apTooltip]="list().length ? '' : noBaseMedia" apTooltipPosition="top">
-                                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="!list().length" (click)="state.customizeMedia(pid)">Customize media</ap-button>
-                                </span>
-                            } @else {
-                                <span class="media-meta">Customized for this profile</span>
-                                <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(pid)">Use base media</ap-button>
-                            }
-                        </div>
-                    }
-                    @for (e of errors(); track e) {
-                        <ap-infobox type="error" [closable]="true" (closed)="dismissError(e)">{{ e }}</ap-infobox>
-                    }
-
-                    @if (list().length === 0 && !inherited()) {
-                        <div class="drop-zone">
-                            <span>Drag &amp; drop files anywhere</span>
-                            <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-up" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
-                        </div>
-                        @if (limitHint()) {
-                            <p class="media-meta">{{ limitHint() }}</p>
-                        }
-                    } @else if (list().length > 0) {
-                        <div class="media-list">
-                            @if (!inherited()) {
-                            <span [apTooltip]="uploading() ? waitUpload : ''" apTooltipPosition="top">
-                                <button type="button" class="add-tile" aria-label="Add media" [disabled]="uploading()" [apActionDropdownTrigger]="uploadMenu">
-                                    <ap-symbol symbolId="plus" size="sm" color="basic-grey"></ap-symbol>
-                                </button>
-                            </span>
-                            }
-                            <div class="thumbs" role="list" [attr.aria-label]="'Media, in publishing order'"
-                                 cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="uploading() || inherited()"
-                                 (cdkDropListDropped)="onDropped($event)">
-                            @for (item of list(); track item.id) {
-                                @let issue = issuesByMedia().get(item.id);
-                                <div class="media-thumb" role="listitem" tabindex="0" cdkDrag [class.readonly]="inherited()"
-                                     [attr.data-media-id]="item.id"
-                                     [attr.aria-label]="thumbLabel(item, $index) + (issue ? '. ' + issue.text : '')"
-                                     [attr.aria-describedby]="inherited() ? null : helpId()"
-                                     [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id"
-                                     (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
-                                    <div class="drag-placeholder" *cdkDragPlaceholder></div>
-                                    @if (item.type === 'video') {
-                                        <video [src]="item.url" [muted]="true" preload="metadata" [attr.aria-label]="item.name ?? 'Video ' + ($index + 1)"></video>
-                                        @if (!item.upload) {
-                                            <span class="play-badge" aria-hidden="true"><ap-symbol symbolId="play-fill" size="xs" color="white"></ap-symbol></span>
-                                            @if (item.durationSec !== undefined) {
-                                                <span class="duration">{{ duration(item.durationSec) }}</span>
-                                            }
-                                        }
-                                    } @else {
-                                        <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
-                                    }
-                                    @if (issue) {
-                                        @if (issue.cropFix && item.type === 'image' && !inherited()) {
-                                            <button type="button" class="issue-badge fixable" [apTooltip]="issue.text + ' · Click to crop'" apTooltipPosition="top"
-                                                    [attr.aria-label]="issue.text + '. Crop image'" (click)="openEditor(item, 'crop')">
-                                                <app-severity-icon [type]="issue.type"></app-severity-icon>
-                                            </button>
-                                        } @else {
-                                            <span class="issue-badge" [apTooltip]="issue.text" apTooltipPosition="top">
-                                                <app-severity-icon [type]="issue.type"></app-severity-icon>
-                                            </span>
-                                        }
-                                    }
-                                    @if (item.alt) {
-                                        <span class="alt-badge" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom">ALT</span>
-                                    }
-                                    @if (item.upload; as up) {
-                                        <div class="upload-state" role="status">
-                                            <ap-loader [diameter]="16" color="blue"></ap-loader>
-                                            <span class="progress">{{ up.progress }}%</span>
-                                        </div>
-                                    } @else if (!inherited()) {
-                                        <div class="media-overlay">
-                                            <ap-icon-button class="media-overlay-btn" type="flat" symbolId="more" ariaLabel="Media options" [apActionDropdownTrigger]="mediaMenu"></ap-icon-button>
-                                            <ap-action-dropdown #mediaMenu [items]="item.type === 'video' ? videoMenuItems : imageMenuItems()" (itemClick)="onMediaMenu(item, $event)"></ap-action-dropdown>
-                                            <ap-icon-button class="media-overlay-btn" type="flat" symbolId="trash" [ariaLabel]="item.type === 'video' ? 'Delete video' : 'Delete image'" (onClick)="state.removeMedia(target(), item.id)"></ap-icon-button>
-                                        </div>
-                                    }
-                                </div>
-                            }
-                            </div>
-                        </div>
-                        <p class="media-meta">{{ summary() }}@if (!inherited()) { · Drag to reorder}@if (limitHint()) { · {{ limitHint() }}}</p>
-                        @if (!inherited()) { <span [id]="helpId()" class="visually-hidden">Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span> }
-                        <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
-                    }
-                    <ap-action-dropdown #uploadMenu [items]="uploadMenuItems()" (itemClick)="onUploadMenu($event)"></ap-action-dropdown>
-
-                    @if (dragActive()) {
-                        <div class="drop-overlay" aria-hidden="true">
-                            <ap-symbol symbolId="upload" size="md" color="basic-grey"></ap-symbol>
-                            <span>Drag and drop files to upload</span>
-                        </div>
+        <div class="zone" (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
+            @if (list().length === 0) {
+                <!-- Empty: a real drop zone, the block's call to action. -->
+                <div class="dropzone" [class.problem]="status()?.severity">
+                    <ap-symbol symbolId="upload" size="md" color="basic-grey"></ap-symbol>
+                    <span class="dz-title">{{ profileId() === null ? 'Drag & drop files anywhere' : 'Drag & drop files here' }}</span>
+                    <ap-button [config]="{ style: 'primary', color: 'blue' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
+                    @if (status(); as s) {
+                        <span class="status problem"><app-severity-icon [type]="s.severity!"></app-severity-icon>{{ s.text }}</span>
+                    } @else if (limitHint()) {
+                        <span class="caption">{{ limitHint() }}</span>
                     }
                 </div>
-        </app-composer-card>
+            } @else {
+                <div class="thumbs" role="list" aria-label="Media, in publishing order"
+                     cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="uploading()"
+                     (cdkDropListDropped)="onDropped($event)">
+                    @for (item of list(); track item.id) {
+                        @let issue = issuesByMedia().get(item.id);
+                        <div class="thumb" role="listitem" tabindex="0" cdkDrag
+                             [attr.data-media-id]="item.id"
+                             [attr.aria-label]="thumbLabel(item, $index) + (issue ? '. ' + issue.text : '')"
+                             [attr.aria-describedby]="helpId()"
+                             [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id"
+                             [class.sev-error]="issue?.type === 'error'" [class.sev-warning]="issue?.type === 'warning'"
+                             (cdkDragStarted)="dragged = true" (cdkDragEnded)="endDrag()"
+                             (click)="onThumbClick($event, item)"
+                             (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
+                            <div class="drag-placeholder" *cdkDragPlaceholder></div>
+                            @if (item.type === 'video') {
+                                <video [src]="item.url" [muted]="true" preload="metadata" aria-hidden="true"></video>
+                            } @else {
+                                <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
+                            }
+                            @if (item.upload; as up) {
+                                <div class="upload-state" role="status">
+                                    <ap-loader [diameter]="24" color="blue"></ap-loader>
+                                    <span class="progress">{{ up.progress }}%</span>
+                                </div>
+                            } @else {
+                                @if (issue) {
+                                    <span class="mark issue" [apTooltip]="issue.text" apTooltipPosition="top"><app-severity-icon [type]="issue.type"></app-severity-icon></span>
+                                }
+                                @if (item.type === 'image') {
+                                    <!-- Alt text: "+ALT" opens the editor on the alt field (X / Bluesky convention). -->
+                                    @if (item.alt) {
+                                        <span class="mark alt done" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom">
+                                            <ap-symbol symbolId="alt-text" size="xs" color="basic-grey"></ap-symbol>
+                                        </span>
+                                    } @else {
+                                        <button type="button" class="mark alt add" aria-label="Add alternative text"
+                                                (click)="$event.stopPropagation(); openEditor(item, true)">+ALT</button>
+                                    }
+                                }
+                                @if (item.type === 'video' && item.durationSec !== undefined) {
+                                    <span class="mark duration">{{ duration(item.durationSec) }}</span>
+                                }
+                                <span class="mark delete">
+                                    <ap-close-button [ariaLabel]="item.type === 'video' ? 'Delete video' : 'Delete image'" (closed)="remove(item)"></ap-close-button>
+                                </span>
+                            }
+                        </div>
+                    }
+                    <span class="add-wrap" [apTooltip]="uploading() ? waitUpload : ''" apTooltipPosition="top">
+                        <button type="button" class="add-tile" [disabled]="uploading()" [apActionDropdownTrigger]="uploadMenu">
+                            <ap-symbol symbolId="plus" size="sm" color="basic-grey"></ap-symbol>
+                            <span>Add media</span>
+                        </button>
+                    </span>
+                </div>
+                <div class="status-line">
+                    @if (status(); as s) {
+                        <span class="status" [class.problem]="s.severity">
+                            @if (s.severity) { <app-severity-icon [type]="s.severity"></app-severity-icon> }
+                            {{ s.text }}
+                        </span>
+                        @if (s.fixId !== undefined) {
+                            <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="openEditorById(s.fixId)">Fix</ap-button>
+                        }
+                    }
+                </div>
+                <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
+                <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
+            }
+            @if (errors().length) {
+                <!-- Refused files never enter the store: one line per kind of refusal, one close for all. -->
+                <div class="refusals" role="alert">
+                    <div class="refusal-lines">
+                        @for (e of errors(); track e) {
+                            <span class="status problem"><app-severity-icon type="error"></app-severity-icon>{{ e }}</span>
+                        }
+                    </div>
+                    <ap-close-button ariaLabel="Dismiss upload errors" (closed)="errors.set([])"></ap-close-button>
+                </div>
+            }
+            @if (dragActive()) {
+                <div class="drop-overlay" aria-hidden="true">
+                    <ap-symbol symbolId="upload" size="sm" color="blue"></ap-symbol>
+                    <span>Drag and drop files to upload</span>
+                </div>
+            }
+            <ap-action-dropdown #uploadMenu [items]="uploadMenuItems()" (itemClick)="onUploadMenu($event)"></ap-action-dropdown>
         </div>
         }
+        </ng-template>
     `,
     styles: [`
         :host { display: block; }
-        .media-body { position: relative; }
-        .inherited-row {
-            display: flex; align-items: center; gap: var(--ref-spacing-xxs); min-height: 52px;
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
-            background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md);
-        }
-        .inherited-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
-        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); margin-left: var(--ref-spacing-xxs); }
-        .mini-thumb { width: 32px; height: 32px; border-radius: var(--ref-border-radius-sm); overflow: hidden; flex-shrink: 0; }
-        .mini-thumb img, .mini-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .push { margin-left: auto; }
-        .source-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-xs); margin-bottom: var(--ref-spacing-xs); }
-        .drop-zone {
-            display: flex; flex-direction: column; align-items: center; gap: var(--ref-spacing-md);
-            padding: var(--ref-spacing-md); border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
-            font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-default);
-        }
-        .media-meta { margin: 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
+        .caption { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); margin: 0; }
+        .push { margin-left: auto; display: inline-flex; }
+        .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-        /* Prod: a 102px dashed "+" tile, then 102px thumbnails 8px apart. */
-        .media-list { display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs); }
-        .thumbs { flex: 1; display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); min-height: 102px; }
+        /* Base: the composer card's body, 16px padding as the options cards. */
+        .body { padding: var(--ref-spacing-sm); background: var(--ref-color-white); }
+        /* Customization group: flat section, same head row, 16px padding. */
+        .flat { padding: var(--ref-spacing-sm); display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .flat-head { display: flex; align-items: center; gap: var(--ref-spacing-xxs); min-height: 32px; }
+        .flat-title { margin: 0; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+
+        .zone { position: relative; display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .status { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxs); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
+        .status.problem { color: var(--sys-text-color-default); }
+        .status-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; min-height: 24px; }
+        .status-line:empty { display: none; }
+        .refusals { display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs); }
+        .refusal-lines { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
+
+        /* Empty: the drop zone is the call to action. */
+        .dropzone {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
+            min-height: 160px; padding: var(--ref-spacing-md); box-sizing: border-box; text-align: center;
+            border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-05);
+        }
+        .dz-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+
+        .inherited { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; }
+        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
+        .mini-thumb { width: 48px; height: 48px; border-radius: var(--sys-border-radius-md); overflow: hidden; flex-shrink: 0; }
+        .mini-thumb img, .mini-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        /* 96px thumbnails 8px apart, wrapping: never a horizontal scroll that hides media. */
+        .thumbs { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
         .drag-placeholder {
-            width: 102px; height: 102px; border-radius: var(--sys-border-radius-md);
+            width: 96px; height: 96px; border-radius: var(--sys-border-radius-md); box-sizing: border-box;
             border: 1.5px dashed var(--ref-color-electric-blue-100); background: var(--ref-color-electric-blue-05);
         }
-        .cdk-drag-animating, .thumbs.cdk-drop-list-dragging .media-thumb:not(.cdk-drag-placeholder) { transition: transform 200ms ease; }
-        .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .cdk-drag-animating, .thumbs.cdk-drop-list-dragging .thumb:not(.cdk-drag-placeholder) { transition: transform 200ms ease; }
+        .add-wrap { display: inline-flex; }
         .add-tile {
-            width: 102px; height: 102px; display: flex; align-items: center; justify-content: center; cursor: pointer;
-            background: var(--ref-color-white); border: 1.5px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
+            width: 96px; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxxs);
+            cursor: pointer; padding: 0; font-family: inherit; color: var(--sys-text-color-default);
+            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
+            background: var(--ref-color-white); border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md);
             &:hover:not(:disabled) { border-color: var(--ref-color-electric-blue-100); }
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); outline-offset: 2px; }
-            &:disabled { cursor: default; opacity: 0.5; }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
+            &:disabled { cursor: default; color: var(--sys-text-color-light); }
         }
-        .media-thumb {
-            position: relative; width: 102px; height: 102px; border-radius: var(--sys-border-radius-md); overflow: hidden;
-            background: var(--ref-color-grey-05); cursor: grab;
-            &.readonly { cursor: default; }
+
+        .thumb {
+            position: relative; width: 96px; height: 96px; flex-shrink: 0; border-radius: var(--sys-border-radius-md); overflow: hidden;
+            background: var(--ref-color-grey-05); cursor: pointer;
+            img, video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+            &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--ref-color-grey-20); }
+            &.sev-error::after { box-shadow: inset 0 0 0 2px var(--ref-color-red-100); }
+            &.sev-warning::after { box-shadow: inset 0 0 0 2px var(--ref-color-tag-orange-150); }
+            &:hover::after { box-shadow: inset 0 0 0 1px var(--ref-color-electric-blue-100); }
             &:focus-visible, &.grabbed { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
             &.cdk-drag-preview { cursor: grabbing; }
-            img, video { width: 100%; height: 100%; object-fit: cover; display: block; }
             &.uploading img, &.uploading video { filter: blur(2px); opacity: 0.5; }
-            .media-overlay {
-                position: absolute; top: 0; right: 0; display: flex; gap: var(--ref-spacing-xxxs);
-                padding: var(--ref-spacing-xxxs); border-bottom-left-radius: var(--sys-border-radius-md);
-                background: var(--ref-color-white); opacity: 0; transition: opacity 0.15s;
-            }
-            &:hover .media-overlay, &:focus-within .media-overlay { opacity: 1; }
-            @media (hover: none), (max-width: 1024px) { .media-overlay { opacity: 1; } }
         }
-        .issue-badge, .alt-badge {
-            position: absolute; display: flex; align-items: center; justify-content: center;
-            background: var(--ref-color-white); border-radius: var(--sys-border-radius-sm);
-        }
-        .issue-badge { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); border-radius: 50%; }
-        button.issue-badge { border: none; padding: 0; cursor: pointer; }
-        .alt-badge {
-            left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs);
-            font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight);
-            line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-default);
-        }
-        .upload-state {
-            position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
-        }
-        .progress { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--ref-color-electric-blue-100); }
-        .play-badge {
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-            /* Prod: slate at 60% (grey-100). */
-            background: color-mix(in srgb, var(--ref-color-grey-100) 60%, transparent);
-        }
-        .duration {
-            position: absolute; right: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs);
-            padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
+        .mark { position: absolute; display: flex; align-items: center; justify-content: center; }
+        .mark.issue { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); border-radius: 50%; background: var(--ref-color-white); }
+        .mark.duration {
+            right: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
             background: var(--ref-color-white); color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
         }
+        .mark.delete { top: var(--ref-spacing-xxxs); right: var(--ref-spacing-xxxs); border-radius: 50%; background: var(--ref-color-white); opacity: 0; transition: opacity 0.15s; }
+        .thumb:hover .mark.delete, .thumb:focus-within .mark.delete, .thumb:focus .mark.delete { opacity: 1; }
+        @media (hover: none) { .mark.delete { opacity: 1; } }
+        .upload-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxxs); }
+        .progress { font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height); color: var(--ref-color-electric-blue-100); }
+
+        /* "+ALT" is an acronym chip (X / Bluesky convention), not a styled uppercase label (house rule). */
+        .mark.alt { left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); height: 20px; border-radius: var(--sys-border-radius-sm); background: var(--ref-color-white); }
+        .mark.alt.done { width: 20px; }
+        .mark.alt.add {
+            border: none; padding: 0 var(--ref-spacing-xxs); cursor: pointer; color: var(--ref-color-electric-blue-100);
+            font-family: inherit; font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: 20px;
+            &:hover { background: var(--ref-color-electric-blue-10); }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
+        }
+
         .drop-overlay {
-            position: absolute; inset: 0; z-index: 10; pointer-events: none;
-            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
-            background: var(--ref-color-electric-blue-05); border-radius: var(--sys-border-radius-lg);
+            position: absolute; inset: 0; z-index: 10; pointer-events: none; border-radius: var(--sys-border-radius-md);
+            display: flex; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
+            background: var(--ref-color-electric-blue-05); border: 1.5px dashed var(--ref-color-electric-blue-100);
             font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--ref-color-electric-blue-100);
         }
     `],
@@ -269,16 +302,18 @@ export class MediaSectionComponent {
     private fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
     private timers = new Set<ReturnType<typeof setInterval>>();
 
-    /** null = the base post; else the customized profile whose media this card edits. */
+    /** null = the base post; else the customized profile whose media this tray edits. */
     profileId = input<string | null>(null);
     target = computed(() => this.profileId());
     helpId = computed(() => `media-reorder-help-${this.target() ?? 'base'}`);
 
-    expanded = signal(true);
     dragActive = signal(false);
+    /** Base card's collapsed state: re-opened when files arrive or are refused, so nothing lands out of sight. */
+    expanded = signal(true);
     private dragTimer?: ReturnType<typeof setTimeout>;
     errors = signal<string[]>([]);
     readonly waitUpload = WAIT_UPLOAD;
+    readonly notInProto = NOT_IN_PROTO;
 
     /** A customized profile that still shows the base media: read-only, every write is blocked. */
     inherited = computed(() => { const pid = this.profileId(); return pid !== null && !this.state.hasOwnMedia(pid); });
@@ -291,6 +326,8 @@ export class MediaSectionComponent {
         return pid ? [this.state.profileNetwork(pid)] : this.state.selectedNetworks();
     });
     limitHint = computed(() => mediaLimitHint(this.networks()));
+    /** Empty line: prod "Drag & drop files anywhere" on the base (the whole column takes files); a profile only takes them on its tray. */
+    emptyHint = computed(() => (this.target() === null ? ['Drag & drop files anywhere', this.limitHint()] : [this.limitHint()]).filter(Boolean).join(' · '));
     summary = computed(() => {
         const videos = this.list().filter(m => m.type === 'video').length;
         const images = this.list().length - videos;
@@ -307,19 +344,6 @@ export class MediaSectionComponent {
             { name: 'canva', label: 'Import from Canva', startSymbolId: 'canva-official', disabled: true, itemTooltipText: NOT_IN_PROTO },
         ];
     });
-    /** Crop presets and the alt text limit come from the selected networks: none selected, nothing to edit against. */
-    imageMenuItems = computed<ActionDropdownItem[]>(() => {
-        const none = this.networks().length === 0;
-        const tip = none ? 'Select a social profile first' : undefined;
-        return [
-            { name: 'crop', label: 'Edit image', startSymbolId: 'cropper', disabled: none, itemTooltipText: tip },
-            { name: 'alt', label: 'Add alternative text', startSymbolId: 'alt-text', disabled: none, itemTooltipText: tip },
-            { name: 'delete', label: 'Delete image', startSymbolId: 'trash', redModeEnabled: true },
-        ];
-    });
-    readonly videoMenuItems: ActionDropdownItem[] = [
-        { name: 'delete', label: 'Delete video', startSymbolId: 'trash', redModeEnabled: true },
-    ];
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.timers.forEach(clearInterval));
@@ -328,39 +352,158 @@ export class MediaSectionComponent {
     duration = formatDuration;
     cropStyle = cropStyle;
 
-    /**
-     * Rule badges (MEDIA.md §3.1): for the base, every selected profile that shows the base media;
-     * for a profile, its own. One entry per media: worst severity + "Network: title" lines.
-     */
-    issuesByMedia = computed(() => {
+    /** Profiles whose rules apply here: for the base, every selected profile that shows the base media; else this one. */
+    private judgedProfiles = computed(() => {
         const pid = this.target();
-        const profiles = pid ? [pid] : this.state.selectedProfiles().filter(p => !this.state.hasOwnMedia(p.id)).map(p => p.id);
-        const acc = new Map<number, { type: 'error' | 'warning'; lines: Set<string>; cropFix: boolean }>();
-        for (const id of profiles) {
-            const label = NETWORK_RULES[this.state.profileNetwork(id)].label;
-            for (const issue of this.state.mediaIssuesFor(id)) {
-                for (const mid of issue.mediaIds) {
-                    const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Set<string>(), cropFix: false };
-                    if (issue.type === 'error') e.type = 'error';
-                    if (issue.kind.startsWith('IMAGE_') && issue.kind.includes('RATIO')) e.cropFix = true;
-                    e.lines.add(`${label}: ${issue.title}`);
-                    acc.set(mid, e);
-                }
+        return pid ? [pid] : this.state.selectedProfiles().filter(p => !this.state.hasOwnMedia(p.id)).map(p => p.id);
+    });
+    /** Every issue with its network label. */
+    private issues = computed(() => this.judgedProfiles().flatMap(id =>
+        this.state.mediaIssuesFor(id).map(issue => ({ ...issue, network: NETWORK_RULES[this.state.profileNetwork(id)].label }))));
+
+    /** Thumbnail marks (MEDIA.md §3.1): one entry per media, worst severity + "Network: title" lines. */
+    issuesByMedia = computed(() => {
+        const acc = new Map<number, { type: 'error' | 'warning'; lines: Set<string> }>();
+        for (const issue of this.issues()) {
+            for (const mid of issue.mediaIds) {
+                const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Set<string>() };
+                if (issue.type === 'error') e.type = 'error';
+                e.lines.add(`${issue.network}: ${issue.title}`);
+                acc.set(mid, e);
             }
         }
-        return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: [...e.lines].join(' · '), cropFix: e.cropFix }]));
+        return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: [...e.lines].join(' · ') }]));
     });
 
-    /** One-row (inherited) mode: one severity icon for all thumbnails, errors first. */
+    /** Inherited row: one severity icon for all thumbnails, errors first. */
     firstIssue = computed(() => {
         const all = [...this.issuesByMedia().values()];
         if (!all.length) return null;
         return { type: all.some(i => i.type === 'error') ? 'error' as const : 'warning' as const, text: [...new Set(all.map(i => i.text))].join(' · ') };
     });
 
+    /**
+     * One status line, in this order: media required > rules summary > count and limit (upload refusals stack
+     * apart). Ratio problems get a crop sentence and Fix; every other rule keeps its prod title (Q2).
+     */
+    status = computed<StatusLine | null>(() => {
+        const issues = this.issues();
+        if (!this.list().length) {
+            return issues.some(i => i.kind === 'MEDIA_REQUIRED') ? { severity: 'error', text: 'An image or a video is required' } : null;
+        }
+        const ratio = (type: 'error' | 'warning') => {
+            const hits = issues.filter(i => i.type === type && (i.kind === 'IMAGE_RATIO_RANGE' || i.kind === 'IMAGE_RECOMMENDED_RATIO'));
+            const ids = [...new Set(hits.flatMap(i => i.mediaIds))];
+            const where = [...new Set(hits.map(i => i.network))].join(', ');
+            return { ids, where };
+        };
+        const n = (count: number) => `${count} image${count > 1 ? 's' : ''}`;
+        /** Non-ratio issues grouped by prod title: "Facebook, LinkedIn: Mixed media aren't allowed". */
+        const others = (type: 'error' | 'warning') => {
+            const byTitle = new Map<string, string[]>();
+            for (const i of issues) {
+                if (i.type !== type || !i.mediaIds.length || i.kind === 'IMAGE_RATIO_RANGE' || i.kind === 'IMAGE_RECOMMENDED_RATIO') continue;
+                byTitle.set(i.title, [...new Set([...(byTitle.get(i.title) ?? []), i.network])]);
+            }
+            return [...byTitle].map(([title, nets]) => ({ title, network: nets.join(', ') }));
+        };
+        const more = (rest: number) => (rest > 0 ? ` (+${rest} more)` : '');
+
+        const crop = ratio('error');
+        const errs = others('error');
+        if (crop.ids.length) {
+            return { severity: 'error', text: `${n(crop.ids.length)} need${crop.ids.length > 1 ? '' : 's'} cropping for ${crop.where}${more(errs.length)}`, fixId: crop.ids[0] };
+        }
+        if (errs.length) return { severity: 'error', text: `${errs[0].network}: ${errs[0].title}${more(errs.length - 1)}` };
+        const soft = ratio('warning');
+        const warns = others('warning');
+        if (soft.ids.length) {
+            return { severity: 'warning', text: `${n(soft.ids.length)} ${soft.ids.length > 1 ? "aren't" : "isn't"} in the recommended ratio for ${soft.where}${more(warns.length)}`, fixId: soft.ids[0] };
+        }
+        if (warns.length) return { severity: 'warning', text: `${warns[0].network}: ${warns[0].title}${more(warns.length - 1)}` };
+
+        const videos = this.list().filter(m => m.type === 'video').length;
+        const count = mediaCountLine(this.networks(), this.list().length - videos, videos);
+        return { text: count ? `${this.summary()} · ${count}` : this.summary() };
+    });
+
     thumbLabel(item: MediaItem, index: number): string {
         const kind = item.type === 'video' ? 'Video' : 'Image';
         return `${kind} ${index + 1} of ${this.list().length}${item.name ? ', ' + item.name : ''}`;
+    }
+
+    /** Crop presets and the alt limit come from the selected networks; an upload in flight locks every edit. */
+    editLock = computed(() => {
+        if (this.uploading()) return WAIT_UPLOAD;
+        if (this.networks().length === 0) return 'Select a social profile first';
+        return '';
+    });
+
+    /** Prod forbids cropping while an Instagram profile has user or product tags. */
+    private tagged = computed(() => {
+        const pid = this.target();
+        const ids = pid ? [pid] : this.state.selectedProfiles().map(p => p.id);
+        return ids.some(id => this.state.profileNetwork(id) === 'instagram'
+            && (this.state.optionsFor('instagram', id).userTags.length > 0 || this.state.optionsFor('instagram', id).productTags.length > 0));
+    });
+    cropLock = computed(() => this.editLock() || (this.tagged() ? 'You cannot crop an image while it has tags' : ''));
+
+    // No profile selected: no limit to show (the field is locked by editLock anyway).
+    altMax = computed(() => (this.networks().length ? Math.min(...this.networks().map(n => ALT_TEXT_MAX[n])) : null));
+    mixedLimits = computed(() => new Set(this.networks().map(n => ALT_TEXT_MAX[n])).size > 1);
+    // Prod wording (publishing-composer), with the network that sets the limit.
+    minLimitText = computed(() => {
+        const n = this.networks().find(x => ALT_TEXT_MAX[x] === this.altMax())!;
+        return `Character limit is set to the minimum supported across selected networks (${NETWORK_RULES[n].label}: ${this.altMax()}). You can customize per profile in Previews.`;
+    });
+
+    // ── Editor: one DS modal for crop, alt text and ratio, on every media of this block ──
+    /** A drag can end on a click (same mouseup): skip that one, then forget the drag. */
+    dragged = false;
+    endDrag(): void {
+        setTimeout(() => (this.dragged = false));
+    }
+
+    onThumbClick(e: MouseEvent, item: MediaItem): void {
+        if (this.dragged) { this.dragged = false; return; }
+        // No editing while an upload runs (deleting a half-uploaded item would let Undo bring it back stuck).
+        if (this.uploading()) return;
+        if ((e.target as Element).closest('ap-close-button, .mark.alt.add')) return;
+        this.openEditor(item);
+    }
+
+    openEditorById(id: number): void {
+        const item = this.list().find(m => m.id === id);
+        if (item) this.openEditor(item);
+    }
+
+    openEditor(media: MediaItem, focusAlt = false): void {
+        if (this.inherited() || this.uploading()) return;
+        const target = this.target();
+        const data: MediaEditorData = {
+            items: this.list(), startId: media.id, networks: this.networks(), focusAlt,
+            altMax: this.altMax(), altLimitNote: this.mixedLimits() ? this.minLimitText() : '',
+            editLock: this.editLock(), cropLock: this.cropLock(),
+        };
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data, maxWidth: '95vw' } }, MediaEditorModalComponent)
+            .afterClosed().subscribe((result: MediaEditorResult | undefined) => {
+                for (const r of result ?? []) this.state.updateMedia(target, r.id, { alt: r.alt, crop: r.crop });
+                setTimeout(() => this.thumbEl(media.id)?.focus());
+            });
+    }
+
+    private thumbEl(id: number): HTMLElement | null {
+        return this.host.nativeElement.querySelector(`[data-media-id="${id}"]`);
+    }
+
+    /** Q1: immediate, Undo in the snackbar. Focus goes to the next thumbnail, else the add tile. */
+    remove(item: MediaItem): void {
+        const list = this.list();
+        const index = list.findIndex(m => m.id === item.id);
+        const next = list[index + 1] ?? list[index - 1];
+        this.state.removeMedia(this.target(), item.id);
+        this.cdr.detectChanges();
+        (next ? this.thumbEl(next.id) : this.host.nativeElement.querySelector('.add-tile, .dropzone ap-button button'))?.focus();
     }
 
     // ── Reorder: mouse (CDK) and keyboard (Space / arrows / Escape, announced) ──
@@ -373,9 +516,20 @@ export class MediaSectionComponent {
     }
 
     onThumbKey(e: KeyboardEvent, item: MediaItem, index: number): void {
-        if (e.target !== e.currentTarget || this.uploading() || this.inherited()) return;
+        if (e.target !== e.currentTarget || this.uploading()) return;
         const total = this.list().length;
         const name = item.type === 'video' ? 'Video' : 'Image';
+        // Q-G: Enter opens the details, Space picks up (v1 grabbed on both).
+        if (e.key === 'Enter' && this.grabbed() !== item.id) {
+            e.preventDefault();
+            this.openEditor(item);
+            return;
+        }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && this.grabbed() !== item.id) {
+            e.preventDefault();
+            this.remove(item);
+            return;
+        }
         if (e.key === ' ' || e.key === 'Enter') {
             e.preventDefault();
             if (this.grabbed() === item.id) {
@@ -409,15 +563,14 @@ export class MediaSectionComponent {
     onThumbBlur(item: MediaItem): void {
         // Moving the node in the DOM blurs it: only drop when focus really left.
         setTimeout(() => {
-            const el = this.host.nativeElement.querySelector(`[data-media-id="${item.id}"]`);
-            if (this.grabbed() === item.id && document.activeElement !== el) this.grabbed.set(null);
+            if (this.grabbed() === item.id && document.activeElement !== this.thumbEl(item.id)) this.grabbed.set(null);
         });
     }
 
     // Render now and refocus in the same task, so a fast key burst never lands on <body>.
     private refocus(id: number): void {
         this.cdr.detectChanges();
-        (this.host.nativeElement.querySelector(`[data-media-id="${id}"]`) as HTMLElement | null)?.focus();
+        this.thumbEl(id)?.focus();
     }
 
     onUploadMenu(item: ActionDropdownItem): void {
@@ -426,43 +579,19 @@ export class MediaSectionComponent {
         if (item.name === 'library') this.openLibrary();
     }
 
-    onMediaMenu(media: MediaItem, item: ActionDropdownItem): void {
-        if (this.inherited()) return;
-        if (item.name === 'delete') this.state.removeMedia(this.target(), media.id);
-        if (item.name === 'crop' || item.name === 'alt') this.openEditor(media, item.name);
-    }
-
-    /** Crop + alternative text for every image of this target (MEDIA.md §3.4). */
-    openEditor(media: MediaItem, tab: MediaEditorTab): void {
-        if (this.inherited()) return;
-        const target = this.target();
-        const ids = target ? [target] : this.state.selectedProfiles().map(p => p.id);
-        const cropLocked = ids.some(id => this.state.profileNetwork(id) === 'instagram'
-            && (this.state.optionsFor('instagram', id).userTags.length > 0 || this.state.optionsFor('instagram', id).productTags.length > 0));
-        const data: MediaEditorData = { items: this.list(), startId: media.id, tab, networks: this.networks(), cropLocked };
-        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data } }, MediaEditorModalComponent)
-            .afterClosed().subscribe((result: MediaEditorResult | undefined) =>
-                result?.forEach(({ id, ...patch }) => this.state.updateMedia(target, id, patch)));
-    }
-
     onFilesSelected(event: Event): void {
         const input = event.target as HTMLInputElement;
         this.addFiles(Array.from(input.files ?? []));
         input.value = '';
     }
 
-    dismissError(e: string): void {
-        this.errors.update(list => list.filter(x => x !== e));
-    }
-
-    // ── Drag and drop: the card always; the whole Compose column for the base (prod "anywhere") ──
+    // ── Drag and drop: the tray always; the whole Compose column for the base (prod "anywhere") ──
     private hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
-    // offsetParent: the base card sits in a hidden tab while Customized posts is shown.
+    // offsetParent: the base tray sits in a hidden tab while Customized posts is shown.
     private inColumn = (e: DragEvent) => this.target() === null && this.host.nativeElement.offsetParent !== null && !!(e.target as Element | null)?.closest?.('app-compose-panel');
 
     private markDragging(): void {
         this.dragActive.set(true);
-        this.expanded.set(true);
         clearTimeout(this.dragTimer);
         // dragover fires every ~50ms while hovering: no dragover for 150ms means the drag left.
         this.dragTimer = setTimeout(() => this.dragActive.set(false), 150);
@@ -496,10 +625,42 @@ export class MediaSectionComponent {
         this.host.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 
+    // ── Paste: files only (never text), into the tray of the editor that has focus ──
+    /** Set when files are pasted on a profile that still uses the base media. */
+    pasteNote = signal('');
+    private pasteTimer?: ReturnType<typeof setTimeout>;
+
+    /**
+     * post-editor's onPaste prevents the default (text goes through its own insert) without stopping
+     * propagation, so the paste reaches the document. Exactly one tray handles it: the base one (visible)
+     * for a paste outside any customization card, else the tray of the card the paste came from.
+     */
+    @HostListener('document:paste', ['$event'])
+    onPaste(e: ClipboardEvent): void {
+        // Text with files (a copy from Excel or Word ships a picture of the cells too): the editor takes the text, no upload.
+        if (e.clipboardData?.getData('text/plain').trim()) return;
+        const files = Array.from(e.clipboardData?.files ?? []);
+        const from = e.target as Element | null;
+        if (!files.length || !from?.closest?.('app-compose-panel')) return;
+        const card = from.closest('app-customization-card');
+        const mine = this.target() === null
+            ? card === null && this.host.nativeElement.offsetParent !== null
+            : card !== null && card === this.host.nativeElement.closest('app-customization-card');
+        if (!mine) return;
+        if (this.inherited()) {
+            this.pasteNote.set('Customize media to add files to this profile');
+            clearTimeout(this.pasteTimer);
+            this.pasteTimer = setTimeout(() => this.pasteNote.set(''), 6000);
+            return;
+        }
+        this.addFiles(files);
+    }
+
     // ── Upload ──────────────────────────────────────────────────────────────
     /** Prod upload checks (type, size), then real metadata, then a simulated progress. */
     async addFiles(files: File[]): Promise<void> {
         if (!files.length || this.inherited()) return;
+        this.expanded.set(true);
         const errors: string[] = [];
         const extOf = (f: File) => f.name.split('.').pop()?.toLowerCase() ?? f.type;
         const supported = (f: File) => f.type.startsWith('image/') || f.type.startsWith('video/');
@@ -514,8 +675,8 @@ export class MediaSectionComponent {
         if (tooLarge.length > 1) errors.push(`${tooLarge.length} files you uploaded are too large. Maximum size: ${mb(cap(tooLarge[0]))}MB`);
 
         const accepted = files.filter(f => supported(f) && f.size <= cap(f));
-        this.errors.set(errors);
-        this.expanded.set(true);
+        // Refusals stay until closed or until the next add that succeeds.
+        if (errors.length || accepted.length) this.errors.set(errors);
         const target = this.target();
         for (const file of accepted) {
             try {
@@ -547,7 +708,10 @@ export class MediaSectionComponent {
         const target = this.target();
         ModalComponent.openDialog(this.dialog, {}, MediaLibraryModalComponent)
             .afterClosed().subscribe(assets => {
-                if (assets?.length) this.state.addMedia(target, assets.map(a => ({ ...a, id: ++nextId })));
+                if (assets?.length) {
+                    this.errors.set([]);
+                    this.state.addMedia(target, assets.map(a => ({ ...a, id: ++nextId })));
+                }
             });
     }
 }
