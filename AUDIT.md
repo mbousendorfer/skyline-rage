@@ -542,6 +542,8 @@ le sélecteur avant son séparateur. Écart de densité voulu par rapport à la 
   sur X (10).
 - Les erreurs du poll LinkedIn restent des titres du proto : la prod les affiche dans le formulaire, sans clé de
   validation.
+- EMPTY_POST vérifié contre la prod (`publishing-validation.service.ts` › `isPostEmpty`) : ni texte, ni média, ni
+  lien crawlé. Un poll LinkedIn sans texte reste « Post is empty », comme en prod.
 - **6.3** : déjà en place (D1) — CTA désactivé avec le tooltip prod tant qu'il reste une erreur ; warnings et tips
   ne bloquent jamais. Les tips du proto (D2 b) gardent « Won’t block publishing ».
 - **6.1** : l'aperçu LinkedIn montre le first comment ; l'aperçu Facebook d'un Reel nomme la Page collaboratrice
