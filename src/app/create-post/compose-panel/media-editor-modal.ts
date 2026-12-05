@@ -1,13 +1,28 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { ButtonComponent } from '@agorapulse/ui-components/button';
+import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { InfoboxComponent } from '@agorapulse/ui-components/infobox';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
-import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
+import { SegmentedControlComponent } from '@agorapulse/ui-components/segmented-control';
+import { TabComponent, TabsComponent } from '@agorapulse/ui-components/tabs';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MediaItem } from '../compose-state';
-import { cropSize, cropStyle, formatDuration, formatRatio, formatSize, MediaCrop } from '../media-rules';
-import { Network, NETWORK_RULES } from '../network-rules';
+import { AI_NOTICES, cropSize, isNoCrop, MediaCrop, MediaThumbnail, NO_CROP, ratioOf } from '../media-rules';
+import { MediaViewComponent } from '../media-view';
+import { Network } from '../network-rules';
+import { SeverityIconComponent } from '../severity-icon';
+import { AltTextFieldComponent } from './media-editor/alt-text-field';
+import { CropStageBoxComponent } from './media-editor/crop-stage-box';
+import { CropStageFixedComponent } from './media-editor/crop-stage-fixed';
+import { CropToolbarComponent } from './media-editor/crop-toolbar';
+import { FilmstripState, MediaFilmstripComponent } from './media-editor/media-filmstrip';
+import { RatioPresetsComponent } from './media-editor/ratio-presets';
+import { VideoCoverPickerComponent } from './media-editor/video-cover-picker';
+
+export type MediaIssueMark = { type: 'error' | 'warning'; text: string };
 
 export interface MediaEditorData {
     items: MediaItem[];
@@ -23,127 +38,162 @@ export interface MediaEditorData {
     cropLock: string;
     /** Open with the alt field focused (the "+ALT" mark). */
     focusAlt?: boolean;
+    /** Network rules on the drafts, per media: the filmstrip and the crop line update as the user crops. */
+    issuesFor?: (items: MediaItem[]) => Map<number, MediaIssueMark>;
+    /** Networks among the selected ones with no video thumbnail (Facebook / Instagram Story), by label. */
+    thumbUnavailable?: string[];
+    /** True when every selected profile is in that list: the picker is locked. */
+    thumbAllUnavailable?: boolean;
+    /** Prod: an Instagram-only post accepts an uploaded thumbnail only as a Reel. */
+    customThumbAllowed?: boolean;
 }
-export type MediaEditorResult = { id: number; alt: string | undefined; crop: MediaCrop | undefined }[];
+export type MediaEditorResult = { id: number; alt: string | undefined; crop: MediaCrop | undefined; thumbnail?: MediaThumbnail }[];
 
-export interface Preset { label: string; ratio: number; text: string }
-// Prod cropper presets (publishing-image-cropper), labels from cropper.modal.*.
-export const PRESETS: Record<Network, Preset[]> = {
-    facebook: [{ label: 'Post', ratio: 1.91, text: '1.91:1' }, { label: 'Highlighted', ratio: 1.67, text: '1.67:1' }, { label: 'Carousel', ratio: 1, text: '1:1' }],
-    instagram: [
-        { label: 'Landscape', ratio: 1.91, text: '1.91:1' }, { label: 'Portrait', ratio: 4 / 5, text: '4:5' }, { label: 'Standard', ratio: 3 / 4, text: '3:4' },
-        { label: 'Story', ratio: 9 / 16, text: '9:16' }, { label: 'Square', ratio: 1, text: '1:1' },
-    ],
-    twitter: [{ label: 'Post', ratio: 2, text: '2:1' }],
-    linkedin: [{ label: 'Post', ratio: 1.91, text: '1.91:1' }],
-};
-const STAGE = { width: 440, height: 330 };
-const NO_CROP: MediaCrop = { ratio: null, x: 50, y: 50, zoom: 1 };
-type Draft = { alt: string | undefined; crop: MediaCrop | undefined };
+type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: MediaThumbnail | undefined };
+type Direction = 'a' | 'b';
+const DIRECTION_KEY = 'media-editor-direction';
+
+/** Phase 1 demo switch: ?editor=a|b, else the last choice, else A. Removed once a direction is chosen. */
+function initialDirection(): Direction {
+    const q = new URLSearchParams(location.search).get('editor');
+    if (q === 'a' || q === 'b') return q;
+    return (localStorage.getItem(DIRECTION_KEY) as Direction | null) ?? 'a';
+}
 
 /**
- * One modal for every media of the post (v3): preview and crop on the left, alternative text and ratio on the
- * right, a filmstrip to move between media. Edits are drafts: Save writes them all, Cancel drops them.
+ * "Edit media": crop (prod cropper parity), alternative text and video thumbnail for every media of the post, in
+ * one DS modal. Edits are drafts: Save writes them all, Cancel drops them.
+ *
+ * Phase 1 carries two directions behind a demo switch:
+ * - A, fixed frame: the image moves under a frame that stays put; presets and alt text in a right rail.
+ * - B, movable frame (the prod model): a resizable crop box on the whole image; Crop / Alternative text tabs,
+ *   presets in a bar under the image, filmstrip on the left.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-editor-modal',
-    imports: [ModalComponent, ButtonComponent, InfoboxComponent, TooltipDirective],
+    imports: [
+        NgTemplateOutlet, ModalComponent, ButtonComponent, IconButtonComponent, InfoboxComponent, SegmentedControlComponent, TabsComponent, TabComponent,
+        MediaViewComponent, SeverityIconComponent, AltTextFieldComponent, CropStageBoxComponent, CropStageFixedComponent, CropToolbarComponent,
+        MediaFilmstripComponent, RatioPresetsComponent, VideoCoverPickerComponent,
+    ],
     template: `
         <ng-template #headerTemplate>
-            <h2 class="ed-title">Edit media</h2>
+            <div class="ed-head">
+                <h2 class="ed-title">Edit media</h2>
+                @if (data.items.length > 1) {
+                    <div class="ed-nav">
+                        <ap-icon-button type="flat" symbolId="chevron-left" ariaLabel="Previous media" [disabled]="index() === 0" (onClick)="step(-1)"></ap-icon-button>
+                        <span class="ed-pos" aria-live="polite">{{ positionText() }}</span>
+                        <ap-icon-button type="flat" symbolId="chevron-right" ariaLabel="Next media" [disabled]="index() === data.items.length - 1" (onClick)="step(1)"></ap-icon-button>
+                    </div>
+                }
+                <div class="ed-demo">
+                    <ap-segmented-control ariaLabel="Demo: editor direction" [options]="directionOptions" [value]="direction()" (valueChange)="setDirection($any($event))"></ap-segmented-control>
+                </div>
+            </div>
         </ng-template>
 
         <ng-template #mainTemplate>
             @let m = current();
-            @let d = draft();
-            <div class="ed-body">
-                <div class="ed-left">
-                    <div class="ed-stage">
-                        @if (m.type === 'video') {
-                            <video [src]="m.url" [muted]="true" controls preload="metadata" [attr.aria-label]="m.name ?? 'Video'"></video>
-                        } @else {
-                            <div class="ed-frame" [style.width.px]="frame().width" [style.height.px]="frame().height"
-                                 [class.pannable]="canCrop()" [attr.tabindex]="canCrop() ? 0 : null"
-                                 [attr.aria-label]="canCrop() ? 'Crop area. Drag or use the arrow keys to move the image.' : null"
-                                 (pointerdown)="startPan($event)" (pointermove)="pan($event)" (pointerup)="endPan()" (pointercancel)="endPan()"
-                                 (keydown)="panKey($event)">
-                                <img [src]="m.url" [alt]="d.alt ?? ''" draggable="false" [style]="imgStyle()" />
-                            </div>
-                        }
-                    </div>
-                    <div class="ed-toolbar">
-                        @if (m.type === 'image') {
-                            <label class="ed-zoom">
-                                <span class="ed-label">Zoom</span>
-                                <input type="range" min="1" max="3" step="0.01" [value]="crop().zoom" [disabled]="!canCrop()"
-                                       (input)="setZoom($any($event.target).valueAsNumber)" />
-                            </label>
-                        }
-                        <span class="ed-caption">{{ meta() }}</span>
-                    </div>
-                    @if (data.items.length > 1) {
-                        <div class="ed-strip" role="listbox" aria-label="Media" aria-orientation="horizontal">
-                            @for (s of data.items; track s.id; let i = $index) {
-                                <button type="button" class="ed-strip-item" role="option" [attr.aria-selected]="s.id === current().id"
-                                        [attr.aria-label]="(s.type === 'video' ? 'Video ' : 'Image ') + (i + 1) + ' of ' + data.items.length"
-                                        (click)="currentId.set(s.id)">
-                                    @if (s.type === 'video') {
-                                        <video [src]="s.url" [muted]="true" preload="metadata" aria-hidden="true"></video>
-                                    } @else {
-                                        <img [src]="s.url" alt="" [style]="cropStyle(drafts()[s.id].crop)" />
-                                    }
-                                </button>
-                            }
-                        </div>
-                    }
-                </div>
-
-                <div class="ed-right">
+            <div class="ed-body" [class.dir-a]="direction() === 'a'" [class.dir-b]="direction() === 'b'" (keydown)="onBodyKey($event)">
+                @if (direction() === 'a') {
+                    <!-- ── Direction A: fixed frame, right rail ── -->
                     @if (m.type === 'video') {
-                        <p class="ed-caption">Alternative text and crop are available for images only.</p>
+                        <ng-container *ngTemplateOutlet="videoTpl; context: { layout: 'split' }"></ng-container>
                     } @else {
-                        @if (data.editLock) {
-                            <ap-infobox type="info">{{ data.editLock }}</ap-infobox>
-                        }
-                        <section class="ed-field">
-                            <div class="ed-field-head">
-                                <label class="ed-label" for="ed-alt">Alternative text</label>
-                                <span class="ai-wrap" apTooltip="Not available in this prototype" apTooltipPosition="top">
-                                    <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" [disabled]="true">Generate with AI</ap-button>
-                                </span>
-                            </div>
-                            <div class="ap-textarea-field">
-                                <textarea id="ed-alt" rows="4" [value]="d.alt ?? ''" [attr.maxlength]="data.altMax" [disabled]="!!data.editLock"
-                                          placeholder="Describe the image for people who use screen readers"
-                                          (input)="setAlt($any($event.target).value)"></textarea>
-                            </div>
-                            @if (data.altMax; as max) {
-                                <span class="ed-caption ed-counter">{{ (d.alt ?? '').length }} / {{ max }} characters</span>
-                            }
-                            @if (data.altLimitNote) {
-                                <p class="ed-caption">{{ data.altLimitNote }}</p>
-                            }
-                        </section>
-
-                        <section class="ed-field">
-                            <span class="ed-label" id="ed-ratio">Ratio</span>
-                            @if (data.cropLock && !data.editLock) {
-                                <ap-infobox type="info">{{ data.cropLock }}</ap-infobox>
-                            }
-                            <div class="preset-grid" role="group" aria-labelledby="ed-ratio">
-                                @for (p of presets(); track p.text) {
-                                    <button type="button" class="preset" [class.active]="isRatio(p.ratio)" [disabled]="!canCrop()"
-                                            [attr.aria-pressed]="isRatio(p.ratio)" [attr.title]="p.title" (click)="setRatio(p.ratio)">
-                                        <span class="preset-shape" [style.width.px]="shape(p.ratio ?? naturalRatio()).w" [style.height.px]="shape(p.ratio ?? naturalRatio()).h"></span>
-                                        <span class="preset-text">{{ p.text }}</span>
-                                        <span class="preset-for">{{ p.for }}</span>
-                                    </button>
+                        <div class="a-grid">
+                            <div class="a-stage-col">
+                                <app-crop-stage-fixed [item]="m" [crop]="crop()" [disabled]="!canCrop()" (cropChange)="setCrop($event)"></app-crop-stage-fixed>
+                                <app-crop-toolbar [crop]="crop()" [size]="outSize()" [disabled]="!canCrop()" [pristine]="isNoCrop(draft().crop)" (patch)="patchCrop($event)" (reset)="resetCrop()"></app-crop-toolbar>
+                                @if (data.items.length > 1) {
+                                    <app-media-filmstrip class="a-strip" [items]="liveItems()" [currentId]="m.id" [states]="stripStates()" (select)="go($event)"></app-media-filmstrip>
                                 }
                             </div>
-                        </section>
+                            <aside class="a-rail" aria-label="Crop ratio and alternative text">
+                                <ng-container *ngTemplateOutlet="noticesTpl"></ng-container>
+                                <section class="rail-section">
+                                    <h3 class="section-title">Crop ratio</h3>
+                                    <app-ratio-presets layout="groups" [networks]="data.networks" [naturalRatio]="naturalRatio()" [value]="crop().ratio" [disabled]="!canCrop()" (pick)="setRatio($event)"></app-ratio-presets>
+                                    <ng-container *ngTemplateOutlet="issueTpl"></ng-container>
+                                </section>
+                                <hr class="rule" />
+                                <ng-container *ngTemplateOutlet="altTpl; context: { rows: 3 }"></ng-container>
+                            </aside>
+                        </div>
                     }
-                </div>
+                    @if (data.items.length > 1 && m.type === 'video') {
+                        <app-media-filmstrip class="a-strip" [items]="liveItems()" [currentId]="m.id" [states]="stripStates()" (select)="go($event)"></app-media-filmstrip>
+                    }
+                } @else {
+                    <!-- ── Direction B: movable frame, tabs, filmstrip on the left ── -->
+                    <div class="b-grid" [class.single]="data.items.length === 1">
+                        @if (data.items.length > 1) {
+                            <app-media-filmstrip class="b-strip" orientation="vertical" [items]="liveItems()" [currentId]="m.id" [states]="stripStates()" (select)="go($event)"></app-media-filmstrip>
+                        }
+                        <div class="b-main">
+                            @if (m.type === 'video') {
+                                <ap-tabs [selectedIndex]="0"><ap-tab label="Thumbnail" symbolId="image">
+                                    <div class="b-pane"><ng-container *ngTemplateOutlet="videoTpl; context: { layout: 'stacked' }"></ng-container></div>
+                                </ap-tab></ap-tabs>
+                            } @else {
+                                <ap-tabs [selectedIndex]="tab()" (tabChange)="tab.set($event.index)">
+                                    <ap-tab label="Crop" symbolId="cropper">
+                                        <div class="b-pane">
+                                            <ng-container *ngTemplateOutlet="noticesTpl"></ng-container>
+                                            <app-crop-stage-box [item]="m" [crop]="crop()" [disabled]="!canCrop()" (cropChange)="setCrop($event)"></app-crop-stage-box>
+                                            <div class="b-bar">
+                                                <app-ratio-presets layout="row" [networks]="data.networks" [naturalRatio]="naturalRatio()" [value]="crop().ratio" [disabled]="!canCrop()" (pick)="setRatio($event)"></app-ratio-presets>
+                                                <app-crop-toolbar [crop]="crop()" [size]="outSize()" [disabled]="!canCrop()" [pristine]="isNoCrop(draft().crop)" (patch)="patchCrop($event)" (reset)="resetCrop()"></app-crop-toolbar>
+                                                <ng-container *ngTemplateOutlet="issueTpl"></ng-container>
+                                            </div>
+                                        </div>
+                                    </ap-tab>
+                                    <ap-tab label="Alternative text" symbolId="alt-text">
+                                        <div class="b-pane b-alt">
+                                            <div class="b-alt-media"><app-media-view [item]="liveCurrent()" fit="contain" altText=""></app-media-view></div>
+                                            <div class="b-alt-field">
+                                                @if (data.editLock) { <ap-infobox type="info">{{ data.editLock }}</ap-infobox> }
+                                                <ng-container *ngTemplateOutlet="altTpl; context: { rows: 8 }"></ng-container>
+                                            </div>
+                                        </div>
+                                    </ap-tab>
+                                </ap-tabs>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </ng-template>
+
+        <!-- Shared pieces: one template each, used by both directions. -->
+        <ng-template #noticesTpl>
+            @if (data.editLock) {
+                <ap-infobox type="info">{{ data.editLock }}</ap-infobox>
+            } @else if (data.cropLock) {
+                <ap-infobox type="info">{{ data.cropLock }}</ap-infobox>
+            }
+            @if (aiNotice(); as n) { <ap-infobox class="ai-notice" role="status" [type]="n.type">{{ n.text }}</ap-infobox> }
+        </ng-template>
+
+        <ng-template #issueTpl>
+            @if (currentIssue(); as issue) {
+                <p class="issue-line" aria-live="polite"><app-severity-icon [type]="issue.type"></app-severity-icon><span>{{ issue.text }}</span></p>
+            }
+        </ng-template>
+
+        <ng-template #altTpl let-rows="rows">
+            <app-alt-text-field fieldId="ed-alt" [rows]="rows" [value]="draft().alt ?? ''" [max]="data.altMax" [note]="data.altLimitNote"
+                                [lock]="data.editLock" (valueChange)="setAlt($event)"></app-alt-text-field>
+        </ng-template>
+
+        <ng-template #videoTpl let-layout="layout">
+            <div class="video-wrap">
+                @if (data.editLock) { <ap-infobox type="info">{{ data.editLock }}</ap-infobox> }
+                @else if (data.thumbAllUnavailable) { <ap-infobox type="info">Video thumbnails are not available for {{ data.thumbUnavailable!.join(', ') }}</ap-infobox> }
+                @else if (data.thumbUnavailable?.length) { <ap-infobox type="info">Thumbnail customization not available on these networks: {{ data.thumbUnavailable!.join(', ') }}</ap-infobox> }
+                <app-video-cover-picker [item]="current()" [thumbnail]="draft().thumbnail" [layout]="layout" [customAllowed]="data.customThumbAllowed ?? true"
+                                        [lock]="data.editLock || (data.thumbAllUnavailable ? 'unavailable' : '')" (thumbnailChange)="setThumbnail($event)"></app-video-cover-picker>
             </div>
         </ng-template>
 
@@ -158,157 +208,134 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined };
         <ap-modal [closable]="true" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"></ap-modal>
     `,
     styles: [`
+        :host { display: block; }
+        .ed-head { display: flex; align-items: center; gap: var(--ref-spacing-sm); padding-right: var(--ref-spacing-xl); }
         .ed-title {
             margin: 0; color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height);
         }
-        .ed-body { display: flex; gap: var(--ref-spacing-md); }
-        .ed-left { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); width: 440px; flex-shrink: 0; }
-        .ed-stage {
-            display: flex; align-items: center; justify-content: center;
-            width: 440px; height: 330px; border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-10); overflow: hidden;
-            video { max-width: 100%; max-height: 100%; }
+        .ed-nav { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
+        .ed-pos { min-width: 56px; text-align: center; color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); font-variant-numeric: tabular-nums; }
+        .ed-demo { margin-left: auto; }
+
+        .ed-body { width: min(1100px, calc(95vw - 48px)); display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
+        .dir-a { --stage-h: clamp(240px, calc(100vh - 430px), 560px); }
+        .dir-b { --stage-h: clamp(220px, calc(100vh - 470px), 540px); }
+
+        .a-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--ref-spacing-md); }
+        .a-stage-col { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); min-width: 0; }
+        .a-rail {
+            display: flex; flex-direction: column; gap: var(--ref-spacing-sm); min-width: 0;
+            /* As tall as the stage column, never taller: contain size keeps the rail out of the row's height. */ contain: size; overflow-y: auto; padding-right: var(--ref-spacing-xxxs); scrollbar-width: thin;
         }
-        .ed-frame {
-            position: relative; overflow: hidden; touch-action: none; outline: 2px solid var(--ref-color-white);
-            img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; pointer-events: none; }
-            &.pannable { cursor: grab; }
-            &.pannable:active { cursor: grabbing; }
-            &:focus-visible { outline-color: var(--ref-color-electric-blue-100); }
-        }
-        .ed-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-sm); min-height: 24px; }
-        .ed-zoom { display: flex; align-items: center; gap: var(--ref-spacing-xxs); input { width: 160px; accent-color: var(--ref-color-electric-blue-100); } }
-        .ed-strip { display: flex; gap: var(--ref-spacing-xxs); flex-wrap: wrap; padding: 2px; }
-        .ed-strip-item {
-            width: 56px; height: 56px; padding: 0; border: none; border-radius: var(--sys-border-radius-md); overflow: hidden; cursor: pointer; background: var(--ref-color-grey-05);
-            img, video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-            &[aria-selected="true"], &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
-        }
-        .ed-right { display: flex; flex-direction: column; gap: var(--ref-spacing-md); width: 320px; }
-        .ed-field { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
-        .ed-field-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-xs); }
-        .ai-wrap { display: inline-flex; }
-        .ed-label {
-            color: var(--sys-text-color-default);
+        .rail-section { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .section-title {
+            margin: 0; color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height);
         }
-        .ed-caption { margin: 0; color: var(--sys-text-color-light); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); }
-        .ed-counter { align-self: flex-end; }
-        .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ref-spacing-xxs); }
-        .preset {
-            display: flex; flex-direction: column; align-items: center; gap: var(--ref-spacing-xxxs);
-            padding: var(--ref-spacing-xxs); cursor: pointer; background: var(--ref-color-white); font: inherit; color: var(--sys-text-color-default);
-            border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md);
-            &:hover:not(:disabled), &.active { border-color: var(--ref-color-electric-blue-100); }
-            &.active { background: var(--ref-color-electric-blue-10); }
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
-            &:disabled { cursor: default; opacity: 0.5; }
+        .rule { width: 100%; margin: 0; border: none; border-top: 1px solid var(--ref-color-grey-20); }
+
+        .b-grid { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: var(--ref-spacing-sm); }
+        .b-grid.single { grid-template-columns: minmax(0, 1fr); }
+        .b-strip { max-height: calc(var(--stage-h) + 150px); }
+        .b-main { min-width: 0; }
+        .b-pane { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); padding-top: var(--ref-spacing-sm); }
+        .b-bar { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .b-alt { flex-direction: row; gap: var(--ref-spacing-md); align-items: flex-start; }
+        .b-alt-media { flex: 1; min-width: 0; height: calc(var(--stage-h) + 60px); border-radius: var(--sys-border-radius-md); overflow: hidden; }
+        .b-alt-media app-media-view { width: 100%; height: 100%; background: var(--ref-color-grey-05); }
+        .b-alt-field { width: 360px; display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
+
+        .dir-b .video-wrap { --stage-h: clamp(200px, calc(100vh - 560px), 460px); }
+        .video-wrap { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .issue-line {
+            display: flex; align-items: center; gap: var(--ref-spacing-xxs); margin: 0; color: var(--sys-text-color-default);
+            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
         }
-        .preset-shape { display: block; border: 1px solid var(--ref-color-grey-60); border-radius: var(--sys-border-radius-sm); }
-        .preset-text { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); }
-        .preset-for { text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--sys-text-color-light); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); }
-        .ed-footer { display: flex; justify-content: flex-end; gap: var(--ref-spacing-xxs); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); }
+        .ed-footer { display: flex; justify-content: flex-end; gap: var(--ref-spacing-sm); }
     `],
 })
 export class MediaEditorModalComponent {
     dialogRef = inject<MatDialogRef<MediaEditorModalComponent, MediaEditorResult>>(MatDialogRef);
     data = inject<MediaEditorData>(MAT_DIALOG_DATA);
-    readonly cropStyle = cropStyle;
+    readonly isNoCrop = isNoCrop;
+
+    readonly directionOptions = [{ value: 'a', label: 'A · Fixed frame' }, { value: 'b', label: 'B · Movable frame' }];
+    direction = signal<Direction>(initialDirection());
+    /** Direction B: 0 = Crop, 1 = Alternative text. */
+    tab = signal(this.data.focusAlt ? 1 : 0);
 
     currentId = signal(this.data.startId);
-    drafts = signal<Record<number, Draft>>(Object.fromEntries(this.data.items.map(m => [m.id, { alt: m.alt, crop: m.crop }])));
+    drafts = signal<Record<number, Draft>>(Object.fromEntries(this.data.items.map(m => [m.id, { alt: m.alt, crop: m.crop, thumbnail: m.thumbnail }])));
     current = computed(() => this.data.items.find(m => m.id === this.currentId()) ?? this.data.items[0]);
+    index = computed(() => this.data.items.indexOf(this.current()));
     draft = computed(() => this.drafts()[this.current().id]);
     crop = computed<MediaCrop>(() => ({ ...NO_CROP, ...this.draft().crop }));
     canCrop = computed(() => this.current().type === 'image' && !this.data.editLock && !this.data.cropLock);
 
-    naturalRatio = computed(() => this.current().width / this.current().height);
-    frame = computed(() => {
-        const r = this.crop().ratio ?? this.naturalRatio();
-        const width = Math.min(STAGE.width, STAGE.height * r);
-        return { width: Math.round(width), height: Math.round(width / r) };
-    });
-    imgStyle = computed(() => cropStyle(this.crop()));
-    meta = computed(() => {
-        const m = this.current();
-        const size = m.type === 'image' ? cropSize(m.width, m.height, this.crop()) : { width: m.width, height: m.height };
-        return [m.name, `${size.width} × ${size.height}`, m.sizeBytes ? formatSize(m.sizeBytes) : '', m.durationSec !== undefined ? formatDuration(m.durationSec) : '']
-            .filter(Boolean).join(' · ');
+    /** The media as they would publish with the drafts: filmstrip, live rules, alt preview. */
+    liveItems = computed(() => this.data.items.map(m => ({ ...m, ...this.drafts()[m.id] })));
+    liveCurrent = computed(() => this.liveItems()[this.index()]);
+    private liveIssues = computed(() => this.data.issuesFor?.(this.liveItems()) ?? new Map<number, { type: 'error' | 'warning'; text: string }>());
+    currentIssue = computed(() => this.liveIssues().get(this.current().id) ?? null);
+    stripStates = computed(() => {
+        const out: Record<number, FilmstripState> = {};
+        for (const m of this.data.items) {
+            const d = this.drafts()[m.id];
+            const edited = (d.alt ?? '') !== (m.alt ?? '') || JSON.stringify(d.crop ?? null) !== JSON.stringify(m.crop ?? null) || d.thumbnail !== m.thumbnail;
+            out[m.id] = { edited, issue: this.liveIssues().get(m.id) };
+        }
+        return out;
     });
 
-    /** Original + one button per distinct ratio of the selected networks, with who uses it. */
-    presets = computed(() => {
-        const seen = new Map<string, { text: string; ratio: number; uses: string[]; nets: string[] }>();
-        for (const n of this.data.networks) {
-            for (const p of PRESETS[n]) {
-                const e = seen.get(p.text) ?? { text: p.text, ratio: p.ratio, uses: [], nets: [] };
-                e.uses.push(`${NETWORK_RULES[n].label} ${p.label.toLowerCase()}`);
-                if (!e.nets.includes(NETWORK_RULES[n].label)) e.nets.push(NETWORK_RULES[n].label);
-                seen.set(p.text, e);
-            }
-        }
-        return [
-            { text: 'Original', ratio: null as number | null, for: formatRatio(this.naturalRatio()), title: 'Keep the image as uploaded' },
-            ...[...seen.values()].map(e => ({ text: e.text, ratio: e.ratio as number | null, for: e.nets.join(', '), title: e.uses.join(', ') })),
-        ];
-    });
+    naturalRatio = computed(() => ratioOf({ ...this.current(), crop: { ...this.crop(), ratio: null } }));
+    outSize = computed(() => cropSize(this.current().width, this.current().height, this.crop()));
+    aiNotice = computed(() => (this.current().type === 'image' && this.current().aiMetadata ? AI_NOTICES[this.current().aiMetadata!] : null));
+    positionText = computed(() => `${this.index() + 1} of ${this.data.items.length}`);
 
     constructor() {
-        if (this.data.focusAlt) setTimeout(() => document.getElementById('ed-alt')?.focus(), 150);
+        // The DS modal sets disableClose (no backdrop dismissal); Escape still cancels, like the Cancel button.
+        // A layer inside the editor that handles Escape itself calls preventDefault and keeps the editor open.
+        this.dialogRef.keydownEvents().pipe(takeUntilDestroyed()).subscribe(e => {
+            if (e.key === 'Escape' && !e.defaultPrevented) this.dialogRef.close();
+        });
+        if (this.data.focusAlt) setTimeout(() => document.getElementById('ed-alt')?.focus(), 200);
     }
 
-    isRatio(r: number | null): boolean {
-        const c = this.crop().ratio;
-        return r === null ? c == null : c != null && Math.abs(c - r) < 0.01;
+    setDirection(d: Direction): void {
+        this.direction.set(d);
+        localStorage.setItem(DIRECTION_KEY, d);
     }
-    /** Preset illustration: the ratio drawn in a 32px box. */
-    shape(r: number): { w: number; h: number } {
-        return r >= 1 ? { w: 32, h: Math.round(32 / r) } : { w: Math.round(32 * r), h: 32 };
+
+    go(id: number): void { this.currentId.set(id); }
+    step(by: 1 | -1): void {
+        const next = this.data.items[this.index() + by];
+        if (next) this.currentId.set(next.id);
+    }
+    /** PageUp / PageDown change media from anywhere in the editor (the filmstrip also takes arrow keys). */
+    onBodyKey(e: KeyboardEvent): void {
+        if (e.key === 'PageDown' || e.key === 'PageUp') {
+            e.preventDefault();
+            this.step(e.key === 'PageDown' ? 1 : -1);
+        }
     }
 
     private patch(p: Partial<Draft>): void {
         const id = this.current().id;
         this.drafts.update(all => ({ ...all, [id]: { ...all[id], ...p } }));
     }
-    private patchCrop(p: Partial<MediaCrop>): void {
-        this.patch({ crop: { ...this.crop(), ...p } });
-    }
-    setAlt(alt: string): void { this.patch({ alt: alt || undefined }); }
+    setCrop(c: MediaCrop): void { this.patch({ crop: c }); }
+    patchCrop(p: Partial<MediaCrop>): void { this.patch({ crop: { ...this.crop(), ...p } }); }
+    /** A new ratio starts centred at full size; rotation and flips stay. */
     setRatio(ratio: number | null): void { this.patchCrop({ ratio, x: 50, y: 50, zoom: 1 }); }
-    setZoom(zoom: number): void { this.patchCrop({ zoom }); }
-
-    // Pan: dragging the image right shows more of its left side, so the focal point moves left.
-    private panFrom: { x: number; y: number; cx: number; cy: number } | null = null;
-    startPan(e: PointerEvent): void {
-        if (!this.canCrop()) return;
-        const c = this.crop();
-        this.panFrom = { x: e.clientX, y: e.clientY, cx: c.x, cy: c.y };
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    }
-    pan(e: PointerEvent): void {
-        if (!this.panFrom) return;
-        const f = this.frame();
-        // ponytail: linear %-per-px approximation, exact mapping needs the rendered overflow size.
-        this.moveTo(this.panFrom.cx - ((e.clientX - this.panFrom.x) / f.width) * 100, this.panFrom.cy - ((e.clientY - this.panFrom.y) / f.height) * 100);
-    }
-    endPan(): void { this.panFrom = null; }
-    panKey(e: KeyboardEvent): void {
-        const d: Record<string, [number, number]> = { ArrowLeft: [5, 0], ArrowRight: [-5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] };
-        if (!d[e.key] || !this.canCrop()) return;
-        e.preventDefault();
-        const c = this.crop();
-        this.moveTo(c.x + d[e.key][0], c.y + d[e.key][1]);
-    }
-    private moveTo(x: number, y: number): void {
-        const clamp = (v: number) => Math.round(Math.min(100, Math.max(0, v)));
-        this.patchCrop({ x: clamp(x), y: clamp(y) });
-    }
+    resetCrop(): void { this.patch({ crop: undefined }); }
+    setAlt(alt: string): void { this.patch({ alt: alt || undefined }); }
+    setThumbnail(t: MediaThumbnail): void { this.patch({ thumbnail: t }); }
 
     save(): void {
-        const untouched = (c?: MediaCrop) => !c || (c.ratio == null && c.zoom === 1 && c.x === 50 && c.y === 50);
         this.dialogRef.close(this.data.items.map(m => {
             const d = this.drafts()[m.id];
-            return { id: m.id, alt: d.alt?.trim() || undefined, crop: untouched(d.crop) ? undefined : d.crop };
+            return { id: m.id, alt: d.alt?.trim() || undefined, crop: isNoCrop(d.crop) ? undefined : d.crop, thumbnail: d.thumbnail };
         }));
     }
 }

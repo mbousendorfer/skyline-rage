@@ -7,15 +7,17 @@ import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
-import { ALT_TEXT_MAX, cropStyle, formatDuration, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { ALT_TEXT_MAX, formatDuration, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { Severity, SeverityIconComponent } from '../severity-icon';
 import { ComposerCardComponent } from './composer-card';
 import { MediaLibraryModalComponent } from './media-library-modal';
+import { MediaViewComponent } from '../media-view';
+import { demoScenario } from './media-editor/demo-scenarios';
 import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult } from './media-editor-modal';
 
 const MB = 1024 * 1024;
@@ -34,7 +36,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    imports: [NgTemplateOutlet, ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective],
+    imports: [NgTemplateOutlet, ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective, MediaViewComponent],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
 
@@ -74,11 +76,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                     <div class="mini-thumbs" role="list" [attr.aria-label]="summary()">
                         @for (item of list().slice(0, 6); track item.id) {
                             <span class="mini-thumb" role="listitem" [apTooltip]="item.name ?? ''" apTooltipPosition="top">
-                                @if (item.type === 'video') {
-                                    <video [src]="item.url" [muted]="true" preload="metadata" [attr.aria-label]="item.name ?? 'Video ' + ($index + 1)"></video>
-                                } @else {
-                                    <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
-                                }
+                                <app-media-view [item]="item" [altText]="item.type === 'video' ? (item.name ?? 'Video ' + ($index + 1)) : undefined"></app-media-view>
                             </span>
                         }
                         @if (list().length > 6) { <span class="caption">+{{ list().length - 6 }}</span> }
@@ -122,11 +120,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                              (click)="onThumbClick($event, item)"
                              (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
                             <div class="drag-placeholder" *cdkDragPlaceholder></div>
-                            @if (item.type === 'video') {
-                                <video [src]="item.url" [muted]="true" preload="metadata" aria-hidden="true"></video>
-                            } @else {
-                                <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
-                            }
+                            <app-media-view [item]="item"></app-media-view>
                             @if (item.upload; as up) {
                                 <div class="upload-state" role="status">
                                     <ap-loader [diameter]="24" color="blue"></ap-loader>
@@ -231,7 +225,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
         .inherited { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; }
         .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
         .mini-thumb { width: 48px; height: 48px; border-radius: var(--sys-border-radius-md); overflow: hidden; flex-shrink: 0; }
-        .mini-thumb img, .mini-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .mini-thumb app-media-view { width: 100%; height: 100%; }
 
         /* 96px thumbnails 8px apart, wrapping: never a horizontal scroll that hides media. */
         .thumbs { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
@@ -254,14 +248,14 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
         .thumb {
             position: relative; width: 96px; height: 96px; flex-shrink: 0; border-radius: var(--sys-border-radius-md); overflow: hidden;
             background: var(--ref-color-grey-05); cursor: pointer;
-            img, video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+            app-media-view { width: 100%; height: 100%; pointer-events: none; }
             &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--ref-color-grey-20); }
             &.sev-error::after { box-shadow: inset 0 0 0 2px var(--ref-color-red-100); }
             &.sev-warning::after { box-shadow: inset 0 0 0 2px var(--ref-color-tag-orange-150); }
             &:hover::after { box-shadow: inset 0 0 0 1px var(--ref-color-electric-blue-100); }
             &:focus-visible, &.grabbed { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
             &.cdk-drag-preview { cursor: grabbing; }
-            &.uploading img, &.uploading video { filter: blur(2px); opacity: 0.5; }
+            &.uploading app-media-view { filter: blur(2px); opacity: 0.5; }
         }
         .mark { position: absolute; display: flex; align-items: center; justify-content: center; }
         .mark.issue { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); border-radius: 50%; background: var(--ref-color-white); }
@@ -347,24 +341,33 @@ export class MediaSectionComponent {
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.timers.forEach(clearInterval));
+        // Phase 1 demo (MEDIA-EDITOR.md): ?demo=<scenario> seeds the post and opens the editor.
+        afterNextRender(() => {
+            if (this.profileId() !== null) return;
+            const demo = demoScenario(this.state);
+            if (demo) setTimeout(() => this.openEditor(demo.item, demo.focusAlt), 300);
+        });
     }
 
     duration = formatDuration;
-    cropStyle = cropStyle;
 
     /** Profiles whose rules apply here: for the base, every selected profile that shows the base media; else this one. */
     private judgedProfiles = computed(() => {
         const pid = this.target();
         return pid ? [pid] : this.state.selectedProfiles().filter(p => !this.state.hasOwnMedia(p.id)).map(p => p.id);
     });
-    /** Every issue with its network label. */
-    private issues = computed(() => this.judgedProfiles().flatMap(id =>
-        this.state.mediaIssuesFor(id).map(issue => ({ ...issue, network: NETWORK_RULES[this.state.profileNetwork(id)].label }))));
+    /** Every issue with its network label; `items` replaces the media (the editor's drafts). */
+    private issuesOf(items?: MediaItem[]) {
+        return this.judgedProfiles().flatMap(id =>
+            this.state.mediaIssuesFor(id, items).map(issue => ({ ...issue, network: NETWORK_RULES[this.state.profileNetwork(id)].label })));
+    }
+    private issues = computed(() => this.issuesOf());
 
     /** Thumbnail marks (MEDIA.md §3.1): one entry per media, worst severity + "Network: title" lines. */
-    issuesByMedia = computed(() => {
+    issuesByMedia = computed(() => this.marksOf(this.issues()));
+    private marksOf(issues: ReturnType<MediaSectionComponent['issuesOf']>) {
         const acc = new Map<number, { type: 'error' | 'warning'; lines: Set<string> }>();
-        for (const issue of this.issues()) {
+        for (const issue of issues) {
             for (const mid of issue.mediaIds) {
                 const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Set<string>() };
                 if (issue.type === 'error') e.type = 'error';
@@ -373,7 +376,7 @@ export class MediaSectionComponent {
             }
         }
         return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: [...e.lines].join(' · ') }]));
-    });
+    }
 
     /** Inherited row: one severity icon for all thumbnails, errors first. */
     firstIssue = computed(() => {
@@ -484,12 +487,34 @@ export class MediaSectionComponent {
             items: this.list(), startId: media.id, networks: this.networks(), focusAlt,
             altMax: this.altMax(), altLimitNote: this.mixedLimits() ? this.minLimitText() : '',
             editLock: this.editLock(), cropLock: this.cropLock(),
+            issuesFor: items => this.marksOf(this.issuesOf(items)),
+            ...this.thumbAvailability(),
         };
         ModalComponent.openDialog(this.dialog, { matDialogConfig: { data, maxWidth: '95vw' } }, MediaEditorModalComponent)
             .afterClosed().subscribe((result: MediaEditorResult | undefined) => {
-                for (const r of result ?? []) this.state.updateMedia(target, r.id, { alt: r.alt, crop: r.crop });
+                for (const r of result ?? []) this.state.updateMedia(target, r.id, { alt: r.alt, crop: r.crop, thumbnail: r.thumbnail });
                 setTimeout(() => this.thumbEl(media.id)?.focus());
             });
+    }
+
+    /**
+     * Prod `isThumbnailPickAvailable`: no video thumbnail on a Facebook or Instagram Story. Prod
+     * `checkCustomThumbnailPickingEnabled`: an Instagram-only post takes an uploaded thumbnail only as a Reel.
+     */
+    private thumbAvailability(): Pick<MediaEditorData, 'thumbUnavailable' | 'thumbAllUnavailable' | 'customThumbAllowed'> {
+        const pid = this.target();
+        const ids = pid ? [pid] : this.state.selectedProfiles().map(p => p.id);
+        const story = ids.filter(id => {
+            const n = this.state.profileNetwork(id);
+            return (n === 'facebook' || n === 'instagram') && this.state.postTypeFor(n, id) === 'story';
+        });
+        const nets = new Set(ids.map(id => this.state.profileNetwork(id)));
+        const igOnly = nets.size === 1 && nets.has('instagram');
+        return {
+            thumbUnavailable: [...new Set(story.map(id => NETWORK_RULES[this.state.profileNetwork(id)].label))],
+            thumbAllUnavailable: ids.length > 0 && story.length === ids.length,
+            customThumbAllowed: !igOnly || ids.every(id => this.state.postTypeFor('instagram', id) === 'reel'),
+        };
     }
 
     private thumbEl(id: number): HTMLElement | null {

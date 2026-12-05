@@ -4,13 +4,14 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ComposeStateService, POLL_DURATIONS, Profile } from '../compose-state';
-import { cropStyle, ratioOf } from '../media-rules';
+import { ratioOf } from '../media-rules';
+import { MediaViewComponent } from '../media-view';
 
 /** The faux network card of one profile. Reads the effective state (customization, else base). */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-post-preview',
-    imports: [AvatarComponent, DotStepperComponent, SymbolComponent, NgTemplateOutlet],
+    imports: [AvatarComponent, DotStepperComponent, SymbolComponent, NgTemplateOutlet, MediaViewComponent],
     styleUrl: './post-preview.scss',
     template: `
         @let p = profile();
@@ -183,12 +184,8 @@ import { cropStyle, ratioOf } from '../media-rules';
                         @for (s of items; track s.item.id) {
                             <div class="carousel-slide">
                                 <div class="media-frame" [style.width.%]="s.w" [style.height.%]="s.h">
-                                    @if (s.item.type === 'video') {
-                                        <!-- Feeds autoplay muted; [muted] binds the property, the bare attribute doesn't. -->
-                                        <video [src]="s.item.url" [muted]="true" autoplay loop playsinline [attr.aria-label]="s.item.alt || 'Video'"></video>
-                                    } @else {
-                                        <img [src]="s.item.url" [alt]="s.item.alt ?? ''" [style]="s.style" />
-                                    }
+                                    <!-- Crop and video thumbnail as published; a video shows its thumbnail until played. -->
+                                    <app-media-view class="slide-media" [item]="s.item" [playable]="true"></app-media-view>
                                     @if (x && s.item.alt) { <span class="x-alt-badge">ALT</span> }
                                     @if (ig && igPins().length) {
                                         @if (showTags()) {
@@ -257,7 +254,7 @@ export class PostPreviewComponent {
         const f = this.frameRatio();
         return this.media().map(item => {
             const r = ratioOf(item);
-            return { item, style: cropStyle(item.crop), w: r >= f ? 100 : (r / f) * 100, h: r >= f ? (f / r) * 100 : 100 };
+            return { item, w: r >= f ? 100 : (r / f) * 100, h: r >= f ? (f / r) * 100 : 100 };
         });
     });
     xHandle = computed(() => this.profile().name.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''));
