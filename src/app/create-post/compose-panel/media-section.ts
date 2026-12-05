@@ -366,16 +366,18 @@ export class MediaSectionComponent {
     /** Thumbnail marks (MEDIA.md §3.1): one entry per media, worst severity + "Network: title" lines. */
     issuesByMedia = computed(() => this.marksOf(this.issues()));
     private marksOf(issues: ReturnType<MediaSectionComponent['issuesOf']>) {
-        const acc = new Map<number, { type: 'error' | 'warning'; lines: Set<string> }>();
+        // One line per message, its networks grouped: "Facebook, LinkedIn: Mixed media aren't allowed".
+        const acc = new Map<number, { type: 'error' | 'warning'; lines: Map<string, Set<string>> }>();
         for (const issue of issues) {
             for (const mid of issue.mediaIds) {
-                const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Set<string>() };
+                const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Map<string, Set<string>>() };
                 if (issue.type === 'error') e.type = 'error';
-                e.lines.add(`${issue.network}: ${issue.title}`);
+                e.lines.set(issue.title, (e.lines.get(issue.title) ?? new Set<string>()).add(issue.network));
                 acc.set(mid, e);
             }
         }
-        return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: [...e.lines].join(' · ') }]));
+        const text = (lines: Map<string, Set<string>>) => [...lines].map(([title, nets]) => `${[...nets].join(', ')}: ${title}`).join(' · ');
+        return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: text(e.lines) }]));
     }
 
     /** Inherited row: one severity icon for all thumbnails, errors first. */

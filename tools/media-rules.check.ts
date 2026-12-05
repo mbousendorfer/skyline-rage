@@ -36,6 +36,7 @@ assert.deepEqual(kinds(mediaIssues('twitter', [img(800, 800, { mime: 'image/webp
 assert.deepEqual(mediaIssues('twitter', [...five, img(10, 10, { upload: { progress: 40 } })]).length, 1);
 
 assert.equal(formatRatio(1.91), '1.91:1');
+assert.equal(formatRatio(5 / 4), '5:4'); // a rotated 4:5 portrait
 assert.equal(formatRatio(1080 / 1920), '9:16');
 assert.equal(formatRatio(1.5), '1.5:1');
 // Crop: a 3000x1000 image cropped to 4:5 keeps the full height; zoom shrinks the output; a 4:5 crop fixes Instagram's ratio.
