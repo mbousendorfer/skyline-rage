@@ -185,6 +185,7 @@ dates communes.
 | Heure | aucune : select DS (première utilisation de `ng-select` ici) | idem | idem |
 | Jour | `ap-neo-date-picker` dans un overlay qui a l'ombre d'un dropdown. C'est la même élévation que le select, pas une carte posée dans la modale, mais **à valider** comme non imbriquée. | idem | idem (deux champs jour) |
 | Vue d'ensemble des erreurs | additive, à arbitrer (§6) | idem | idem |
+| Heures recommandées | boutons faits main (bordure grey-20, badge « Most active hour ») : le DS n'a pas de puce d'heure | idem | idem |
 | Champs | déclencheur du jour fait main (bouton à l'allure de champ, le DS n'a pas de champ date fermé) | idem | idem, plus les puces de date (voir ligne suivante) |
 | Spécifique | aucune | cartes de créneau faites main (bordure grey-20, survol bleu de la carte repliée), pas d'`ap-card` | `ap-tag` clearable dont le texte est un bouton (éditer la date) : le tag n'est pas prévu pour être cliquable |
 
@@ -195,6 +196,8 @@ Limites du DS constatées (vraies aussi dans la modale actuelle) :
 - Les jours de `ap-neo-date-picker` sont des `div` sans `tabindex` : le choix du jour **n'est pas faisable au clavier**.
   Escape ferme bien le seul picker et rend le focus au champ.
 - `ap-modal` ne se ferme pas sur Escape (comportement existant, pas introduit ici).
+
+Écarts connus du proto, à corriger en phase 2 (ils touchent la checklist de parité) :
 - Après un re-tri (jour changé qui passe avant une autre date), le focus revient à la date qui occupe la même position,
   pas à celle qu'on vient de modifier.
 - Dans C, le tooltip ToS du X n'apparaît que quand la sélection se réduit au X déjà daté ; sinon la barre dit seulement
@@ -237,5 +240,5 @@ Vérifié en phase 1 dans le navigateur (localhost:4230) :
 - C : sur « X déjà daté », « Add date to 3 profiles » saute le X ; aller-retour ; Apply à zéro date.
 - Jour : jours passés désactivés, Escape ferme le seul picker et rend le focus. Heure : « 4:22 pm » + Entrée et
   « 9:07 pm » + Use s'appliquent ; Escape ferme la liste sans fermer la modale, focus rendu au champ.
-- Console sans erreur sur B et C ; `ng build` propre (avertissements CommonJS préexistants) ; règles vérifiées par le
+- Console sans nouvelle erreur sur A (errors, four avec ajout de date et select d'heure, many), B et C ; `ng build` propre (avertissements CommonJS préexistants) ; règles vérifiées par le
   script d'assertions. Les captures viennent de Chrome headless (1440×900), pas du navigateur intégré.
