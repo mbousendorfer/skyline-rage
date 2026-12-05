@@ -51,7 +51,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
         </ng-template>
 
         @if (profileId() === null) {
-            <app-composer-card cardTitle="Media" symbolId="multiple-images" [meta]="list().length ? '(' + list().length + ')' : ''" [highlight]="dragActive()">
+            <app-composer-card cardTitle="Media" symbolId="multiple-images" [(expanded)]="expanded" [meta]="list().length ? '(' + list().length + ')' : ''" [highlight]="dragActive()">
                 <div class="body"><ng-container *ngTemplateOutlet="body"></ng-container></div>
             </app-composer-card>
         } @else {
@@ -99,7 +99,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                 <div class="dropzone" [class.problem]="status()?.severity">
                     <ap-symbol symbolId="upload" size="md" color="basic-grey"></ap-symbol>
                     <span class="dz-title">{{ profileId() === null ? 'Drag & drop files anywhere' : 'Drag & drop files here' }}</span>
-                    <ap-button [config]="{ style: 'stroked', color: 'blue' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
+                    <ap-button [config]="{ style: 'primary', color: 'blue' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
                     @if (status(); as s) {
                         <span class="status problem"><app-severity-icon [type]="s.severity!"></app-severity-icon>{{ s.text }}</span>
                     } @else if (limitHint()) {
@@ -286,7 +286,6 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
         }
 
-        .flat.drag-over .zone, app-composer-card .zone { min-height: 0; }
         .drop-overlay {
             position: absolute; inset: 0; z-index: 10; pointer-events: none; border-radius: var(--sys-border-radius-md);
             display: flex; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
@@ -309,6 +308,8 @@ export class MediaSectionComponent {
     helpId = computed(() => `media-reorder-help-${this.target() ?? 'base'}`);
 
     dragActive = signal(false);
+    /** Base card's collapsed state: re-opened when files arrive or are refused, so nothing lands out of sight. */
+    expanded = signal(true);
     private dragTimer?: ReturnType<typeof setTimeout>;
     errors = signal<string[]>([]);
     readonly waitUpload = WAIT_UPLOAD;
@@ -467,7 +468,7 @@ export class MediaSectionComponent {
         if (this.dragged) { this.dragged = false; return; }
         // No editing while an upload runs (deleting a half-uploaded item would let Undo bring it back stuck).
         if (this.uploading()) return;
-        if ((e.target as Element).closest('ap-close-button, .mark.alt')) return;
+        if ((e.target as Element).closest('ap-close-button, .mark.alt.add')) return;
         this.openEditor(item);
     }
 
@@ -659,6 +660,7 @@ export class MediaSectionComponent {
     /** Prod upload checks (type, size), then real metadata, then a simulated progress. */
     async addFiles(files: File[]): Promise<void> {
         if (!files.length || this.inherited()) return;
+        this.expanded.set(true);
         const errors: string[] = [];
         const extOf = (f: File) => f.name.split('.').pop()?.toLowerCase() ?? f.type;
         const supported = (f: File) => f.type.startsWith('image/') || f.type.startsWith('video/');
