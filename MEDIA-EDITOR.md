@@ -139,12 +139,15 @@ la miniature, la rotation et le flip apparaissent dans la vignette du composer e
 
 ## 5. Polish et audit
 
-- `impeccable detect` sur le serveur de dev : aucune alerte sur l'éditeur. Les alertes restantes viennent du DS
-  (bleu des liens et du bouton primaire, interligne du token body à 18/14), de l'aperçu Instagram derrière la modale
-  et des images de démo.
+- `impeccable detect` sur le serveur de dev (`?demo=five`) :
+  - les alertes tracées viennent du DS (bleu des liens et du bouton primaire, interligne du token body à 18/14), de
+    l'aperçu Instagram derrière la modale et des images de démo ;
+  - deux gris en contraste faible (`#d7dae0`, `#b0b0b0`) n'ont pas été localisés dans le DOM : probablement des
+    icônes désactivées et les contrôles natifs de la vidéo.
 - Corrigé pendant la passe :
   - pastilles verrouillées qui restaient bleues ;
-  - règle réseau répétée par réseau (« Facebook: … · X: … · LinkedIn: … ») : un message, ses réseaux groupés ;
+  - règle réseau répétée par réseau (« Facebook: … · X: … · LinkedIn: … ») : un message, ses réseaux groupés. Le
+    texte est partagé : la vignette du composer et sa ligne d'alerte le lisent aussi ;
   - ratio d'« Original » tourné affiché « 1.25:1 » au lieu de « 5:4 » ;
   - focus perdu dans la pellicule au clavier, anneau de focus du cadre coupé, Échap sans effet (DS `disableClose`).
 - `tools/media-rules.check.ts` reste vert.
