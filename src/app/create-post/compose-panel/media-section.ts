@@ -6,18 +6,17 @@ import { CloseButtonComponent } from '@agorapulse/ui-components/close-button';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
-import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
-import { ALT_TEXT_MAX, cropStyle, formatDuration, formatRatio, formatSize, MediaCrop, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { ALT_TEXT_MAX, cropStyle, formatDuration, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { Severity, SeverityIconComponent } from '../severity-icon';
+import { ComposerCardComponent } from './composer-card';
 import { MediaLibraryModalComponent } from './media-library-modal';
-import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, PRESETS } from './media-editor-modal';
+import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult } from './media-editor-modal';
 
 const MB = 1024 * 1024;
 let nextId = Date.now();
@@ -25,41 +24,55 @@ let nextId = Date.now();
 const NOT_IN_PROTO = 'Not available in this prototype';
 const WAIT_UPLOAD = 'Please wait for the end of the upload';
 
-/** Under the thumbnail, flipped above when there is no room below; never pushed over the thumbnails. */
-const PANEL_POSITIONS: ConnectedPosition[] = [
-    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 8 },
-    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -8 },
-];
-
-/** Height an image panel needs below its thumbnail (measured: ~500px with the four networks' presets). */
-const PANEL_ROOM = 520;
-
 interface StatusLine { severity?: Severity; text: string; fixId?: number }
 
 /**
- * The media tray (v2, docs/media/v2): no card, a row of 56px thumbnails under the editor, one status line,
- * details in a panel anchored to the thumbnail. One component for the base (`profileId` null) and for a
- * customized profile. Writes to the store; uploads are simulated (no server), metadata is real.
+ * The Media block (v3): a bounded "Media" card like the options cards, 96px thumbnails, one status line, and
+ * one DS modal to edit (crop, alternative text, ratio). On the base post it is a collapsible composer card;
+ * inside a customization group (one box only) it is a flat section with the same head row.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    imports: [NgTemplateOutlet, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, CdkConnectedOverlay, CdkTrapFocus, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective],
+    imports: [NgTemplateOutlet, ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
-        @if (inherited()) {
-            <!-- A customized profile that uses the base media: one row, read-only (Q3). -->
-            @let pid = profileId()!;
-            <div class="inherited-row">
-                <span class="tray-label"><ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>Media</span>
-                @if (pasteNote()) {
-                    <span class="status problem" role="status"><app-severity-icon type="info"></app-severity-icon>{{ pasteNote() }}</span>
+
+        <ng-template #headActions>
+            @if (profileId(); as pid) {
+                @if (inherited()) {
+                    <span [apTooltip]="list().length ? '' : noBaseMedia" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="!list().length" (click)="state.customizeMedia(pid)">Customize media</ap-button>
+                    </span>
                 } @else {
-                    <span class="caption">Same as base post</span>
+                    <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(pid)">Use base media</ap-button>
                 }
+            }
+        </ng-template>
+
+        @if (profileId() === null) {
+            <app-composer-card cardTitle="Media" symbolId="multiple-images" [(expanded)]="expanded" [meta]="list().length ? '(' + list().length + ')' : ''" [highlight]="dragActive()">
+                <div class="body"><ng-container *ngTemplateOutlet="body"></ng-container></div>
+            </app-composer-card>
+        } @else {
+            <!-- Inside a customization group: a flat section, same head row as the card (no box in a box). -->
+            <section class="flat" [class.drag-over]="dragActive()" aria-label="Media">
+                <div class="flat-head">
+                    <ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>
+                    <h4 class="flat-title">Media</h4>
+                    <span class="push"><ng-container *ngTemplateOutlet="headActions"></ng-container></span>
+                </div>
+                <ng-container *ngTemplateOutlet="body"></ng-container>
+            </section>
+        }
+
+        <ng-template #body>
+        @if (inherited()) {
+            <!-- A customized profile that uses the base media: read-only (Q3). -->
+            <div class="inherited">
                 @if (list().length) {
                     <div class="mini-thumbs" role="list" [attr.aria-label]="summary()">
-                        @for (item of list().slice(0, 4); track item.id) {
+                        @for (item of list().slice(0, 6); track item.id) {
                             <span class="mini-thumb" role="listitem" [apTooltip]="item.name ?? ''" apTooltipPosition="top">
                                 @if (item.type === 'video') {
                                     <video [src]="item.url" [muted]="true" preload="metadata" [attr.aria-label]="item.name ?? 'Video ' + ($index + 1)"></video>
@@ -68,49 +81,31 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                                 }
                             </span>
                         }
-                        @if (list().length > 4) { <span class="caption">+{{ list().length - 4 }}</span> }
+                        @if (list().length > 6) { <span class="caption">+{{ list().length - 6 }}</span> }
                     </div>
-                    @if (firstIssue(); as issue) {
-                        <span [apTooltip]="issue.text" apTooltipPosition="top" [attr.aria-label]="issue.text"><app-severity-icon [type]="issue.type"></app-severity-icon></span>
-                    }
                 }
-                <span class="push" [apTooltip]="list().length ? '' : noBaseMedia" apTooltipPosition="top">
-                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="!list().length" (click)="state.customizeMedia(pid)">Customize media</ap-button>
-                </span>
+                @if (pasteNote()) {
+                    <span class="status problem" role="status"><app-severity-icon type="info"></app-severity-icon>{{ pasteNote() }}</span>
+                } @else if (firstIssue(); as issue) {
+                    <span class="status problem"><app-severity-icon [type]="issue.type"></app-severity-icon>{{ issue.text }}</span>
+                } @else {
+                    <span class="caption">{{ list().length ? 'Same media as the base post' : 'The base post has no media' }}</span>
+                }
             </div>
         } @else {
-        <ng-template #refusals>
-            @if (errors().length) {
-                <!-- Refused files never enter the store: one line per kind of refusal, one close for all. -->
-                <div class="refusals" role="alert">
-                    <div class="refusal-lines">
-                        @for (e of errors(); track e) {
-                            <span class="status problem"><app-severity-icon type="error"></app-severity-icon>{{ e }}</span>
-                        }
-                    </div>
-                    <ap-close-button ariaLabel="Dismiss upload errors" (closed)="errors.set([])"></ap-close-button>
-                </div>
-            }
-        </ng-template>
-        <div class="tray" [class.drag-over]="dragActive()" (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
+        <div class="zone" (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
             @if (list().length === 0) {
-                <!-- Empty: one line (Q-B: "Media" as the line's label, no card header). -->
-                <div class="tray-line">
-                    <span class="tray-label"><ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>Media</span>
-                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-up" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
+                <!-- Empty: a real drop zone, the block's call to action. -->
+                <div class="dropzone" [class.problem]="status()?.severity">
+                    <ap-symbol symbolId="upload" size="md" color="basic-grey"></ap-symbol>
+                    <span class="dz-title">{{ profileId() === null ? 'Drag & drop files anywhere' : 'Drag & drop files here' }}</span>
+                    <ap-button [config]="{ style: 'primary', color: 'blue' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
                     @if (status(); as s) {
-                        <span class="status" [class.problem]="s.severity">
-                            @if (s.severity) { <app-severity-icon [type]="s.severity"></app-severity-icon> }
-                            {{ s.text }}
-                        </span>
-                    } @else {
-                        <span class="caption hint" [apTooltip]="emptyHint()" apTooltipPosition="top">{{ emptyHint() }}</span>
-                    }
-                    @if (profileId(); as pid) {
-                        <ap-button class="push" [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(pid)">Use base media</ap-button>
+                        <span class="status problem"><app-severity-icon [type]="s.severity!"></app-severity-icon>{{ s.text }}</span>
+                    } @else if (limitHint()) {
+                        <span class="caption">{{ limitHint() }}</span>
                     }
                 </div>
-                <ng-container *ngTemplateOutlet="refusals"></ng-container>
             } @else {
                 <div class="thumbs" role="list" aria-label="Media, in publishing order"
                      cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="uploading()"
@@ -121,7 +116,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                              [attr.data-media-id]="item.id"
                              [attr.aria-label]="thumbLabel(item, $index) + (issue ? '. ' + issue.text : '')"
                              [attr.aria-describedby]="helpId()"
-                             [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id" [class.open]="panelId() === item.id"
+                             [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id"
                              [class.sev-error]="issue?.type === 'error'" [class.sev-warning]="issue?.type === 'warning'"
                              (cdkDragStarted)="dragged = true" (cdkDragEnded)="endDrag()"
                              (click)="onThumbClick($event, item)"
@@ -133,34 +128,28 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                                 <img [src]="item.url" [alt]="item.alt ?? ''" [style]="cropStyle(item.crop)" />
                             }
                             @if (item.upload; as up) {
-                                <!-- Mark 1: the upload covers everything. -->
                                 <div class="upload-state" role="status">
-                                    <ap-loader [diameter]="16" color="blue"></ap-loader>
+                                    <ap-loader [diameter]="24" color="blue"></ap-loader>
                                     <span class="progress">{{ up.progress }}%</span>
                                 </div>
                             } @else {
                                 @if (issue) {
-                                    <!-- Mark 2: rule problem, top left. -->
                                     <span class="mark issue" [apTooltip]="issue.text" apTooltipPosition="top"><app-severity-icon [type]="issue.type"></app-severity-icon></span>
                                 }
                                 @if (item.type === 'image') {
-                                    <!-- Mark 3: alt text, bottom left, images only (X / Bluesky "+ALT", Q-E). -->
+                                    <!-- Alt text: "+ALT" opens the editor on the alt field (X / Bluesky convention). -->
                                     @if (item.alt) {
                                         <span class="mark alt done" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom">
                                             <ap-symbol symbolId="alt-text" size="xs" color="basic-grey"></ap-symbol>
                                         </span>
                                     } @else {
-                                        <span class="mark alt-wrap" [apTooltip]="editLock()" [apTooltipDisabled]="!editLock()" apTooltipPosition="bottom">
-                                            <button type="button" class="mark alt add" aria-label="Add alternative text" [disabled]="!!editLock()"
-                                                    (click)="$event.stopPropagation(); openPanelById(item.id)">+ALT</button>
-                                        </span>
+                                        <button type="button" class="mark alt add" aria-label="Add alternative text"
+                                                (click)="$event.stopPropagation(); openEditor(item, true)">+ALT</button>
                                     }
                                 }
                                 @if (item.type === 'video' && item.durationSec !== undefined) {
-                                    <!-- Mark 4: a duration says "video" at 56px. -->
                                     <span class="mark duration">{{ duration(item.durationSec) }}</span>
                                 }
-                                <!-- Mark 5: delete, top right; on hover / focus, always on touch. -->
                                 <span class="mark delete">
                                     <ap-close-button [ariaLabel]="item.type === 'video' ? 'Delete video' : 'Delete image'" (closed)="remove(item)"></ap-close-button>
                                 </span>
@@ -168,31 +157,37 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                         </div>
                     }
                     <span class="add-wrap" [apTooltip]="uploading() ? waitUpload : ''" apTooltipPosition="top">
-                        <button type="button" class="add-tile" aria-label="Add media" [disabled]="uploading()" [apActionDropdownTrigger]="uploadMenu">
+                        <button type="button" class="add-tile" [disabled]="uploading()" [apActionDropdownTrigger]="uploadMenu">
                             <ap-symbol symbolId="plus" size="sm" color="basic-grey"></ap-symbol>
+                            <span>Add media</span>
                         </button>
                     </span>
                 </div>
-                <ng-container *ngTemplateOutlet="refusals"></ng-container>
-                <div class="tray-line status-line">
-                    <span class="tray-label"><ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>Media</span>
+                <div class="status-line">
                     @if (status(); as s) {
                         <span class="status" [class.problem]="s.severity">
                             @if (s.severity) { <app-severity-icon [type]="s.severity"></app-severity-icon> }
                             {{ s.text }}
                         </span>
                         @if (s.fixId !== undefined) {
-                            <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="openPanelById(s.fixId)">Fix</ap-button>
+                            <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="openEditorById(s.fixId)">Fix</ap-button>
                         }
                     }
-                    @if (profileId(); as pid) {
-                        <ap-button class="push" [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(pid)">Use base media</ap-button>
-                    }
                 </div>
-                <span [id]="helpId()" class="visually-hidden">Press Enter to open details, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
+                <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
                 <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
             }
-
+            @if (errors().length) {
+                <!-- Refused files never enter the store: one line per kind of refusal, one close for all. -->
+                <div class="refusals" role="alert">
+                    <div class="refusal-lines">
+                        @for (e of errors(); track e) {
+                            <span class="status problem"><app-severity-icon type="error"></app-severity-icon>{{ e }}</span>
+                        }
+                    </div>
+                    <ap-close-button ariaLabel="Dismiss upload errors" (closed)="errors.set([])"></ap-close-button>
+                </div>
+            }
             @if (dragActive()) {
                 <div class="drop-overlay" aria-hidden="true">
                     <ap-symbol symbolId="upload" size="sm" color="blue"></ap-symbol>
@@ -201,191 +196,101 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
             }
             <ap-action-dropdown #uploadMenu [items]="uploadMenuItems()" (itemClick)="onUploadMenu($event)"></ap-action-dropdown>
         </div>
-
-        <!-- Detail panel: a connected overlay anchored to the open thumbnail. No backdrop, so a click on another
-             thumbnail moves the panel there in one click (the alt-text criterion). -->
-        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="panelOrigin()" [cdkConnectedOverlayOpen]="!!panelItem()"
-            [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayFlexibleDimensions]="true" [cdkConnectedOverlayViewportMargin]="8"
-            cdkConnectedOverlayPanelClass="media-panel-pane"
-            (overlayOutsideClick)="onPanelOutside($event)" (detach)="closePanel(false)"
-            (overlayKeydown)="$event.key === 'Escape' && cancelPanel()">
-            @if (panelItem(); as m) {
-                <div class="panel" role="dialog" [attr.aria-label]="m.type === 'video' ? 'Video details' : 'Image details'" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-                    <div class="panel-preview">
-                        @if (m.type === 'video') {
-                            <video [src]="m.url" [muted]="true" controls preload="metadata" [attr.aria-label]="m.name ?? 'Video'"></video>
-                        } @else {
-                            <div class="panel-frame" [style.aspect-ratio]="(m.crop?.ratio ?? m.width / m.height)">
-                                <img [src]="m.url" [alt]="m.alt ?? ''" [style]="cropStyle(m.crop)" />
-                            </div>
-                        }
-                    </div>
-                    <p class="caption panel-meta">{{ meta(m) }}</p>
-                    @if (m.type === 'image') {
-                        <!-- Alt text: written as you type (Q-D); Escape puts back the text the panel opened with. -->
-                        <div class="panel-field">
-                            <div class="panel-field-head">
-                                <label class="panel-label" [for]="altId()">Alternative text</label>
-                                <span class="ai-wrap" [apTooltip]="notInProto" apTooltipPosition="top">
-                                    <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" [disabled]="true">Generate with AI</ap-button>
-                                </span>
-                            </div>
-                            <div class="ap-textarea-field">
-                                <textarea [id]="altId()" rows="3" [value]="m.alt ?? ''" [attr.maxlength]="altMax()" [disabled]="!!editLock()" cdkFocusInitial
-                                          placeholder="Describe the image for people who use screen readers"
-                                          (input)="setAlt(m, $any($event.target).value)"></textarea>
-                            </div>
-                            @if (altMax(); as max) {
-                            <span class="caption counter">
-                                {{ (m.alt ?? '').length }} / {{ max }} characters
-                                @if (mixedLimits()) {
-                                    <span [apTooltip]="minLimitText()" apTooltipPosition="top" tabindex="0" [attr.aria-label]="minLimitText()"><app-severity-icon type="info"></app-severity-icon></span>
-                                }
-                            </span>
-                            }
-                        </div>
-                        <!-- Common crop in one click: the selected networks' presets + Original, centred (Q4). -->
-                        <div class="panel-field">
-                            <span class="panel-label" [id]="ratioId()">Ratio</span>
-                            <div class="ratios" role="group" [attr.aria-labelledby]="ratioId()" [apTooltip]="cropLock()" [apTooltipDisabled]="!cropLock()" apTooltipPosition="top">
-                                @for (r of ratioOptions(m); track r.text) {
-                                    <ap-button [config]="{ style: 'stroked', color: r.active ? 'blue' : 'grey' }" [disabled]="!!cropLock()"
-                                               [ariaLabel]="r.text + (r.active ? ', selected' : '')" [attr.title]="r.title" (click)="setRatio(m, r.ratio)">{{ r.text }}</ap-button>
-                                }
-                            </div>
-                        </div>
-                    }
-                    <div class="panel-footer">
-                        <ap-button [config]="{ style: 'ghost', color: 'red' }" (click)="remove(m)">{{ m.type === 'video' ? 'Delete video' : 'Delete image' }}</ap-button>
-                        <span class="push"></span>
-                        @if (m.type === 'image') {
-                            <span [apTooltip]="cropLock()" [apTooltipDisabled]="!cropLock()" apTooltipPosition="top">
-                                <ap-button [config]="{ style: 'ghost', color: 'blue' }" [disabled]="!!cropLock()" (click)="openEditor(m)">Adjust crop</ap-button>
-                            </span>
-                            <ap-button [config]="{ style: 'primary', color: 'blue' }" (click)="closePanel(true)">Done</ap-button>
-                        } @else {
-                            <ap-button [config]="{ style: 'primary', color: 'blue' }" cdkFocusInitial (click)="closePanel(true)">Done</ap-button>
-                        }
-                    </div>
-                </div>
-            }
-        </ng-template>
         }
+        </ng-template>
     `,
     styles: [`
         :host { display: block; }
         .caption { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); margin: 0; }
-        .push { margin-left: auto; }
+        .push { margin-left: auto; display: inline-flex; }
         .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-        /* "Media" leads the line: the block's only title (Q-B). */
-        .tray-label {
-            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); flex-shrink: 0;
-            font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight);
-            line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default);
-        }
-        .tray { position: relative; border-radius: var(--sys-border-radius-md); }
-        .tray-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); min-height: 36px; }
-        .status-line { flex-wrap: wrap; }
-        .status-line { margin-top: var(--ref-spacing-xxxs); min-height: 0; }
-        /* One line, whatever the width: the full hint is in the tooltip. */
-        .hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .status { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
-        .status.problem { color: var(--sys-text-color-default); }
-        .refusals { display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs); margin-top: var(--ref-spacing-xxxs); }
-        .refusal-lines { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        /* Base: the composer card's body, 16px padding as the options cards. */
+        .body { padding: var(--ref-spacing-sm); background: var(--ref-color-white); }
+        /* Customization group: flat section, same head row, 16px padding. */
+        .flat { padding: var(--ref-spacing-sm); display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .flat-head { display: flex; align-items: center; gap: var(--ref-spacing-xxs); min-height: 32px; }
+        .flat-title { margin: 0; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
 
-        /* Only in a customization card, which gives the padding: same line as the tray's empty state. */
-        .inherited-row { display: flex; align-items: center; gap: var(--ref-spacing-xs); min-height: 36px; flex-wrap: wrap; }
-        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
-        .mini-thumb { width: 32px; height: 32px; border-radius: var(--ref-border-radius-sm); overflow: hidden; flex-shrink: 0; }
+        .zone { position: relative; display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .status { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxs); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
+        .status.problem { color: var(--sys-text-color-default); }
+        .status-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; min-height: 24px; }
+        .status-line:empty { display: none; }
+        .refusals { display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs); }
+        .refusal-lines { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
+
+        /* Empty: the drop zone is the call to action. */
+        .dropzone {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
+            min-height: 160px; padding: var(--ref-spacing-md); box-sizing: border-box; text-align: center;
+            border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-05);
+        }
+        .dz-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+
+        .inherited { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; }
+        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
+        .mini-thumb { width: 48px; height: 48px; border-radius: var(--sys-border-radius-md); overflow: hidden; flex-shrink: 0; }
         .mini-thumb img, .mini-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-        /* 56px thumbnails 8px apart, wrapping: never a horizontal scroll that hides media. */
+        /* 96px thumbnails 8px apart, wrapping: never a horizontal scroll that hides media. */
         .thumbs { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
         .drag-placeholder {
-            width: 56px; height: 56px; border-radius: var(--sys-border-radius-md);
+            width: 96px; height: 96px; border-radius: var(--sys-border-radius-md); box-sizing: border-box;
             border: 1.5px dashed var(--ref-color-electric-blue-100); background: var(--ref-color-electric-blue-05);
         }
         .cdk-drag-animating, .thumbs.cdk-drop-list-dragging .thumb:not(.cdk-drag-placeholder) { transition: transform 200ms ease; }
         .add-wrap { display: inline-flex; }
         .add-tile {
-            width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+            width: 96px; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxxs);
+            cursor: pointer; padding: 0; font-family: inherit; color: var(--sys-text-color-default);
+            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
             background: var(--ref-color-white); border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md);
             &:hover:not(:disabled) { border-color: var(--ref-color-electric-blue-100); }
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
-            &:disabled { cursor: default; }
+            &:disabled { cursor: default; color: var(--sys-text-color-light); }
         }
 
-        /* The thumbnail is this block's one bold element: it states upload, problem, alt and duration without words. */
         .thumb {
-            position: relative; width: 56px; height: 56px; flex-shrink: 0; border-radius: var(--sys-border-radius-md); overflow: hidden;
-            scroll-margin-top: var(--ref-spacing-xxxl); /* keeps the editor's last lines in view when a panel opens */
+            position: relative; width: 96px; height: 96px; flex-shrink: 0; border-radius: var(--sys-border-radius-md); overflow: hidden;
             background: var(--ref-color-grey-05); cursor: pointer;
             img, video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-            &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+            &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--ref-color-grey-20); }
             &.sev-error::after { box-shadow: inset 0 0 0 2px var(--ref-color-red-100); }
             &.sev-warning::after { box-shadow: inset 0 0 0 2px var(--ref-color-tag-orange-150); }
-            &:focus-visible, &.grabbed, &.open { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
+            &:hover::after { box-shadow: inset 0 0 0 1px var(--ref-color-electric-blue-100); }
+            &:focus-visible, &.grabbed { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
             &.cdk-drag-preview { cursor: grabbing; }
             &.uploading img, &.uploading video { filter: blur(2px); opacity: 0.5; }
         }
         .mark { position: absolute; display: flex; align-items: center; justify-content: center; }
-        .mark.issue { top: 2px; left: 2px; border-radius: 50%; background: var(--ref-color-white); }
+        .mark.issue { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); border-radius: 50%; background: var(--ref-color-white); }
         .mark.duration {
-            right: 2px; bottom: 2px; padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
+            right: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
             background: var(--ref-color-white); color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
         }
-        .mark.delete { top: 2px; right: 2px; border-radius: 50%; background: var(--ref-color-white); opacity: 0; transition: opacity 0.15s; }
+        .mark.delete { top: var(--ref-spacing-xxxs); right: var(--ref-spacing-xxxs); border-radius: 50%; background: var(--ref-color-white); opacity: 0; transition: opacity 0.15s; }
         .thumb:hover .mark.delete, .thumb:focus-within .mark.delete, .thumb:focus .mark.delete { opacity: 1; }
         @media (hover: none) { .mark.delete { opacity: 1; } }
         .upload-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxxs); }
         .progress { font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height); color: var(--ref-color-electric-blue-100); }
 
-        .tray.drag-over { outline: 1.5px dashed var(--ref-color-electric-blue-100); outline-offset: var(--ref-spacing-xxxs); }
-        .drop-overlay {
-            position: absolute; inset: 0; z-index: 10; pointer-events: none; border-radius: inherit;
-            display: flex; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
-            background: var(--ref-color-electric-blue-05);
-            font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--ref-color-electric-blue-100);
-        }
-
-        /* Detail panel: floats above the page, so it takes the dropdown elevation (house rule: floating only). */
-        .panel {
-            /* 360, not 320: the eight distinct presets of all four networks then fit on two rows. */
-            width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--ref-spacing-xs);
-            padding: var(--ref-spacing-sm); background: var(--ref-color-white);
-            border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
-            box-shadow: var(--comp-action-dropdown-box-shadow);
-            /* When neither below nor above has room, the panel scrolls rather than cover the thumbnails (pane: styles.scss). */
-            min-height: 0; overflow-y: auto;
-        }
-        .counter { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); align-self: flex-end; }
-        .panel-preview { display: flex; justify-content: center; flex-shrink: 0; height: 120px; border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-05); overflow: hidden; }
-        .panel-preview video { width: 100%; height: 100%; object-fit: contain; }
-        .panel-frame { height: 100%; max-width: 100%; overflow: hidden; }
-        .panel-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .panel-meta { overflow-wrap: anywhere; }
-        .panel-footer { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
-        .panel-field { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); align-items: flex-start; }
-        .panel-field > .ap-textarea-field { align-self: stretch; }
-        .panel-field-head { display: flex; align-items: center; justify-content: space-between; align-self: stretch; }
-        .panel-label { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
-        .ai-wrap { display: inline-flex; }
-        .ratios { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
-
         /* "+ALT" is an acronym chip (X / Bluesky convention), not a styled uppercase label (house rule). */
-        .mark.alt-wrap { left: 2px; bottom: 2px; }
-        .mark.alt { left: 2px; bottom: 2px; height: 16px; border-radius: var(--sys-border-radius-sm); background: var(--ref-color-white); }
-        .mark.alt-wrap .mark.alt { position: static; }
-        .mark.alt.done { width: 16px; }
+        .mark.alt { left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); height: 20px; border-radius: var(--sys-border-radius-sm); background: var(--ref-color-white); }
+        .mark.alt.done { width: 20px; }
         .mark.alt.add {
-            border: none; padding: 0 var(--ref-spacing-xxxs); cursor: pointer; color: var(--ref-color-electric-blue-100);
-            font-family: inherit; font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: 16px;
-            &:hover:not(:disabled) { background: var(--ref-color-electric-blue-10); }
+            border: none; padding: 0 var(--ref-spacing-xxs); cursor: pointer; color: var(--ref-color-electric-blue-100);
+            font-family: inherit; font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: 20px;
+            &:hover { background: var(--ref-color-electric-blue-10); }
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
-            &:disabled { cursor: default; color: var(--sys-text-color-light); }
+        }
+
+        .drop-overlay {
+            position: absolute; inset: 0; z-index: 10; pointer-events: none; border-radius: var(--sys-border-radius-md);
+            display: flex; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
+            background: var(--ref-color-electric-blue-05); border: 1.5px dashed var(--ref-color-electric-blue-100);
+            font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--ref-color-electric-blue-100);
         }
     `],
 })
@@ -403,13 +308,12 @@ export class MediaSectionComponent {
     helpId = computed(() => `media-reorder-help-${this.target() ?? 'base'}`);
 
     dragActive = signal(false);
+    /** Base card's collapsed state: re-opened when files arrive or are refused, so nothing lands out of sight. */
+    expanded = signal(true);
     private dragTimer?: ReturnType<typeof setTimeout>;
     errors = signal<string[]>([]);
     readonly waitUpload = WAIT_UPLOAD;
     readonly notInProto = NOT_IN_PROTO;
-    altId = computed(() => `media-alt-${this.target() ?? 'base'}`);
-    ratioId = computed(() => `media-ratio-${this.target() ?? 'base'}`);
-    readonly positions = PANEL_POSITIONS;
 
     /** A customized profile that still shows the base media: read-only, every write is blocked. */
     inherited = computed(() => { const pid = this.profileId(); return pid !== null && !this.state.hasOwnMedia(pid); });
@@ -528,11 +432,6 @@ export class MediaSectionComponent {
         return `${kind} ${index + 1} of ${this.list().length}${item.name ? ', ' + item.name : ''}`;
     }
 
-    meta(m: MediaItem): string {
-        return [m.name, `${m.width} × ${m.height}`, m.sizeBytes ? formatSize(m.sizeBytes) : '', m.durationSec !== undefined ? formatDuration(m.durationSec) : '']
-            .filter(Boolean).join(' · ');
-    }
-
     /** Crop presets and the alt limit come from the selected networks; an upload in flight locks every edit. */
     editLock = computed(() => {
         if (this.uploading()) return WAIT_UPLOAD;
@@ -558,37 +457,7 @@ export class MediaSectionComponent {
         return `Character limit is set to the minimum supported across selected networks (${NETWORK_RULES[n].label}: ${this.altMax()}). You can customize per profile in Previews.`;
     });
 
-    /** Original + the selected networks' prod presets, one button per distinct ratio. */
-    ratioOptions(m: MediaItem): { text: string; title: string; ratio: number | null; active: boolean }[] {
-        const current = m.crop?.ratio ?? null;
-        const seen = new Map<string, { text: string; titles: string[]; ratio: number }>();
-        for (const n of this.networks()) {
-            for (const p of PRESETS[n]) {
-                const e = seen.get(p.text) ?? { text: p.text, titles: [], ratio: p.ratio };
-                e.titles.push(`${NETWORK_RULES[n].label} ${p.label.toLowerCase()}`);
-                seen.set(p.text, e);
-            }
-        }
-        return [
-            { text: 'Original', title: formatRatio(m.width / m.height), ratio: null, active: current === null },
-            ...[...seen.values()].map(e => ({ text: e.text, title: e.titles.join(', '), ratio: e.ratio, active: current !== null && Math.abs(current - e.ratio) < 0.01 })),
-        ];
-    }
-
-    setRatio(m: MediaItem, ratio: number | null): void {
-        const crop: MediaCrop | undefined = ratio === null ? undefined : { ratio, x: 50, y: 50, zoom: 1 };
-        this.state.updateMedia(this.target(), m.id, { crop });
-    }
-
-    setAlt(m: MediaItem, alt: string): void {
-        this.state.updateMedia(this.target(), m.id, { alt: alt || undefined });
-    }
-
-    // ── Detail panel ────────────────────────────────────────────────────────
-    panelId = signal<number | null>(null);
-    panelItem = computed(() => this.list().find(m => m.id === this.panelId()) ?? null);
-    private originEl = signal<HTMLElement | null>(null);
-    panelOrigin = computed(() => this.originEl() ?? (this.host.nativeElement as HTMLElement));
+    // ── Editor: one DS modal for crop, alt text and ratio, on every media of this block ──
     /** A drag can end on a click (same mouseup): skip that one, then forget the drag. */
     dragged = false;
     endDrag(): void {
@@ -597,59 +466,30 @@ export class MediaSectionComponent {
 
     onThumbClick(e: MouseEvent, item: MediaItem): void {
         if (this.dragged) { this.dragged = false; return; }
-        // Same rule as the keyboard: no panel while an upload runs (deleting a half-uploaded item would let Undo bring it back stuck).
+        // No editing while an upload runs (deleting a half-uploaded item would let Undo bring it back stuck).
         if (this.uploading()) return;
-        if ((e.target as Element).closest('ap-close-button, .mark.issue button')) return;
-        this.openPanel(item, e.currentTarget as HTMLElement);
+        if ((e.target as Element).closest('ap-close-button, .mark.alt.add')) return;
+        this.openEditor(item);
     }
 
-    /** Alt text as it was when the panel opened on this media: Escape restores it (interaction-patterns §9). */
-    private altAtOpen: string | undefined;
-
-    openPanel(item: MediaItem, el: HTMLElement): void {
-        if (this.panelId() !== item.id) this.tidyAlt();
-        this.altAtOpen = item.alt;
-        // Room for the whole panel below the thumbnail, else bring the tray up first (scroll-margin-top in the styles).
-        if (window.innerHeight - el.getBoundingClientRect().bottom < PANEL_ROOM) el.scrollIntoView({ block: 'start' });
-        this.originEl.set(el);
-        this.panelId.set(item.id);
-        // "One click, then type": focus the alt field, also when re-anchoring (the focus trap only captures on creation).
-        setTimeout(() => document.getElementById(this.altId())?.focus());
-    }
-
-    openPanelById(id: number): void {
-        const el = this.thumbEl(id);
+    openEditorById(id: number): void {
         const item = this.list().find(m => m.id === id);
-        if (el && item) this.openPanel(item, el);
+        if (item) this.openEditor(item);
     }
 
-    cancelPanel(): void {
-        const m = this.panelItem();
-        if (m && m.type === 'image') this.state.updateMedia(this.target(), m.id, { alt: this.altAtOpen });
-        this.closePanel(true);
-    }
-
-    /** Trim once, when leaving the media: trimming on each keystroke would eat the space being typed. */
-    private tidyAlt(): void {
-        const m = this.panelItem();
-        if (m?.alt !== undefined && m.alt.trim() !== m.alt) this.state.updateMedia(this.target(), m.id, { alt: m.alt.trim() || undefined });
-    }
-
-    /** A click on one of this tray's thumbnails re-anchors the panel (handled by the thumbnail): keep it open. */
-    onPanelOutside(e: MouseEvent): void {
-        const t = e.target as Element | null;
-        if (t && this.host.nativeElement.contains(t) && t.closest('.thumb')) return;
-        // The DS dropdowns and tooltips render in the overlay container too: not an outside click.
-        if (t?.closest('.cdk-overlay-container')) return;
-        this.closePanel(false);
-    }
-
-    closePanel(refocus: boolean): void {
-        const id = this.panelId();
-        if (id === null) return;
-        this.tidyAlt();
-        this.panelId.set(null);
-        if (refocus) this.thumbEl(id)?.focus();
+    openEditor(media: MediaItem, focusAlt = false): void {
+        if (this.inherited() || this.uploading()) return;
+        const target = this.target();
+        const data: MediaEditorData = {
+            items: this.list(), startId: media.id, networks: this.networks(), focusAlt,
+            altMax: this.altMax(), altLimitNote: this.mixedLimits() ? this.minLimitText() : '',
+            editLock: this.editLock(), cropLock: this.cropLock(),
+        };
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data, maxWidth: '95vw' } }, MediaEditorModalComponent)
+            .afterClosed().subscribe((result: MediaEditorResult | undefined) => {
+                for (const r of result ?? []) this.state.updateMedia(target, r.id, { alt: r.alt, crop: r.crop });
+                setTimeout(() => this.thumbEl(media.id)?.focus());
+            });
     }
 
     private thumbEl(id: number): HTMLElement | null {
@@ -661,10 +501,9 @@ export class MediaSectionComponent {
         const list = this.list();
         const index = list.findIndex(m => m.id === item.id);
         const next = list[index + 1] ?? list[index - 1];
-        if (this.panelId() === item.id) this.panelId.set(null);
         this.state.removeMedia(this.target(), item.id);
         this.cdr.detectChanges();
-        (next ? this.thumbEl(next.id) : this.host.nativeElement.querySelector('.add-tile, .tray-line ap-button button'))?.focus();
+        (next ? this.thumbEl(next.id) : this.host.nativeElement.querySelector('.add-tile, .dropzone ap-button button'))?.focus();
     }
 
     // ── Reorder: mouse (CDK) and keyboard (Space / arrows / Escape, announced) ──
@@ -683,7 +522,7 @@ export class MediaSectionComponent {
         // Q-G: Enter opens the details, Space picks up (v1 grabbed on both).
         if (e.key === 'Enter' && this.grabbed() !== item.id) {
             e.preventDefault();
-            this.openPanel(item, e.currentTarget as HTMLElement);
+            this.openEditor(item);
             return;
         }
         if ((e.key === 'Delete' || e.key === 'Backspace') && this.grabbed() !== item.id) {
@@ -738,20 +577,6 @@ export class MediaSectionComponent {
         if (this.inherited()) return;
         if (item.name === 'computer') this.fileInput().nativeElement.click();
         if (item.name === 'library') this.openLibrary();
-    }
-
-    /** Fine crop (pan + zoom): the reduced editor modal, Cancel / Save. Locked media never get here (Adjust crop is disabled). */
-    openEditor(media: MediaItem): void {
-        if (this.inherited() || this.cropLock()) return;
-        const target = this.target();
-        const data: MediaEditorData = { item: media, networks: this.networks() };
-        this.closePanel(false);
-        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data } }, MediaEditorModalComponent)
-            .afterClosed().subscribe((result: MediaEditorResult | undefined) => {
-                if (result) this.state.updateMedia(target, media.id, { crop: result.crop });
-                // Back where the user was: the thumbnail and its panel.
-                setTimeout(() => this.openPanelById(media.id));
-            });
     }
 
     onFilesSelected(event: Event): void {
@@ -835,6 +660,7 @@ export class MediaSectionComponent {
     /** Prod upload checks (type, size), then real metadata, then a simulated progress. */
     async addFiles(files: File[]): Promise<void> {
         if (!files.length || this.inherited()) return;
+        this.expanded.set(true);
         const errors: string[] = [];
         const extOf = (f: File) => f.name.split('.').pop()?.toLowerCase() ?? f.type;
         const supported = (f: File) => f.type.startsWith('image/') || f.type.startsWith('video/');

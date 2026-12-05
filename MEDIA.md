@@ -387,3 +387,17 @@ ligne, rempli = une rangée de vignettes) et **facile** (chaque geste à un clic
 - Dépôt de fichiers sur toute la carte d'un profil personnalisé (aujourd'hui sa bande seulement).
 - Vrai traitement d'image (le recadrage reste non destructif), miniature vidéo, PDF LinkedIn : toujours hors périmètre.
 
+
+## 9. v3 : carte « Media » et modale unique (2026-12-05)
+
+Retour de Matthieu sur la v2 : bloc non délimité, vignettes trop petites, popover à revoir. Arbitrages :
+
+| Question | Choix |
+|---|---|
+| Conteneur | **Carte « Media »** (`app-composer-card`, repliable) sur le post de base ; section plate avec la même ligne de tête dans un groupe personnalisé (une seule boîte). |
+| Vignettes | **96 px**, tuile « Add media » de même taille. |
+| Édition | **Une modale DS** « Edit media » : aperçu + recadrage + zoom + pellicule à gauche, alt text + ratios à droite, Cancel / Save à droite. Le popover ancré est supprimé. |
+
+Vide : une vraie zone de dépôt (icône, « Drag & drop files anywhere », Browse files, limite). « +ALT » et Fix ouvrent la modale
+sur le bon média (champ alt focalisé pour « +ALT »). Suppression sur la vignette, avec undo. Règles, héritage, réordonnancement
+clavier, collage et dépôt inchangés.
