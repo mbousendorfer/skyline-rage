@@ -1,6 +1,6 @@
 // Full-scale screenshots of the proto through headless Chrome (CDP over WebSocket, Node 22, no dependency).
 // Usage: node tools/capture.mjs shots.json — a list of { file, url, js? (run before the shot), keys? (real key presses after js:
-// "Enter", "Escape", "Tab"), width?, height? }. tools/activity-shots.json holds the activity scenarios.
+// "Enter", "Escape", "Tab", "ArrowRight", "ArrowDown"), width?, height? }. tools/activity-shots.json holds the activity scenarios.
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,6 +15,8 @@ const KEYS = {
     Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
     Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
     Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
+    ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 },
+    ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

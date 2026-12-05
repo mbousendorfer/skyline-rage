@@ -8,10 +8,10 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signa
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { Profile } from '../../compose-state';
 import {
-    RecommendedTriggerComponent, ScheduleAddAllComponent, ScheduleCalendarComponent, ScheduleChipComponent, ScheduleDayPostsComponent, ScheduleEditorComponent,
+    RecommendedTriggerComponent, ScheduleAddAllComponent, ScheduleChipComponent, ScheduleDayPostsComponent, ScheduleEditorComponent,
     ScheduleProfileComponent, shortDate, startOfDay,
 } from './schedule-blocks';
-import { ScheduleDateComponent, ScheduleFooterComponent, ScheduleHeaderComponent } from './schedule-fields';
+import { ScheduleCalendarComponent, ScheduleDateComponent, ScheduleFooterComponent, ScheduleHeaderComponent } from './schedule-fields';
 import { mockScheduledPosts } from './scheduled-posts';
 import {
     addToAll, applyBlocker, applyTimeToAll, BLOCKER_MISSING, canAddDate, ERROR_DUPLICATE, ERROR_PAST, isDuplicate, nextDate, ScheduleDates, SchedulingData, sortDates, TWITTER_ONE_DATE,
@@ -68,18 +68,19 @@ type Selection = { id: string; i: number } | 'all' | null;
                                     <app-schedule-chip [value]="t" [selected]="isSelected(p.id, i)" [error]="errorsOf(p.id, i).length > 0" [attr.data-chip]="p.id + ':' + i"
                                         (pick)="select(p.id, i)" (remove)="removeDate(p.id, i)"></app-schedule-chip>
                                 } @else {
-                                    <app-schedule-date class="line" [value]="t" [past]="t < now()" [duplicate]="dup(p.id, i)" [applyToAll]="true"
+                                    <app-schedule-date class="line" [value]="t" [past]="t < now()" [duplicate]="dup(p.id, i)" [applyToAll]="true" [counts]="counts()"
                                         (focusin)="preview.set(day(t))" (valueChange)="setDate(p.id, i, $event)" (applyAll)="applyTime($event)" (remove)="removeDate(p.id, i)">
                                         <app-recommended-trigger [network]="p.network" [value]="t" [name]="'best-' + p.id + '-' + i" (pick)="setDate(p.id, i, $event)"></app-recommended-trigger>
                                     </app-schedule-date>
                                 }
                             }
-                        </app-schedule-profile>
-                        @if (variant === 'a') {
-                            @for (t of list; track $index; let i = $index) {
-                                @for (e of errorsOf(p.id, i); track e) { <p class="chip-error">{{ shortDate(t) }}: {{ e }}</p> }
+                            <!-- Variant A: a chip has no room for its error, so it wraps to a full-width line inside the row. -->
+                            @if (variant === 'a') {
+                                @for (t of list; track $index; let i = $index) {
+                                    @for (e of errorsOf(p.id, i); track e) { <p class="chip-error">{{ shortDate(t) }}: {{ e }}</p> }
+                                }
                             }
-                        }
+                        </app-schedule-profile>
                     </li>
                 }
             </ul>
@@ -96,19 +97,19 @@ type Selection = { id: string; i: number } | 'all' | null;
         @if (variant === 'b' && addOrigin(); as origin) {
             <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="addAllOpen()" [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true"
                 [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop" (backdropClick)="closeAddAll()" (detach)="closeAddAll()" (overlayKeydown)="onAddAllKey($event)">
-                <div class="popover" role="dialog" aria-label="Add date to all profiles" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-                    <app-schedule-add-all [counts]="counts()" (apply)="addAll($event)" (cancel)="closeAddAll()"></app-schedule-add-all>
+                <div class="popover" role="dialog" aria-label="Add date to all profiles" cdkTrapFocus>
+                    <app-schedule-add-all #addAllPopover [counts]="counts()" (apply)="addAll($event)" (cancel)="closeAddAll()"></app-schedule-add-all>
                 </div>
             </ng-template>
         }
     `,
     styles: [`
         .side { display: flex; flex-direction: column; gap: var(--ref-spacing-md); width: 252px; }
-        .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 0 var(--ref-spacing-xs); background: var(--ref-color-white); border-bottom: 1px solid var(--ref-color-grey-20); }
+        .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 0 var(--ref-spacing-sm); background: var(--ref-color-white); border-bottom: 1px solid var(--ref-color-grey-20); }
         .count { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
         .rows { list-style: none; margin: 0; padding: 0 0 var(--ref-spacing-sm); }
         .line { width: 100%; }
-        .chip-error { margin: 0 0 var(--ref-spacing-xxs) 208px; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-error); }
+        .chip-error { flex-basis: 100%; margin: 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-error); }
         .popover { padding: var(--ref-spacing-sm); background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md); box-shadow: var(--comp-action-dropdown-box-shadow); }
     `],
     // Escape leaves the left-pane editor (inner layer) wherever focus is; ap-modal itself ignores Escape (disableClose).
@@ -151,6 +152,7 @@ export class SchedulingModalComponent {
     addOrigin = viewChild<CdkOverlayOrigin>('addOrigin');
     private calendar = viewChild<ScheduleCalendarComponent>('calendar');
     private addAllPane = viewChild<ScheduleAddAllComponent>('addAllForm');
+    private addAllPopover = viewChild<ScheduleAddAllComponent>('addAllPopover');
     private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     canAdd = (p: Profile) => canAddDate(p, this.dates()[p.id]);
@@ -222,7 +224,8 @@ export class SchedulingModalComponent {
         else setTimeout(() => this.chipAt(s.id, s.i)?.focus());
     }
     openAddAll(): void {
-        if (this.variant === 'b') { this.addAllOpen.set(true); return; }
+        // Either way, focus lands on the calendar's selected day, the form's first stop.
+        if (this.variant === 'b') { this.addAllOpen.set(true); setTimeout(() => this.addAllPopover()?.focus()); return; }
         this.selection.set('all');
         setTimeout(() => this.addAllPane()?.focus());
     }

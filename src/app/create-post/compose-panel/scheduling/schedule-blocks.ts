@@ -6,7 +6,6 @@ import { BadgeComponent } from '@agorapulse/ui-components/badge';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { FormMessageComponent } from '@agorapulse/ui-components/form-message';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
-import { NeoDatepickerComponent } from '@agorapulse/ui-components/neo-datepicker';
 import { RadioComponent } from '@agorapulse/ui-components/radio';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
@@ -17,12 +16,11 @@ import { FormsModule } from '@angular/forms';
 import dayjs from 'dayjs';
 import type { Profile } from '../../compose-state';
 import type { Network } from '../../network-rules';
-import { ScheduleTimeComponent } from './schedule-fields';
+import { ScheduleCalendarComponent, ScheduleTimeComponent, startOfDay } from './schedule-fields';
+export { startOfDay } from './schedule-fields';
 import type { ScheduledPost } from './scheduled-posts';
 import { at, defaultSlot, formatTime, hhmm, recommendedSlots, TIME_IN_PAST, timeLabel, TWITTER_ONE_DATE, zoneOf } from './scheduling-rules';
 
-const DAY = 86_400_000;
-export const startOfDay = (t: number) => dayjs(t).startOf('day').valueOf();
 /** "Dec 6, 1:00 PM": a date as a chip or a heading reads it. */
 export const shortDate = (t: number) => dayjs(t).format('MMM D, h:mm A');
 const HELP_URL = 'https://support.agorapulse.com/en/articles/8769280-how-to-create-and-schedule-a-post-in-agorapulse#h_91898f6b11';
@@ -53,12 +51,12 @@ const HELP_URL = 'https://support.agorapulse.com/en/articles/8769280-how-to-crea
         </span>
     `,
     styles: [`
-        :host { display: flex; align-items: flex-start; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-xxxs) 0; min-height: 44px; box-sizing: border-box; border-bottom: 1px solid var(--ref-color-grey-20); }
-        .who { display: flex; align-items: center; gap: var(--ref-spacing-xxs); width: 192px; flex: none; min-height: 36px; }
-        .text { display: flex; flex-direction: column; min-width: 0; }
+        :host { display: flex; align-items: flex-start; gap: var(--ref-spacing-md); padding: var(--ref-spacing-sm) 0; box-sizing: border-box; border-bottom: 1px solid var(--ref-color-grey-20); }
+        .who { display: flex; align-items: center; gap: var(--ref-spacing-xs); width: 208px; flex: none; min-height: 36px; }
+        .text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         .name { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .zone { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); white-space: nowrap; }
-        .dates { flex: 1; min-width: 0; min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ref-spacing-xxs); }
+        .dates { flex: 1; min-width: 0; min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ref-spacing-xs) var(--ref-spacing-xxs); }
         .none { font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-light); }
         .add { flex: none; }
     `],
@@ -108,86 +106,6 @@ export class ScheduleChipComponent {
     pick = output<void>();
     remove = output<void>();
     label = computed(() => shortDate(this.value()));
-}
-
-/** The DS month picker, with prod's marks on days that already hold posts. Days are real buttons: arrows move, Enter picks. */
-@Component({
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    selector: 'app-schedule-calendar',
-    imports: [NeoDatepickerComponent],
-    template: `
-        <ap-neo-date-picker mode="single" startsOn="monday" [minDate]="today" [dayTemplate]="dayTpl"></ap-neo-date-picker>
-        <ng-template #dayTpl let-day="day">
-            <button type="button" class="day" [attr.data-day]="day.timestamp" [class.outside]="day.month !== 0" [class.today]="day.timestamp === todayTs"
-                [class.selected]="day.timestamp === selected()" [disabled]="day.timestamp < todayTs" [attr.aria-pressed]="day.timestamp === selected()"
-                [attr.aria-label]="dayLabel(day.timestamp)" [tabindex]="day.timestamp === focusDay() ? 0 : -1"
-                (click)="choose(day.timestamp)" (keydown)="onKey($event, day.timestamp)">
-                {{ day.date }}
-                @if (counts().get(day.timestamp)) { <span class="bubble"></span> }
-            </button>
-        </ng-template>
-    `,
-    styles: [`
-        :host { display: block; }
-        .day {
-            position: relative; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 100%;
-            background: none; cursor: pointer; font-family: var(--ref-font-family); font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-default);
-        }
-        .day.outside { color: var(--sys-text-color-light); }
-        .day:hover:not(:disabled):not(.selected) { background: var(--ref-color-grey-10); }
-        .day.today { box-shadow: inset 0 0 0 1px var(--ref-color-electric-blue-100); }
-        .day.selected { background: var(--ref-color-electric-blue-100); color: var(--ref-color-white); }
-        .day:disabled { color: var(--ref-color-grey-60); cursor: default; }
-        .day:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
-        .bubble { position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 100%; background: var(--ref-color-electric-blue-100); }
-        .selected .bubble { background: var(--ref-color-white); }
-    `],
-})
-export class ScheduleCalendarComponent {
-    /** The day shown as selected (start of day, ms), or null. */
-    selected = input<number | null>(null);
-    /** Posts already scheduled, by start of day. */
-    counts = input<Map<number, number>>(new Map());
-    pick = output<number>();
-    readonly today = dayjs().startOf('day');
-    readonly todayTs = this.today.valueOf();
-    private moved = signal<number | null>(null);
-    /** The one day in the tab order: the last one moved to with the arrows, else the selected day, else today. */
-    focusDay = computed(() => this.moved() ?? this.selected() ?? this.todayTs);
-    private picker = viewChild.required(NeoDatepickerComponent);
-    private host = inject<ElementRef<HTMLElement>>(ElementRef);
-
-    constructor() {
-        // The DS picker always opens on the current month and has no input to move it: show the selected day's month.
-        effect(() => { const s = this.selected(); if (s !== null) { this.moved.set(null); this.showMonthOf(s); } });
-    }
-
-    dayLabel(t: number): string {
-        const n = this.counts().get(t) ?? 0;
-        return dayjs(t).format('dddd, MMMM D, YYYY') + (n ? `, ${n} posts already scheduled` : '');
-    }
-    choose(t: number): void { this.moved.set(t); this.pick.emit(t); }
-    focus(): void { this.host.nativeElement.querySelector<HTMLButtonElement>(`[data-day="${this.focusDay()}"]`)?.focus(); }
-
-    onKey(event: KeyboardEvent, t: number): void {
-        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
-        if (!step) return;
-        event.preventDefault();
-        const next = startOfDay(t + step * DAY + DAY / 2);
-        if (next < this.todayTs) return;
-        this.moved.set(next);
-        this.showMonthOf(next);
-        setTimeout(() => this.focus());
-    }
-
-    /** ponytail: drives the DS picker's public month fields; a `month` input on ap-neo-date-picker would replace this. */
-    private showMonthOf(t: number): void {
-        const picker = this.picker(), d = new Date(t);
-        if (picker.currentYear === d.getFullYear() && picker.currentMonth === d.getMonth()) return;
-        picker.currentYear = d.getFullYear();
-        picker.currentMonth = d.getMonth();
-        picker.currentMonthDates$.next(picker.getMonthDetails(picker.currentYear, picker.currentMonth));
-    }
 }
 
 /** Under the calendar: the posts already scheduled on the selected day, with prod's empty states. */
