@@ -382,8 +382,8 @@ règle de validation qui va avec : pas de contrôle « en attente » du lot 7.
 | 2. UI / DS | fait (2a à 2e, puis bloc unique base / customize) | `2bc344c` … `85a4808`, `7eb7841` … `06e7d86` |
 | 3. Profils | fait, sauf Queues (désactivé, décision Matthieu) | `a245140`, `293504d`, `6c083fc` |
 | 4. Outils de texte | fait (emoji, hashtags, custom fields, mentions en chips) | `17edf37` … `f839afd` |
-| 5. Média | fait, session déléguée (PR #2, mergée) | voir MEDIA.md §7 |
-| Labels obligatoires | fait, session déléguée (PR #1, mergée) | `215425f` |
+| 5. Média | fait, session déléguée (PR #2, mergée dans cette branche) | voir MEDIA.md §7 |
+| Labels obligatoires | fait, session déléguée (PR #1, mergée dans cette branche) | `215425f` |
 | 6a-6e. Options réseau | fait (FB, IG, LI, X, location), puis une seule anatomie des options | `4326c7e` … `3864765`, `76d9cfa` |
 | 7. Validation, finitions | fait | `8a07a8a`, `1bfd3ff` |
 | 8. Planification | fait (7.1-7.4) ; 7.5 hors périmètre avec Queues | `5077e8c`, `2e434c9`, `6f5dfb4` |
