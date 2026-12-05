@@ -5,6 +5,7 @@ import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { FormFieldComponent } from '@agorapulse/ui-components/form-field';
 import { FormMessageComponent } from '@agorapulse/ui-components/form-message';
 import { InputDirective } from '@agorapulse/ui-components/input';
+import { TextareaDirective } from '@agorapulse/ui-components/textarea';
 import { InputGroupComponent } from '@agorapulse/ui-components/input-group';
 import { insertAtCaret } from './insert-at-caret';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
@@ -16,7 +17,7 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { NgTemplateOutlet } from '@angular/common';
-import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, LINKEDIN_POLL, MOBILE_OWNERS, POLL_DURATIONS, X_LIMITS, NetworkOptions, PostType } from '../compose-state';
+import { ComposeStateService, FACEBOOK_VIDEO_TITLE_MAX, hashtagCount, INSTAGRAM, isValidUrl, LINKEDIN_FIRST_COMMENT_MAX, LINKEDIN_POLL, MOBILE_OWNERS, POLL_DURATIONS, X_LIMITS, NetworkOptions, PostType } from '../compose-state';
 import { Network } from '../network-rules';
 import { cropStyle, ratioOf } from '../media-rules';
 import { CollabModalComponent } from './collab-modal.component';
@@ -36,58 +37,47 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-network-options',
-    imports: [EmojiPickerComponent, FormFieldComponent, FormMessageComponent, InputDirective, InputGroupComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, IconButtonComponent, ButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
+    imports: [EmojiPickerComponent, TextareaDirective, FormFieldComponent, FormMessageComponent, InputDirective, InputGroupComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, IconButtonComponent, ButtonComponent, SegmentedControlComponent, ToggleComponent, TooltipDirective, SymbolComponent, NgTemplateOutlet],
     template: `
+        <!-- One anatomy for every option: .option = a head (label + hint, then its control) and, when the option has
+             content, an inset body on grey-05 right under it. The divider sits on .option, never between head and body. -->
         @switch (network()) {
             @case ('facebook') {
                 @let o = fb();
                 @let type = fbType();
                 @if (fbTypes().length > 1) {
                     <div class="post-type">
-                        <span class="post-type-title">Post type</span>
+                        <span class="option-label">Post type</span>
                         <ap-segmented-control [options]="fbTypeOptions()" [value]="type" (valueChange)="set({ postType: asPostType($event) })"></ap-segmented-control>
                     </div>
                 }
                 @switch (type) {
                     @case ('post') {
                         @if (fbHasVideo()) {
-                            <div class="option-row column">
-                                <div class="option-info"><label class="option-label" [for]="uid('fbVideoTitle')">Video Title</label><span class="option-hint">Improve your video’s distribution with a title.</span></div>
-                                <div class="field-textarea-wrap">
-                                    <textarea #videoTitle class="field-textarea" [id]="uid('fbVideoTitle')" [value]="o.videoTitle" (input)="set({ videoTitle: value($event) })" placeholder="This is the title of the video" rows="2"></textarea>
-                                    <div class="field-textarea-footer">
-                                        <app-emoji-picker (pick)="insertAt(videoTitle, $event)"></app-emoji-picker>
-                                        <span class="char-counter" [class.limit-reached]="videoTitleLeft() < 0" [attr.aria-label]="videoTitleLeft() + ' characters left for the video title'">
-                                            <ap-symbol symbolId="facebook-official" size="nano" color="facebook"></ap-symbol>{{ videoTitleLeft() }}
-                                        </span>
-                                    </div>
+                            <div class="option">
+                                <div class="option-head">
+                                    <div class="option-info"><label class="option-label" [for]="uid('fbVideoTitle')">Video Title</label><span class="option-hint">Improve your video’s distribution with a title.</span></div>
+                                </div>
+                                <div class="option-body">
+                                    <ng-container *ngTemplateOutlet="editor; context: { id: uid('fbVideoTitle'), value: o.videoTitle, placeholder: 'This is the title of the video', label: 'Video Title', write: setter('videoTitle'), left: videoTitleLeft(), symbol: 'facebook-official', color: 'facebook' }"></ng-container>
                                 </div>
                             </div>
                         }
-                        <div class="option-row toggle-row">
-                            <div class="option-info"><span class="option-label">Boost this post</span><span class="option-hint">Sponsor this post to reach a wider audience</span></div>
-                            <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="ad" symbolPosition="left" [disabled]="true">Boost Post</ap-button></span>
+                        <div class="option">
+                            <div class="option-head">
+                                <div class="option-info"><span class="option-label">Boost this post</span><span class="option-hint">Sponsor this post to reach a wider audience</span></div>
+                                <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="ad" symbolPosition="left" [disabled]="true">Boost Post</ap-button></span>
+                            </div>
                         </div>
                         <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
                         <ng-container *ngTemplateOutlet="targeting"></ng-container>
                     }
                     @case ('reel') {
-                        <div class="option-row action-row">
-                            <div class="option-info">
-                                <span class="option-label">Invite collaborators</span>
-                                <span class="option-hint with-icon"><ap-symbol symbolId="user" size="sm" color="basic-grey"></ap-symbol>{{ o.collaborators.length ? o.collaborators.length + ' Page(s) will receive a collaboration request' : 'No collaborators' }}</span>
-                            </div>
-                            @if (o.collaborators.length === 0) {
-                                <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openFbCollabModal()">Invite collaborators</ap-button>
-                            } @else {
-                                <ap-icon-button symbolId="more" type="stroked" color="none" ariaLabel="Collaborators actions" [apActionDropdownTrigger]="fbCollabMenu"></ap-icon-button>
-                                <ap-action-dropdown #fbCollabMenu [items]="fbCollabMenuItems" (itemClick)="$event.name === 'edit' ? openFbCollabModal() : set({ collaborators: [] })"></ap-action-dropdown>
-                            }
-                        </div>
+                        <ng-container *ngTemplateOutlet="list; context: { label: 'Invite collaborators', hint: o.collaborators.length ? o.collaborators.length + ' Page(s) will receive a collaboration request' : 'No collaborators', count: o.collaborators.length, button: 'Invite collaborators', symbol: 'user-plus', items: collabMenuItems, menuLabel: 'Collaborators actions', open: openFbCollab, clear: clearer('collaborators') }"></ng-container>
                         <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o }"></ng-container>
                     }
                     @case ('story') {
-                        <div class="option-row"><span class="option-hint">No options available for Facebook Stories</span></div>
+                        <div class="option"><div class="option-head"><span class="option-hint">No options available for Facebook Stories</span></div></div>
                     }
                 }
             }
@@ -95,275 +85,258 @@ const TYPE_OPTIONS: SegmentedControlOption[] = [
                 @let o = ig();
                 @let e = igEff();
                 <div class="post-type">
-                    <span class="post-type-title">Post type</span>
+                    <span class="option-label">Post type</span>
                     <ap-segmented-control [options]="igTypeOptions()" [value]="e.type" (valueChange)="set({ postType: asPostType($event) })"></ap-segmented-control>
                 </div>
                 @if (igHasMedia()) {
-                    <div class="option-row toggle-row">
-                        <div class="option-info"><span class="option-label" [id]="uid('igMobileNotif') + '-label'">Publish via Mobile notification</span><span class="option-hint">Select the mobile owner who should receive the push notification from our mobile app to complete the publishing process from their smartphone.</span></div>
-                        <span [apTooltip]="'You cannot activate mobile notification with a first comment'" [apTooltipDisabled]="!e.firstComment" apTooltipPosition="top">
-                            <ap-toggle [name]="uid('igMobileNotif')" [aria-labelledby]="uid('igMobileNotif') + '-label'" [checked]="e.mobileNotif" [disabled]="e.firstComment" (change)="setMobileNotif($event)"></ap-toggle>
-                        </span>
-                    </div>
-                    @if (e.mobileNotif) {
-                        <div class="option-row column sub-row">
-                            <span class="option-label">Select a Mobile Owner</span>
-                            <ap-button class="owner-trigger" [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="ownerMenu">{{ ownerName() }}</ap-button>
-                            <ap-action-dropdown #ownerMenu [items]="ownerItems()" (itemClick)="set({ mobileOwner: $event.name })"></ap-action-dropdown>
-                            @if (e.type === 'story') {
-                                <ap-form-field>
-                                    <label [for]="uid('igSticker')">Link to copy in smartphone’s clipboard</label>
-                                    <ap-input-group [class.invalid]="stickerInvalid()">
-                                        <ap-symbol symbolId="link"></ap-symbol>
-                                        <input apInput [id]="uid('igSticker')" placeholder="Link to copy in smartphone’s clipboard" [value]="o.stickerLink" (input)="set({ stickerLink: value($event) })" [attr.aria-invalid]="stickerInvalid()" />
-                                    </ap-input-group>
-                                    @if (stickerInvalid()) { <ap-form-message messageType="error" message="The URL isn’t valid. Check URL and try again"></ap-form-message> }
-                                </ap-form-field>
-                            }
+                    <div class="option">
+                        <div class="option-head">
+                            <div class="option-info"><span class="option-label" [id]="uid('igMobileNotif') + '-label'">Publish via Mobile notification</span><span class="option-hint">Select the mobile owner who should receive the push notification from our mobile app to complete the publishing process from their smartphone.</span></div>
+                            <span [apTooltip]="'You cannot activate mobile notification with a first comment'" [apTooltipDisabled]="!e.firstComment" apTooltipPosition="top">
+                                <ap-toggle [name]="uid('igMobileNotif')" [aria-labelledby]="uid('igMobileNotif') + '-label'" [checked]="e.mobileNotif" [disabled]="e.firstComment" (change)="setMobileNotif($event)"></ap-toggle>
+                            </span>
                         </div>
-                    }
+                        @if (e.mobileNotif) {
+                            <div class="option-body">
+                                <div class="field">
+                                    <span class="field-label">Select a Mobile Owner</span>
+                                    <ap-button class="hug" [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="ownerMenu">{{ ownerName() }}</ap-button>
+                                    <ap-action-dropdown #ownerMenu [items]="ownerItems()" (itemClick)="set({ mobileOwner: $event.name })"></ap-action-dropdown>
+                                </div>
+                                @if (e.type === 'story') {
+                                    <ap-form-field>
+                                        <label [for]="uid('igSticker')">Link to copy in smartphone’s clipboard</label>
+                                        <ap-input-group [class.invalid]="stickerInvalid()">
+                                            <ap-symbol symbolId="link"></ap-symbol>
+                                            <input apInput [id]="uid('igSticker')" placeholder="Link to copy in smartphone’s clipboard" [value]="o.stickerLink" (input)="set({ stickerLink: value($event) })" [attr.aria-invalid]="stickerInvalid()" />
+                                        </ap-input-group>
+                                        @if (stickerInvalid()) { <ap-form-message messageType="error" message="The URL isn’t valid. Check URL and try again"></ap-form-message> }
+                                    </ap-form-field>
+                                }
+                            </div>
+                        }
+                    </div>
                 }
                 @if (e.type === 'reel') {
-                    <div class="option-row toggle-row">
-                        <div class="option-info"><span class="option-label" [id]="uid('igShareToFeed') + '-label'">Also share to Feed</span></div>
-                        <span [apTooltip]="'You cannot activate this option when publishing via mobile notification'" [apTooltipDisabled]="!e.mobileNotif" apTooltipPosition="top">
-                            <ap-toggle [name]="uid('igShareToFeed')" [aria-labelledby]="uid('igShareToFeed') + '-label'" [checked]="e.shareToFeed" [disabled]="e.mobileNotif" (change)="flag('shareToFeed', $event)"></ap-toggle>
-                        </span>
+                    <div class="option">
+                        <div class="option-head">
+                            <div class="option-info"><span class="option-label" [id]="uid('igShareToFeed') + '-label'">Also share to Feed</span></div>
+                            <span [apTooltip]="'You cannot activate this option when publishing via mobile notification'" [apTooltipDisabled]="!e.mobileNotif" apTooltipPosition="top">
+                                <ap-toggle [name]="uid('igShareToFeed')" [aria-labelledby]="uid('igShareToFeed') + '-label'" [checked]="e.shareToFeed" [disabled]="e.mobileNotif" (change)="flag('shareToFeed', $event)"></ap-toggle>
+                            </span>
+                        </div>
                     </div>
                 }
                 @if (e.type !== 'story') {
-                    <div class="option-row toggle-row">
-                        <div class="option-info"><span class="option-label" [id]="uid('firstComment') + '-label'">First comment</span><span class="option-hint">Publish a first comment with your post.</span></div>
-                        <span [apTooltip]="'You cannot add a first comment when publishing via mobile notification'" [apTooltipDisabled]="!e.mobileNotif" apTooltipPosition="top">
-                            <ap-toggle [name]="uid('firstComment')" [aria-labelledby]="uid('firstComment') + '-label'" [checked]="e.firstComment" [disabled]="e.mobileNotif" (change)="flag('firstComment', $event)"></ap-toggle>
-                        </span>
-                    </div>
-                    @if (e.firstComment) {
-                        <div class="first-comment-editor ap-textarea-field">
-                            <textarea #igFirstComment [value]="o.firstCommentText" (input)="set({ firstCommentText: value($event) })" placeholder="Write a caption with text, links..." aria-label="First comment" rows="2"></textarea>
-                            <div class="field-textarea-footer">
-                                <app-emoji-picker (pick)="insertAt(igFirstComment, $event)"></app-emoji-picker>
-                                <span class="counters">
-                                    <span class="char-counter">{{ igCommentTags() }}/{{ igLimits.maxHashtags }} hashtags</span>
-                                    <span class="char-counter" [class.limit-reached]="igCommentLeft() < 0" [attr.aria-label]="igCommentLeft() + ' characters left for the first comment'"><ap-symbol symbolId="instagram-official" size="nano" color="instagram"></ap-symbol>{{ igCommentLeft() }}</span>
-                                </span>
+                    <div class="option">
+                        <div class="option-head">
+                            <div class="option-info"><span class="option-label" [id]="uid('firstComment') + '-label'">First comment</span><span class="option-hint">Publish a first comment with your post.</span></div>
+                            <span [apTooltip]="'You cannot add a first comment when publishing via mobile notification'" [apTooltipDisabled]="!e.mobileNotif" apTooltipPosition="top">
+                                <ap-toggle [name]="uid('firstComment')" [aria-labelledby]="uid('firstComment') + '-label'" [checked]="e.firstComment" [disabled]="e.mobileNotif" (change)="flag('firstComment', $event)"></ap-toggle>
+                            </span>
+                        </div>
+                        @if (e.firstComment) {
+                            <div class="option-body">
+                                <ng-container *ngTemplateOutlet="editor; context: { id: uid('igFirstComment'), value: o.firstCommentText, placeholder: 'Write a caption with text, links...', label: 'First comment', write: setter('firstCommentText'), left: igCommentLeft(), symbol: 'instagram-official', color: 'instagram', extra: igCommentTags() + '/' + igLimits.maxHashtags + ' hashtags' }"></ng-container>
                             </div>
-                        </div>
-                    }
-                    <div class="option-row toggle-row">
-                        <div class="option-info"><span class="option-label" [id]="uid('igPulseLink') + '-label'">PulseLink in bio</span><span class="option-hint">Add a link to your content on your PulseLink</span></div>
-                        <span [apTooltip]="pulseLinkDisabledReason()" [apTooltipDisabled]="!pulseLinkDisabledReason()" apTooltipPosition="top">
-                            <ap-toggle [name]="uid('igPulseLink')" [aria-labelledby]="uid('igPulseLink') + '-label'" [checked]="e.pulseLink" [disabled]="!!pulseLinkDisabledReason()" (change)="flag('pulseLink', $event)"></ap-toggle>
-                        </span>
+                        }
                     </div>
-                    @if (e.pulseLink) {
-                        <div class="option-row column sub-row">
-                            <ap-form-field>
-                                <label [for]="uid('igPulseLinkUrl')">Link to the content you would like to redirect to</label>
-                                <ap-input-group [class.invalid]="pulseLinkInvalid()">
-                                    <ap-symbol symbolId="link"></ap-symbol>
-                                    <input apInput [id]="uid('igPulseLinkUrl')" placeholder="yourwebsite.com/page" [value]="o.pulseLinkUrl" (input)="set({ pulseLinkUrl: value($event) })" [attr.aria-invalid]="pulseLinkInvalid()" />
-                                </ap-input-group>
-                                @if (pulseLinkInvalid()) { <ap-form-message messageType="error" message="PulseLink must be a valid URL"></ap-form-message> }
-                            </ap-form-field>
+                    <div class="option">
+                        <div class="option-head">
+                            <div class="option-info"><span class="option-label" [id]="uid('igPulseLink') + '-label'">PulseLink in bio</span><span class="option-hint">Add a link to your content on your PulseLink</span></div>
+                            <span [apTooltip]="pulseLinkDisabledReason()" [apTooltipDisabled]="!pulseLinkDisabledReason()" apTooltipPosition="top">
+                                <ap-toggle [name]="uid('igPulseLink')" [aria-labelledby]="uid('igPulseLink') + '-label'" [checked]="e.pulseLink" [disabled]="!!pulseLinkDisabledReason()" (change)="flag('pulseLink', $event)"></ap-toggle>
+                            </span>
                         </div>
-                    }
-                    @if (e.type === 'post' && igHasImage()) {
-                        <div class="option-row action-row">
-                            <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag users</span><span class="option-hint">{{ e.userTags.length ? e.userTags.length + ' user(s)' : 'No users' }}</span></div></div>
-                            @if (e.userTags.length === 0) {
-                                <span [apTooltip]="tagDisabledReason()" [apTooltipDisabled]="!tagDisabledReason()" apTooltipPosition="top"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user" symbolPosition="left" [disabled]="!!tagDisabledReason()" (click)="openTagModal('users')">Tag users</ap-button></span>
-                            } @else {
-                                <ap-icon-button symbolId="more" type="stroked" color="none" ariaLabel="Tagged users actions" [apActionDropdownTrigger]="userTagMenu"></ap-icon-button>
-                                <ap-action-dropdown #userTagMenu [items]="tagMenuItems" (itemClick)="$event.name === 'edit' ? openTagModal('users') : set({ userTags: [] })"></ap-action-dropdown>
-                            }
-                        </div>
-                    }
-                    <div class="option-row action-row">
-                        <div class="option-info">
-                            <span class="option-label">Invite collaborators</span>
-                            <span class="option-hint with-icon"><ap-symbol symbolId="user" size="sm" color="basic-grey"></ap-symbol>{{ o.collaborators.length ? o.collaborators.length + ' user(s) will receive a collaboration request' : 'No collaborators' }}</span>
-                        </div>
-                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user-plus" symbolPosition="left" (click)="openCollabModal()">{{ o.collaborators.length ? 'Edit collaborators' : 'Invite collaborators' }}</ap-button>
+                        @if (e.pulseLink) {
+                            <div class="option-body">
+                                <ap-form-field>
+                                    <label [for]="uid('igPulseLinkUrl')">Link to the content you would like to redirect to</label>
+                                    <ap-input-group [class.invalid]="pulseLinkInvalid()">
+                                        <ap-symbol symbolId="link"></ap-symbol>
+                                        <input apInput [id]="uid('igPulseLinkUrl')" placeholder="yourwebsite.com/page" [value]="o.pulseLinkUrl" (input)="set({ pulseLinkUrl: value($event) })" [attr.aria-invalid]="pulseLinkInvalid()" />
+                                    </ap-input-group>
+                                    @if (pulseLinkInvalid()) { <ap-form-message messageType="error" message="PulseLink must be a valid URL"></ap-form-message> }
+                                </ap-form-field>
+                            </div>
+                        }
                     </div>
                     @if (e.type === 'post' && igHasImage()) {
-                        <div class="option-row action-row">
-                            <div class="option-info-row"><ap-symbol symbolId="product-tag" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag products</span><span class="option-hint">{{ e.productTags.length ? e.productTags.length + ' product(s)' : 'No products' }}</span></div></div>
-                            @if (e.productTags.length === 0) {
-                                <span [apTooltip]="productDisabledReason()" [apTooltipDisabled]="!productDisabledReason()" apTooltipPosition="top"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="product-tag" symbolPosition="left" [disabled]="!!productDisabledReason()" (click)="openTagModal('products')">Tag products</ap-button></span>
-                            } @else {
-                                <ap-icon-button symbolId="more" type="stroked" color="none" ariaLabel="Tagged products actions" [apActionDropdownTrigger]="productTagMenu"></ap-icon-button>
-                                <ap-action-dropdown #productTagMenu [items]="tagMenuItems" (itemClick)="$event.name === 'edit' ? openTagModal('products') : set({ productTags: [] })"></ap-action-dropdown>
-                            }
-                        </div>
+                        <ng-container *ngTemplateOutlet="list; context: { label: 'Tag users', hint: e.userTags.length ? e.userTags.length + ' user(s)' : 'No users', count: e.userTags.length, button: 'Tag users', symbol: 'user', items: tagMenuItems, menuLabel: 'Tagged users actions', open: openUserTags, clear: clearer('userTags'), disabledReason: tagDisabledReason() }"></ng-container>
+                    }
+                    <ng-container *ngTemplateOutlet="list; context: { label: 'Invite collaborators', hint: o.collaborators.length ? o.collaborators.length + ' user(s) will receive a collaboration request' : 'No collaborators', count: o.collaborators.length, button: 'Invite collaborators', symbol: 'user-plus', items: collabMenuItems, menuLabel: 'Collaborators actions', open: openIgCollab, clear: clearer('collaborators') }"></ng-container>
+                    @if (e.type === 'post' && igHasImage()) {
+                        <ng-container *ngTemplateOutlet="list; context: { label: 'Tag products', hint: e.productTags.length ? e.productTags.length + ' product(s)' : 'No products', count: e.productTags.length, button: 'Tag products', symbol: 'product-tag', items: tagMenuItems, menuLabel: 'Tagged products actions', open: openProductTags, clear: clearer('productTags'), disabledReason: productDisabledReason() }"></ng-container>
                     }
                 }
             }
             @case ('linkedin') {
                 @let o = li();
-                <div class="option-row toggle-row">
-                    <div class="option-info"><span class="option-label" [id]="uid('liPoll') + '-label'">Poll</span><span class="option-hint">Publish a Poll</span></div>
-                    <span apTooltip="You can’t use the LinkedIn Poll feature if you already have media in your post" [apTooltipDisabled]="!pollBlocked()" apTooltipPosition="top">
-                        <ap-toggle [name]="uid('liPoll')" [aria-labelledby]="uid('liPoll') + '-label'" [checked]="o.poll" [disabled]="pollBlocked()" (change)="flag('poll', $event)"></ap-toggle>
-                    </span>
-                </div>
-                @if (o.poll) {
-                    <div class="option-row column sub-row">
-                        <ap-form-field>
-                            <label [for]="uid('liPollQ')">Poll Question</label>
-                            <span class="option-hint">max. 140 characters</span>
-                            <ap-input-group [class.invalid]="o.pollQuestion.length > pollLimits.questionMax">
-                                <input apInput [id]="uid('liPollQ')" placeholder="Ask your question here..." [value]="o.pollQuestion" (input)="set({ pollQuestion: value($event) })" [attr.aria-invalid]="o.pollQuestion.length > pollLimits.questionMax" />
-                            </ap-input-group>
-                            @if (o.pollQuestion.length > pollLimits.questionMax) { <ap-form-message messageType="error" message="Maximum character length is 140"></ap-form-message> }
-                        </ap-form-field>
-                        <span class="option-hint">LinkedIn does not allow requests for political opinions, medical information or other sensitive data.</span>
-                        <div class="option-info"><span class="option-label">Answer Options</span><span class="option-hint">max. 30 characters per option</span></div>
-                        @for (opt of o.pollOptions; track $index; let i = $index) {
-                            <ap-form-field>
-                                <label [for]="uid('liPollOpt' + i)">Option {{ i + 1 }}*</label>
-                                <div class="poll-option">
-                                    <ap-input-group [class.invalid]="opt.length > pollLimits.optionMax">
-                                        <input apInput [id]="uid('liPollOpt' + i)" placeholder="enter your option here" [value]="opt" (input)="setPollOption(i, value($event))" [attr.aria-invalid]="opt.length > pollLimits.optionMax" />
-                                    </ap-input-group>
-                                    @if (i >= pollLimits.minOptions) { <ap-icon-button type="flat" symbolId="trash" color="none" [ariaLabel]="'Remove option ' + (i + 1)" (onClick)="removePollOption(i)"></ap-icon-button> }
-                                </div>
-                                @if (opt.length > pollLimits.optionMax) { <ap-form-message messageType="error" message="Maximum character length is 30"></ap-form-message> }
-                            </ap-form-field>
-                        }
-                        @if (o.pollOptions.length < pollLimits.maxOptions) {
-                            <ap-button class="add-option" [config]="{ style: 'ghost', color: 'blue' }" symbolId="plus" symbolPosition="left" (click)="set({ pollOptions: [...o.pollOptions, ''] })">Add option</ap-button>
-                        }
-                        <span class="option-label">Poll Duration</span>
-                        <ap-button class="owner-trigger" [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="durationMenu">{{ pollDurationLabel() }}</ap-button>
-                        <ap-action-dropdown #durationMenu [items]="durationItems" (itemClick)="set({ pollDuration: $any($event.name) })"></ap-action-dropdown>
+                <div class="option">
+                    <div class="option-head">
+                        <div class="option-info"><span class="option-label" [id]="uid('liPoll') + '-label'">Poll</span><span class="option-hint">Publish a Poll</span></div>
+                        <span apTooltip="You can’t use the LinkedIn Poll feature if you already have media in your post" [apTooltipDisabled]="!pollBlocked()" apTooltipPosition="top">
+                            <ap-toggle [name]="uid('liPoll')" [aria-labelledby]="uid('liPoll') + '-label'" [checked]="o.poll" [disabled]="pollBlocked()" (change)="flag('poll', $event)"></ap-toggle>
+                        </span>
                     </div>
-                }
-                <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: li() }"></ng-container>
+                    @if (o.poll) {
+                        <div class="option-body">
+                            <ap-form-field>
+                                <label [for]="uid('liPollQ')">Poll Question</label>
+                                <span class="field-hint">max. 140 characters</span>
+                                <ap-input-group [class.invalid]="o.pollQuestion.length > pollLimits.questionMax">
+                                    <input apInput [id]="uid('liPollQ')" placeholder="Ask your question here..." [value]="o.pollQuestion" (input)="set({ pollQuestion: value($event) })" [attr.aria-invalid]="o.pollQuestion.length > pollLimits.questionMax" />
+                                </ap-input-group>
+                                @if (o.pollQuestion.length > pollLimits.questionMax) { <ap-form-message messageType="error" message="Maximum character length is 140"></ap-form-message> }
+                                <span class="field-hint">LinkedIn does not allow requests for political opinions, medical information or other sensitive data.</span>
+                            </ap-form-field>
+                            <div class="field">
+                                <span class="field-label">Answer Options</span>
+                                <span class="field-hint">max. 30 characters per option</span>
+                                @for (opt of o.pollOptions; track $index; let i = $index) {
+                                    <ap-form-field>
+                                        <label [for]="uid('liPollOpt' + i)">Option {{ i + 1 }}*</label>
+                                        <div class="field-line">
+                                            <ap-input-group [class.invalid]="opt.length > pollLimits.optionMax">
+                                                <input apInput [id]="uid('liPollOpt' + i)" placeholder="enter your option here" [value]="opt" (input)="setPollOption(i, value($event))" [attr.aria-invalid]="opt.length > pollLimits.optionMax" />
+                                            </ap-input-group>
+                                            @if (i >= pollLimits.minOptions) { <ap-icon-button type="flat" symbolId="trash" color="none" [ariaLabel]="'Remove option ' + (i + 1)" (onClick)="removePollOption(i)"></ap-icon-button> }
+                                        </div>
+                                        @if (opt.length > pollLimits.optionMax) { <ap-form-message messageType="error" message="Maximum character length is 30"></ap-form-message> }
+                                    </ap-form-field>
+                                }
+                                @if (o.pollOptions.length < pollLimits.maxOptions) {
+                                    <ap-button class="hug" [config]="{ style: 'ghost', color: 'blue' }" symbolId="plus" symbolPosition="left" (click)="set({ pollOptions: [...o.pollOptions, ''] })">Add option</ap-button>
+                                }
+                            </div>
+                            <div class="field">
+                                <span class="field-label">Poll Duration</span>
+                                <ap-button class="hug" [config]="{ style: 'stroked', color: 'grey' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="durationMenu">{{ pollDurationLabel() }}</ap-button>
+                                <ap-action-dropdown #durationMenu [items]="durationItems" (itemClick)="set({ pollDuration: $any($event.name) })"></ap-action-dropdown>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <ng-container *ngTemplateOutlet="firstComment; context: { $implicit: o, left: liCommentLeft(), symbol: 'linkedin-official', color: 'linkedin' }"></ng-container>
                 <ng-container *ngTemplateOutlet="targeting"></ng-container>
             }
             @case ('twitter') {
                 @let o = x();
-                <div class="option-row toggle-row">
-                    <div class="option-info"><span class="option-label" [id]="uid('xCard') + '-label'">X (Twitter) card</span><span class="option-hint">Post as an image instead of a X (Twitter) Card</span></div>
-                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-toggle [name]="uid('xCard')" [aria-labelledby]="uid('xCard') + '-label'" [checked]="o.card" [disabled]="true"></ap-toggle></span>
+                <div class="option">
+                    <div class="option-head">
+                        <div class="option-info"><span class="option-label" [id]="uid('xCard') + '-label'">X (Twitter) card</span><span class="option-hint">Post as an image instead of a X (Twitter) Card</span></div>
+                        <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-toggle [name]="uid('xCard')" [aria-labelledby]="uid('xCard') + '-label'" [checked]="o.card" [disabled]="true"></ap-toggle></span>
+                    </div>
                 </div>
-                <div class="option-row toggle-row">
-                    <div class="option-info"><span class="option-label" [id]="uid('xThread') + '-label'">X (Twitter) thread</span><span class="option-hint">Publish a thread attached to your Post</span></div>
-                    <ap-toggle [name]="uid('xThread')" [aria-labelledby]="uid('xThread') + '-label'" [checked]="o.thread" (change)="flag(\'thread\', $event)"></ap-toggle>
-                </div>
-                @if (o.thread) {
-                    <div class="option-row column sub-row">
-                        @for (item of o.threadItems; track $index; let i = $index) {
-                            <div class="thread-item">
-                                <div class="thread-item-head">
-                                    <span class="option-label">#{{ i + 2 }} Post</span>
-                                    @if (o.threadItems.length > 1) { <ap-icon-button type="flat" symbolId="trash" color="none" [ariaLabel]="'Delete Post #' + (i + 2)" (onClick)="set({ threadItems: o.threadItems.filter((_, j) => j !== i) })"></ap-icon-button> }
-                                </div>
-                                <div class="first-comment-editor ap-textarea-field">
-                                    <textarea #threadText [value]="item" (input)="setThreadItem(i, value($event))" placeholder="Write a Post here" [attr.aria-label]="'Post #' + (i + 2)" rows="2"></textarea>
-                                    <div class="field-textarea-footer">
-                                        <app-emoji-picker (pick)="insertAt(threadText, $event); setThreadItem(i, threadText.value)"></app-emoji-picker>
-                                        <span class="char-counter" [class.limit-reached]="item.length > xLimits.threadItemMax"><ap-symbol symbolId="twitter-official" size="nano" color="twitter"></ap-symbol>{{ xLimits.threadItemMax - item.length }}</span>
+                <div class="option">
+                    <div class="option-head">
+                        <div class="option-info"><span class="option-label" [id]="uid('xThread') + '-label'">X (Twitter) thread</span><span class="option-hint">Publish a thread attached to your Post</span></div>
+                        <ap-toggle [name]="uid('xThread')" [aria-labelledby]="uid('xThread') + '-label'" [checked]="o.thread" (change)="flag(\'thread\', $event)"></ap-toggle>
+                    </div>
+                    @if (o.thread) {
+                        <div class="option-body">
+                            @for (item of o.threadItems; track $index; let i = $index) {
+                                <div class="field">
+                                    <div class="field-line">
+                                        <label class="field-label" [for]="uid('xThread' + i)">#{{ i + 2 }} Post</label>
+                                        @if (o.threadItems.length > 1) { <ap-icon-button type="flat" symbolId="trash" color="none" [ariaLabel]="'Delete Post #' + (i + 2)" (onClick)="removeThreadItem(i)"></ap-icon-button> }
                                     </div>
+                                    <ng-container *ngTemplateOutlet="editor; context: { id: uid('xThread' + i), value: item, placeholder: 'Write a Post here', label: 'Post #' + (i + 2), write: threadWriter(i), left: xLimits.threadItemMax - item.length, symbol: 'twitter-official', color: 'twitter' }"></ng-container>
                                 </div>
-                            </div>
-                        }
-                        <ap-button class="add-option" [config]="{ style: 'stroked-transparent', color: 'blue' }" (click)="set({ threadItems: [...o.threadItems, ''] })">Add new Post</ap-button>
-                    </div>
-                }
+                            }
+                            <ap-button class="hug" [config]="{ style: 'ghost', color: 'blue' }" symbolId="plus" symbolPosition="left" (click)="set({ threadItems: [...o.threadItems, ''] })">Add new Post</ap-button>
+                        </div>
+                    }
+                </div>
                 @if (xPhoto()) {
-                    <div class="option-row action-row">
-                        <div class="option-info-row"><ap-symbol symbolId="user" size="md" color="basic-grey"></ap-symbol><div class="option-info"><span class="option-label">Tag users</span><span class="option-hint">{{ o.userTags.length ? o.userTags.length + ' user(s)' : 'No users' }}</span></div></div>
-                        @if (o.userTags.length === 0) {
-                            <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="user" symbolPosition="left" (click)="openXTagModal()">Tag users</ap-button>
-                        } @else {
-                            <ap-icon-button symbolId="more" type="stroked" color="none" ariaLabel="Tagged users actions" [apActionDropdownTrigger]="xTagMenu"></ap-icon-button>
-                            <ap-action-dropdown #xTagMenu [items]="tagMenuItems" (itemClick)="$event.name === 'edit' ? openXTagModal() : set({ userTags: [] })"></ap-action-dropdown>
-                        }
-                    </div>
+                    <ng-container *ngTemplateOutlet="list; context: { label: 'Tag users', hint: o.userTags.length ? o.userTags.length + ' user(s)' : 'No users', count: o.userTags.length, button: 'Tag users', symbol: 'user', items: tagMenuItems, menuLabel: 'Tagged users actions', open: openXTags, clear: clearer('userTags') }"></ng-container>
                 }
             }
         }
 
-        <ng-template #firstComment let-o>
-            <div class="option-row toggle-row">
-                <div class="option-info"><span class="option-label" [id]="uid('firstComment') + '-label'">First comment</span><span class="option-hint">Publish a first comment with your post.</span></div>
-                <ap-toggle [name]="uid('firstComment')" [aria-labelledby]="uid('firstComment') + '-label'" [checked]="o.firstComment" (change)="flag(\'firstComment\', $event)"></ap-toggle>
-            </div>
-            @if (o.firstComment) {
-                <div class="first-comment-editor ap-textarea-field">
-                    <textarea #firstCommentText [value]="o.firstCommentText" (input)="set({ firstCommentText: value($event) })" placeholder="Write your first comment…" aria-label="First comment" rows="2"></textarea>
-                    <app-emoji-picker (pick)="insertAt(firstCommentText, $event)"></app-emoji-picker>
+        <!-- A toggle that opens a text: FB / LI first comment (IG has its own row, with its exclusions). -->
+        <ng-template #firstComment let-o let-left="left" let-symbol="symbol" let-color="color">
+            <div class="option">
+                <div class="option-head">
+                    <div class="option-info"><span class="option-label" [id]="uid('firstComment') + '-label'">First comment</span><span class="option-hint">Publish a first comment with your post.</span></div>
+                    <ap-toggle [name]="uid('firstComment')" [aria-labelledby]="uid('firstComment') + '-label'" [checked]="o.firstComment" (change)="flag(\'firstComment\', $event)"></ap-toggle>
                 </div>
-            }
+                @if (o.firstComment) {
+                    <div class="option-body">
+                        <ng-container *ngTemplateOutlet="editor; context: { id: uid('firstCommentText'), value: o.firstCommentText, placeholder: 'Write your first comment…', label: 'First comment', write: setter('firstCommentText'), left, symbol, color }"></ng-container>
+                    </div>
+                }
+            </div>
+        </ng-template>
+
+        <!-- The one text editor of the options: DS textarea, then emoji on the left and counters on the right. -->
+        <ng-template #editor let-id="id" let-value="value" let-placeholder="placeholder" let-label="label" let-write="write" let-left="left" let-symbol="symbol" let-color="color" let-extra="extra">
+            <div class="editor">
+                <textarea #area apTextarea [id]="id" [value]="value" (input)="write(area.value)" [placeholder]="placeholder" [attr.aria-label]="label" rows="2"></textarea>
+                <div class="editor-tools">
+                    <app-emoji-picker (pick)="insertAt(area, $event); write(area.value)"></app-emoji-picker>
+                    <span class="counters">
+                        @if (extra) { <span class="char-counter">{{ extra }}</span> }
+                        @if (symbol) {
+                            <span class="char-counter" [class.limit-reached]="left < 0" [attr.aria-label]="left + ' characters left'"><ap-symbol [symbolId]="symbol" size="nano" [color]="color"></ap-symbol>{{ left }}</span>
+                        }
+                    </span>
+                </div>
+            </div>
+        </ng-template>
+
+        <!-- A list the user fills in a modal (tags, collaborators): a button while empty, then a "more" menu. -->
+        <ng-template #list let-label="label" let-hint="hint" let-count="count" let-button="button" let-symbol="symbol" let-items="items" let-menuLabel="menuLabel" let-open="open" let-clear="clear" let-disabledReason="disabledReason">
+            <div class="option">
+                <div class="option-head">
+                    <div class="option-info"><span class="option-label">{{ label }}</span><span class="option-hint">{{ hint }}</span></div>
+                    @if (count === 0) {
+                        <span [apTooltip]="disabledReason" [apTooltipDisabled]="!disabledReason" apTooltipPosition="top"><ap-button [config]="{ style: 'stroked', color: 'grey' }" [symbolId]="symbol" symbolPosition="left" [disabled]="!!disabledReason" (click)="open()">{{ button }}</ap-button></span>
+                    } @else {
+                        <ap-icon-button symbolId="more" type="stroked" color="none" [ariaLabel]="menuLabel" [apActionDropdownTrigger]="menu"></ap-icon-button>
+                        <ap-action-dropdown #menu [items]="items" (itemClick)="$event.name === 'edit' ? open() : clear()"></ap-action-dropdown>
+                    }
+                </div>
+            </div>
         </ng-template>
 
         <ng-template #targeting>
-            <div class="option-row toggle-row">
-                <div class="option-info"><span class="option-label">Targeting options</span><span class="option-hint">Define your targeted audience</span></div>
-                <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="target" symbolPosition="left" [disabled]="true">Targeting</ap-button></span>
+            <div class="option">
+                <div class="option-head">
+                    <div class="option-info"><span class="option-label">Targeting options</span><span class="option-hint">Define your targeted audience</span></div>
+                    <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="top" [apTooltipShowDelay]="200"><ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="target" symbolPosition="left" [disabled]="true">Targeting</ap-button></span>
+                </div>
             </div>
         </ng-template>
     `,
     styles: [`
         :host { display: block; }
         ap-segmented-control { display: block; }
-        .post-type {
-            border-bottom: 1px solid var(--ref-color-grey-20);
-            display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); padding: var(--ref-spacing-xs) var(--ref-spacing-sm);
-        }
-        .post-type-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
-        .option-row.column { flex-direction: column; align-items: stretch; .field-textarea-wrap { width: 100%; } }
-        .sub-row { padding-top: 0; border-top: none; gap: var(--ref-spacing-xxs); }
-        .owner-trigger, .add-option { align-self: flex-start; }
-        .thread-item { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
-        .thread-item-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-        .poll-option { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
-        .poll-option ap-input-group { flex: 1; }
+        .post-type { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); }
+        /* Matthieu (2026-12-04): compact, 12px 16px. One divider per option, on the wrapper. */
+        .option { border-top: 1px solid var(--ref-color-grey-20); }
+        .option:first-child { border-top: none; }
+        .option-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); }
+        .option-info { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; min-width: 0; }
+        .option-label { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
+        .option-hint { font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
+        /* Inside a body, labels and hints are the DS form-field's, so a hand-labelled group matches an ap-form-field. */
+        .field-label { font-size: var(--comp-forms-label-size); font-weight: var(--comp-forms-label-font-weight); line-height: var(--comp-forms-label-line-height); font-family: var(--comp-forms-label-font-family); color: var(--sys-text-color-default); }
+        .field-hint { font-size: var(--comp-forms-label-description-text-size); font-weight: var(--comp-forms-label-description-text-font-weight); line-height: var(--comp-forms-label-description-text-line-height); color: var(--sys-text-color-light); }
+        /* What an option opens: an inset zone (page-patterns: grey-05 inside a white surface), flush under its head. */
+        .option-body { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); background: var(--ref-color-grey-05); }
+        .field { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
+        .field-line { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-xxs); }
+        .field-line ap-input-group { flex: 1; }
+        .hug { align-self: flex-start; }
+        .editor { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        .editor textarea { resize: vertical; }
+        .editor-tools { display: flex; align-items: center; justify-content: space-between; }
         .counters { display: inline-flex; gap: var(--ref-spacing-xs); }
-        .with-icon { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); }
         .char-counter {
-            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); padding-right: var(--ref-spacing-xxs);
+            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs);
             font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light);
             &.limit-reached { color: var(--sys-text-color-error); }
-        }
-        .option-row {
-            display: flex; align-items: flex-start; justify-content: space-between;
-            /* Prod: 24px 16px. Matthieu (2026-12-04): more compact, 12px 16px. Divider between rows, control top-aligned with the title. */
-            padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); gap: var(--ref-spacing-sm);
-            &:first-child, .post-type + & { border-top: none; }
-            &.action-row { align-items: center; }
-        }
-        .option-info { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
-        .option-info-row { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex: 1; }
-        .option-label { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
-        .option-hint { font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-light); line-height: var(--sys-text-style-body-line-height); }
-        /* Padded band around a DS .ap-textarea-field (css-ui). */
-        .first-comment-editor {
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-xs) var(--ref-spacing-xs);
-            border-top: 1px solid var(--ref-color-grey-20);
-            background: var(--ref-color-grey-bg);
-            > textarea { min-width: 0; }
-            app-emoji-picker { margin-top: var(--ref-spacing-xxxs); }
-        }
-        .option-row.column {
-            .field-textarea {
-                width: 100%; padding: var(--ref-spacing-xxs) var(--comp-input-padding-horizontal); border: 1px solid var(--comp-input-border-default-color);
-                border-radius: var(--comp-input-border-radius); font-size: var(--comp-input-text-size); color: var(--comp-input-text-default-color);
-                font-family: var(--comp-input-text-font-family); font-weight: var(--comp-input-text-font-weight); line-height: var(--comp-input-text-line-height);
-                resize: none; outline: none;
-                background: var(--comp-input-fill-color); box-sizing: border-box;
-                &::placeholder { color: var(--comp-input-text-placeholder-color); }
-                &:hover:not(:focus) { border-color: var(--comp-input-border-hover-color); }
-                &:focus { border-color: var(--comp-input-border-focused-color); }
-            }
-        }
-        .field-textarea-wrap { position: relative; }
-        .field-textarea-footer {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: var(--ref-spacing-xxxs); border-top: 1px solid var(--ref-color-grey-20);
-            background: var(--ref-color-white);
         }
     `],
 })
@@ -417,6 +390,23 @@ export class NetworkOptionsComponent {
     }
 
     readonly xLimits = X_LIMITS;
+    liCommentLeft = computed(() => LINKEDIN_FIRST_COMMENT_MAX - this.li().firstCommentText.length);
+
+    /** Stable callbacks for the shared templates: a new function per check would rebuild the editor and drop focus. */
+    private fns = new Map<string, (...a: never[]) => void>();
+    private memo<T extends (...a: never[]) => void>(key: string, make: () => T): T {
+        if (!this.fns.has(key)) this.fns.set(key, make());
+        return this.fns.get(key) as T;
+    }
+    setter(key: string) { return this.memo('set-' + key, () => (v: string) => this.set({ [key]: v } as Partial<NetworkOptions[Network]>)); }
+    clearer(key: string) { return this.memo('clear-' + key, () => () => this.set({ [key]: [] } as Partial<NetworkOptions[Network]>)); }
+    threadWriter(i: number) { return this.memo('thread-' + i, () => (v: string) => this.setThreadItem(i, v)); }
+    removeThreadItem(i: number): void { this.set({ threadItems: this.x().threadItems.filter((_, j) => j !== i) }); }
+    readonly openFbCollab = () => this.openFbCollabModal();
+    readonly openIgCollab = () => this.openCollabModal();
+    readonly openUserTags = () => this.openTagModal('users');
+    readonly openProductTags = () => this.openTagModal('products');
+    readonly openXTags = () => this.openXTagModal();
     /** Prod: X user tags are for photo posts only. */
     xPhoto = computed(() => { const m = this.targetMedia(); return m.length > 0 && m.every(x => x.type === 'image'); });
     setThreadItem(i: number, v: string): void { this.set({ threadItems: this.x().threadItems.map((x, j) => (j === i ? v : x)) }); }
@@ -446,7 +436,7 @@ export class NetworkOptionsComponent {
         { name: 'remove', label: 'Remove all', startSymbolId: 'trash', redModeEnabled: true },
     ];
 
-    readonly fbCollabMenuItems: ActionDropdownItem[] = [
+    readonly collabMenuItems: ActionDropdownItem[] = [
         { name: 'edit', label: 'Edit collaborators', startSymbolId: 'pen' },
         { name: 'remove', label: 'Remove all collaborators', startSymbolId: 'trash', redModeEnabled: true },
     ];

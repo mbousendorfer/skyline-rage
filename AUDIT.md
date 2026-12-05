@@ -546,3 +546,17 @@ le sélecteur avant son séparateur. Écart de densité voulu par rapport à la 
   ne bloquent jamais. Les tips du proto (D2 b) gardent « Won’t block publishing ».
 - **6.1** : l'aperçu LinkedIn montre le first comment ; l'aperçu Facebook d'un Reel nomme la Page collaboratrice
   (« Page and Nike »).
+
+### Options — une seule anatomie (2026-12-05, écart assumé avec la prod)
+
+La prod empile des blocs hétérogènes (toggle à gauche ici, bouton à droite là, champs sans fond). Les options des
+quatre réseaux suivent maintenant une seule anatomie :
+- **Ligne d'option** : libellé + hint à gauche, contrôle à droite (toggle, bouton stroked, menu « more »).
+  Séparateur grey-20 entre options, aucun sur la première.
+- **Corps révélé** (toggle actif) : zone inset grey-05 sous la ligne, champs au format DS form-field (label
+  `--comp-forms-label-*`, compteur à droite du label, emoji sous le champ).
+- **Listes** (collaborateurs, user tags, product tags, tags X) : bouton stroked tant que la liste est vide, puis le
+  compte devient le hint et un menu Edit / Remove all remplace le bouton. Plus d'icône de tête : le compte est
+  nommé en texte.
+- « Add option » (poll) et « Add new Post » (fil X) : même bouton ghost bleu avec un plus.
+- First comment LinkedIn : compteur 1250 (`firstCommentMessageMaxLength`) et erreur FIRST_COMMENT_CHAR_LIMIT.

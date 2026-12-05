@@ -64,6 +64,8 @@ export interface LinkedinOptions {
     firstComment: boolean; firstCommentText: string;
     poll: boolean; pollQuestion: string; pollOptions: string[]; pollDuration: PollDuration;
 }
+/** Prod's featuresByService.linkedin.firstCommentMessageMaxLength. */
+export const LINKEDIN_FIRST_COMMENT_MAX = 1250;
 /** Prod's poll form: question 140, 2 to 4 options of 30, 3 days by default. */
 export const LINKEDIN_POLL = { questionMax: 140, optionMax: 30, minOptions: 2, maxOptions: 4 };
 export const POLL_DURATIONS: { id: PollDuration; label: string; preview: string }[] = [
@@ -583,6 +585,10 @@ export class ComposeStateService {
         if (n === 'facebook') {
             const title = this.facebookVideoTitle(id).length;
             if (title > FACEBOOK_VIDEO_TITLE_MAX) add('VIDEO_TITLE_CHAR_LIMIT', 'error', 'Video title is too long', `${fmt(title)} characters, limit is ${fmt(FACEBOOK_VIDEO_TITLE_MAX)}`);
+        }
+        if (n === 'linkedin' && this.optionsFor('linkedin', id).firstComment) {
+            const c = this.optionsFor('linkedin', id).firstCommentText.length;
+            if (c > LINKEDIN_FIRST_COMMENT_MAX) add('FIRST_COMMENT_CHAR_LIMIT', 'error', 'First comment is too long', `${fmt(c)} characters, limit is ${fmt(LINKEDIN_FIRST_COMMENT_MAX)}`);
         }
         if (n === 'linkedin' && this.optionsFor('linkedin', id).poll) {
             const o = this.optionsFor('linkedin', id);
