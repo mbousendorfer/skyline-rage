@@ -401,6 +401,9 @@ export class MediaSectionComponent {
         };
         ModalComponent.openDialog(this.dialog, { matDialogConfig: {
             data, maxWidth: '95vw',
+            // DS 22 defaults to 'first-tabbable' (a button, or the alt field that scrolls the rail): focus the dialog,
+            // then the editor moves focus to the crop area or the alt field itself.
+            autoFocus: 'dialog',
             // Every close goes through the editor: unsaved drafts ask "Discard changes" first.
             closePredicate: (result: unknown, _config: unknown, editor: unknown) => !editor || (editor as MediaEditorModalComponent).canClose(result),
         } }, MediaEditorModalComponent)
