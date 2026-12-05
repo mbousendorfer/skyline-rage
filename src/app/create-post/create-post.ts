@@ -2,6 +2,7 @@ import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { CloseButtonComponent } from '@agorapulse/ui-components/close-button';
 import { SnackbarsThreadComponent, SnackbarsThreadService, generateCodeStatus } from '@agorapulse/ui-components/snackbars-thread';
 import { ConfirmModalComponent } from '@agorapulse/ui-components/confirm-modal';
+import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { MatDialog } from '@angular/material/dialog';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { SegmentedControlComponent } from '@agorapulse/ui-components/segmented-control';
@@ -15,6 +16,7 @@ import { ProfilesPanelComponent } from './profiles-panel/profiles-panel';
 import { ComposePanelComponent } from './compose-panel/compose-panel';
 import { PreviewPanelComponent } from './preview-panel/preview-panel';
 import { ComposeStateService } from './compose-state';
+import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling-modal';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -187,16 +189,32 @@ import { ComposeStateService } from './compose-state';
                 <span [apTooltip]="approvalReason()" apTooltipPosition="top">
                     <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="user--arrow-right" symbolPosition="left" [disabled]="true">Select approval type</ap-button>
                 </span>
-                <!-- Scheduling is lot 8. -->
-                <span [apTooltip]="dateReason()" apTooltipPosition="top">
-                    <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="calendar" symbolPosition="left" [disabled]="true">Date &amp; time</ap-button>
-                </span>
-                <!-- D1: disabled with prod's reason while something blocks it. -->
-                <span [apTooltip]="ctaBlockers().join(' ')" [apTooltipDisabled]="ctaBlockers().length === 0" apTooltipPosition="top">
-                    <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="ctaBlockers().length > 0" (click)="submit()">
-                        {{ state.isDraft() ? 'Save draft' : 'Publish now' }}
+                <!-- Prod's schedulingDates button: grey, blue once dated, red ghost with a past date. -->
+                @let pastDates = state.pastDateProfiles();
+                <span [apTooltip]="dateReason() || (pastDates ? 'You can’t schedule your post in the past' : '')" [apTooltipDisabled]="!dateReason() && !pastDates" apTooltipPosition="top">
+                    <ap-button [config]="pastDates ? { style: 'ghost', color: 'red' } : { style: 'stroked-transparent', color: state.hasScheduling() ? 'blue' : 'grey' }"
+                        symbolId="calendar" symbolPosition="left" [disabled]="!!dateReason()" (click)="openScheduling()">
+                        {{ dateLabel() }}
                     </ap-button>
                 </span>
+                <!-- D1: disabled with prod's reason while something blocks it. Prod's main group once a date is set: Schedule, then
+                     Publish now in its split menu. ap-split-button imports the DS root barrel, which needs a private package
+                     (@agorapulse/ngx-daterangepicker-material) this npm build can't install: Publish now stays a separate stroked button. -->
+                @if (state.hasScheduling() && !state.isDraft()) {
+                    @let blockers = scheduleBlockers();
+                    <span [apTooltip]="ctaBlockers().join(' ') || 'Close composer after publishing'" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" [disabled]="ctaBlockers().length > 0" (click)="submit('publish')">Publish now</ap-button>
+                    </span>
+                    <span [apTooltip]="blockers.join(' ')" [apTooltipDisabled]="blockers.length === 0" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="blockers.length > 0" (click)="submit('schedule')">Schedule</ap-button>
+                    </span>
+                } @else {
+                    <span [apTooltip]="ctaBlockers().join(' ')" [apTooltipDisabled]="ctaBlockers().length === 0" apTooltipPosition="top">
+                        <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="ctaBlockers().length > 0" (click)="submit(state.isDraft() ? 'draft' : 'publish')">
+                            {{ state.isDraft() ? 'Save draft' : 'Publish now' }}
+                        </ap-button>
+                    </span>
+                }
             </footer>
 
             <ap-snackbars-thread></ap-snackbars-thread>
@@ -378,26 +396,57 @@ export class CreatePostComponent {
         ? "It's not possible to assign a draft post. Disable draft mode to assign this post."
         : 'Not available in this prototype');
 
+    /** Draft scheduling is prod's separate draft-scheduling modal, out of scope: the button stays off in draft mode. */
     dateReason = computed(() =>
         this.state.selectedProfiles().length === 0 ? 'No profile selected'
         : this.state.isDraft() ? 'You cannot perform this action on a draft'
-        : 'Not available in this prototype');
+        : '');
+
+    /** Prod's selectUniqueDates: the earliest date names the button, the other distinct dates count (99 max). */
+    private uniqueDates = computed(() => [...new Set(Object.values(this.state.selectedScheduleDates()).flat())].sort((a, b) => a - b));
+    dateLabel = computed(() => {
+        const [first] = this.uniqueDates();
+        if (first === undefined) return 'Date & time';
+        const more = Math.min(this.uniqueDates().length - 1, 99);
+        return more ? `${formatDay(first)} +${more}` : `${formatDay(first)} at ${formatTime(first)}`;
+    });
+
+    /** Schedule adds prod's schedulingChecks to the common reasons; Publish now ignores the dates. */
+    scheduleBlockers = computed(() => {
+        const reasons = [...this.ctaBlockers()];
+        if (this.state.profilesWithoutDates()) reasons.push(`There are ${this.state.profilesWithoutDates()} profile(s) with missing scheduling date`);
+        const past = this.state.pastDateProfiles();
+        if (past) reasons.push(`There are ${past} profile(s) with scheduling date in the past`);
+        return reasons;
+    });
+
+    openScheduling(): void {
+        ModalComponent.openDialog(
+            this.dialog,
+            { matDialogConfig: { data: { profiles: this.state.selectedProfiles(), dates: this.state.scheduleDates() } } },
+            SchedulingModalComponent,
+        ).afterClosed().subscribe((result?: ScheduleDates) => {
+            if (result) this.state.scheduleDates.update(all => ({ ...all, ...result }));
+        });
+    }
 
     /** Snapshot after first render, so closing an untouched composer asks nothing (U6). */
     private initialSnapshot = '';
     private snapshot = () => JSON.stringify([
         this.state.baseText(), this.state.mediaItems(), this.state.isDraft(), this.state.activeCampaign(),
         this.state.networkOptions(), this.state.customizations(), this.state.selectedProfiles().map(p => p.id),
-        this.state.postLabelIds(), this.state.splitPosts(),
+        this.state.postLabelIds(), this.state.splitPosts(), this.state.scheduleDates(),
     ]);
 
     constructor() {
         afterNextRender(() => (this.initialSnapshot = this.snapshot()));
     }
 
-    /** Publishing itself is lot 8: confirm the action and leave the composer as it is. */
-    submit(): void {
-        const { snackbarText, snackbarType } = generateCodeStatus(this.state.isDraft() ? 'Draft saved' : 'Post published', 'success');
+    /** Prod closes the composer after the action; the proto confirms with a snackbar (invented wording) and stays. */
+    submit(kind: 'publish' | 'schedule' | 'draft'): void {
+        if (kind === 'schedule' && this.scheduleBlockers().length) return; // a date may have passed since the last render
+        const text = { publish: 'Post published', schedule: 'Post scheduled', draft: 'Draft saved' }[kind];
+        const { snackbarText, snackbarType } = generateCodeStatus(text, 'success');
         this.snackbars.add({ snackbarText, snackbarType }, 4000);
         this.initialSnapshot = this.snapshot(); // what was just saved is no longer a pending change
     }

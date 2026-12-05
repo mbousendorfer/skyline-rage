@@ -154,11 +154,11 @@ Chemins prod ci-dessous relatifs à `content/publishing/frontend/` ; `C` = `libs
 | 6.2 | Règles des `*-publishing-validation.service.ts` | fait (lot 7) | `C/utils/services/{facebook,instagram,linkedin,twitter}-publishing-validation.service.ts` | Table de règles dans le store, limitée à ce que le proto peut mesurer (texte, nombre / type / ratio / durée des médias, first comment, hashtags, tags, poll, titres, thread). Titres prod (« Post is too long »…) + détail (« {{length}} characters, limit is {{maxLength}} »). |
 | 6.3 | Blocage | fait (D1) | erreurs = CTA désactivé + tooltip ; warnings jamais bloquants | Selon D1. |
 | **7. Planification** | | | | |
-| 7.1 | Modale date / heure par profil avec fuseau | absent (bouton mort) | `C/ui-smart/modals/scheduling-modal/*` (« Select date & time », « Add date to all profiles », fuseau par profil) | Modale : une ligne par profil (avatar, fuseau mocké + heure locale), dates multiples, `ap-neo-date-picker` dans le popover d'ajout. Calendrier latéral des posts existants : reporté. |
-| 7.2 | Plusieurs dates par profil | absent | « Add another date » ; désactivé pour X (tooltip prod) | Inclus. |
-| 7.3 | Best times (mock) | absent | « Show recommended times », 3 créneaux, badge « Most active hour » | 3 créneaux mockés par profil. |
-| 7.4 | Publish now / Schedule | factice | cf. §2.1 | CTA selon l'état : « Publish now » sans date, split button « Schedule » + « Publish now » avec date ; bouton Date & time qui affiche « {{date}} at {{time}} » / « {{date}} +{{count}} ». Confirmation simulée : écran de succès ou snackbar (seul résultat non visible à l'écran). |
-| 7.5 | Ajout à la queue | factice | mode Queues → CTA « Add to queue » ; « Queue options » (position, récurrence) | CTA « Add to queue » ; « Queue options » réduit à la position Top / Bottom (récurrence reportée). |
+| 7.1 | Modale date / heure par profil avec fuseau | fait (lot 8) | `C/ui-smart/modals/scheduling-modal/*` (« Select date & time », « Add date to all profiles », fuseau par profil) | Modale : une ligne par profil (avatar, fuseau mocké + heure locale), dates multiples, `ap-neo-date-picker` dans le popover d'ajout. Calendrier latéral des posts existants : reporté. |
+| 7.2 | Plusieurs dates par profil | fait (lot 8) | « Add another date » ; désactivé pour X (tooltip prod) | Inclus. |
+| 7.3 | Best times (mock) | fait (lot 8) | « Show recommended times », 3 créneaux, badge « Most active hour » | 3 créneaux mockés par profil. |
+| 7.4 | Publish now / Schedule | fait (lot 8, sans split button) | cf. §2.1 | CTA selon l'état : « Publish now » sans date, split button « Schedule » + « Publish now » avec date ; bouton Date & time qui affiche « {{date}} at {{time}} » / « {{date}} +{{count}} ». Confirmation simulée : écran de succès ou snackbar (seul résultat non visible à l'écran). |
+| 7.5 | Ajout à la queue | hors périmètre (Queues désactivé) | mode Queues → CTA « Add to queue » ; « Queue options » (position, récurrence) | CTA « Add to queue » ; « Queue options » réduit à la position Top / Bottom (récurrence reportée). |
 | 7.6 | Fermeture avec changements | absent | « Discard your changes? » / « Discard changes » / « Minimize » | Confirmation à la fermeture (U6). Minimize : non (pas de shell autour). |
 
 ---
@@ -568,3 +568,42 @@ quatre réseaux suivent maintenant une seule anatomie :
 - Passe ux-heuristics (Nielsen) : cohérence et standards réglés (un seul motif par type de contrôle) ; état visible
   (le compte nommé en hint) ; prévention d'erreur (contrôles désactivés avec la raison en tooltip). Reste mineur
   (sévérité 1) : « Edit » passe dans le menu « more », un clic de plus qu'un bouton visible.
+
+### Lot 8 — planification (2026-12-05)
+
+- **Modale « Select date & time »** (`scheduling-modal.ts`, d'après `scheduling-modal.component.*`) : sous-titre
+  prod, bandeau « Selected Profiles (n) » + « Add date to all profiles », une section par profil (avatar, nom, fuseau
+  mocké), « Add date » puis une ligne par date (jour → popover `ap-neo-date-picker`, heure, corbeille « Clear date »),
+  « Add another date ». Pied : « Clear all dates » à gauche (choix prod, exception assumée au pied groupé à droite),
+  Cancel, Apply orange.
+- **Règles prod** : heure par défaut = maintenant + 2 h, à l'heure pile (`defaultSlotOf`) ; une seule date sur X, y
+  compris via « Add date to all profiles » (`onAddOneDate`), lien désactivé avec le tooltip prod ; erreurs en ligne
+  « publication date has passed » et « already scheduled at this date & time » ; Apply désactivé avec les raisons
+  prod (`validateDisabledTooltip`) dans l'ordre prod. Écart : Apply reste actif quand il n'y a plus aucune date, pour
+  pouvoir retirer la planification (en prod, une date par profil est exigée).
+- **Best times** : « Show recommended times » ouvre 3 créneaux mockés par réseau, le premier avec le badge
+  « Most active hour » ; un créneau passé est désactivé (« This time is in the past »). Le lien d'aide et le radio
+  « Use recommended times » du popover d'ajout ne sont pas repris.
+- **Footer** : le bouton Date & time affiche « {date} at {time} », puis « {date} +n » (dates distinctes, 99 max) ;
+  gris, bleu une fois daté, ghost rouge avec une date passée (tooltip « You can’t schedule your post in the past »).
+  Les dates d'un profil décoché ne comptent plus ; un profil coché sans date ajoute « There are n profile(s) with
+  missing scheduling date » sur Schedule.
+- **CTA** : sans date, « Publish now » ; avec date, « Schedule » (orange) qui ajoute aux raisons communes les
+  `schedulingChecks` (dates manquantes, dates passées), et « Publish now » qui les ignore. En brouillon, « Save draft »
+  seul ; le bouton Date & time reste désactivé (la modale de planification des brouillons est hors périmètre).
+  Confirmation : snackbar « Post scheduled » (wording inventé, la prod ferme le composer). Les dates entrent dans
+  l'instantané de fermeture : fermer après avoir seulement daté demande confirmation.
+- **Écarts techniques à arbitrer** :
+  - `ap-split-button` importe le barrel racine de `@agorapulse/ui-components`, qui tire
+    `@agorapulse/ngx-daterangepicker-material` (paquet privé, introuvable sur npm public) : le build casse. « Publish
+    now » est donc un bouton stroked à côté de « Schedule » au lieu du menu du split button.
+  - Le DS npm ne livre pas de timepicker (`ap-neo-timepicker` vit dans la plateforme) : `input type="time"` avec
+    `apInput`.
+  - Fuseaux : libellé seul, sans conversion. Le contrôle « date passée » relit l'horloge à chaque rendu, sans timer.
+- **Correctif transverse** : CDK 22 place les dialogs dans la top layer du navigateur, alors que le tooltip DS se
+  monte sur `<body>` : tout tooltip dans une modale passait dessous (et mal placé). `OVERLAY_DEFAULT_CONFIG
+  { usePopover: false }` dans `app.config.ts` les remet dans le conteneur d'overlay.
+- Dépendances ajoutées (peers déclarés du DS, requis par `ap-neo-date-picker`) : `dayjs`, `ngxtension@7.2.0`,
+  installées avec `--legacy-peer-deps` à cause du conflit existant `ui-animations` / `ui-theme`.
+- Reporté : le calendrier latéral des posts déjà planifiés, l'avertissement d'heure de l'appareil, les fuseaux non
+  définis.

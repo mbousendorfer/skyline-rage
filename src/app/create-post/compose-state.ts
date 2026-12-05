@@ -506,6 +506,21 @@ export class ComposeStateService {
 
     selectedProfiles = computed(() => this.allProfiles().filter(p => p.checked));
 
+    /** Scheduling dates per profile (epoch ms, sorted), as the scheduling modal's Apply leaves them. */
+    scheduleDates = signal<Record<string, number[]>>({});
+    /** Dates of the selected profiles only: an unchecked profile keeps its dates but stops counting. */
+    selectedScheduleDates = computed(() => Object.fromEntries(this.selectedProfiles().map(p => [p.id, this.scheduleDates()[p.id] ?? []])) as Record<string, number[]>);
+    /** Prod's hasScheduling: at least one selected profile has a date. */
+    hasScheduling = computed(() => Object.values(this.selectedScheduleDates()).some(d => d.length > 0));
+    /** Prod's scheduling.accounts-without-dates, counted only once scheduling is on. */
+    profilesWithoutDates = computed(() => this.hasScheduling() ? Object.values(this.selectedScheduleDates()).filter(d => d.length === 0).length : 0);
+    /** Prod's pastScheduledDateCount: profiles with a date already gone. A method, not a computed, so the clock is
+     * read again on each render. ponytail: no timer; a date that passes while the composer sits idle shows on the next render. */
+    pastDateProfiles(): number {
+        const now = Date.now();
+        return Object.values(this.selectedScheduleDates()).filter(d => d.some(t => t < now)).length;
+    }
+
     /** Selected profiles, grouped by network. */
     profilesByNetwork = computed(() => {
         const selected = this.selectedProfiles();
