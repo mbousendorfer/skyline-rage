@@ -11,17 +11,18 @@ import { TagComponent } from '@agorapulse/ui-components/tag';
 import { ActionDropdownComponent, ActionDropdownTriggerDirective, ActionDropdownItem } from '@agorapulse/ui-components/action-dropdown';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { ProfilesPanelComponent } from './profiles-panel/profiles-panel';
 import { ComposePanelComponent } from './compose-panel/compose-panel';
 import { PreviewPanelComponent } from './preview-panel/preview-panel';
 import { ComposeStateService } from './compose-state';
-import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling-modal';
+import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling-modal';
+import { SchedulingDemoComponent } from './compose-panel/scheduling/scheduling-demo';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-create-post',
-    imports: [ButtonComponent, CloseButtonComponent, IconButtonComponent, SegmentedControlComponent, AvatarComponent, TagComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, SymbolComponent, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent],
+    imports: [ButtonComponent, CloseButtonComponent, IconButtonComponent, SegmentedControlComponent, AvatarComponent, TagComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, SymbolComponent, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent, SchedulingDemoComponent],
     template: `
         <div class="modal-container">
             <header class="modal-header">
@@ -218,6 +219,8 @@ import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from '
             </footer>
 
             <ap-snackbars-thread></ap-snackbars-thread>
+            <!-- Phase 1 only: scheduling directions switcher (SCHEDULING.md). -->
+            <app-scheduling-demo (open)="openScheduling()"></app-scheduling-demo>
         </div>
     `,
     styles: [`
@@ -421,13 +424,17 @@ export class CreatePostComponent {
         return reasons;
     }
 
+    private demo = viewChild.required(SchedulingDemoComponent);
+
+    /** Phase 1: the demo bar picks the direction, and a scenario replaces the composer's data (its result is dropped). */
     openScheduling(): void {
+        const scenario = this.demo().scenarioData();
         ModalComponent.openDialog(
             this.dialog,
-            { matDialogConfig: { data: { profiles: this.state.selectedProfiles(), dates: this.state.scheduleDates() } } },
-            SchedulingModalComponent,
+            { matDialogConfig: { data: scenario ?? { profiles: this.state.selectedProfiles(), dates: this.state.scheduleDates() } } },
+            this.demo().component(),
         ).afterClosed().subscribe((result?: ScheduleDates) => {
-            if (result) this.state.scheduleDates.update(all => ({ ...all, ...result }));
+            if (result && !scenario) this.state.scheduleDates.update(all => ({ ...all, ...result }));
         });
     }
 
@@ -440,7 +447,10 @@ export class CreatePostComponent {
     ]);
 
     constructor() {
-        afterNextRender(() => (this.initialSnapshot = this.snapshot()));
+        afterNextRender(() => {
+            this.initialSnapshot = this.snapshot();
+            if (new URLSearchParams(location.search).has('scenario')) this.openScheduling();
+        });
     }
 
     /** Prod closes the composer after the action; the proto confirms with a snackbar (invented wording) and stays. */
