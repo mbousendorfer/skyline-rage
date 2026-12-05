@@ -14,8 +14,9 @@ lisibles dans le commit `02d2f89` ; elles sont retirées du code. Cette version 
 | Later, X, Threads, Reddit, Podia | Une seule date + heure, rien d'autre. |
 
 Constat : **personne ne montre de matrice profils × dates.** C'est une liste de dates, une ligne par date, et les
-heures recommandées sont cachées derrière un lien. Je n'ai pas trouvé d'outil qui règle des dates différentes par profil
-dans ce même écran (la page d'aide de Buffer sur ce point n'a pas pu être lue, erreur 429).
+heures recommandées sont cachées derrière un lien. Aucun écran vu ne règle des dates différentes par profil. Ça existe pourtant :
+Buffer règle l'heure par canal et Emplifi des dates par plateforme, mais dans la personnalisation du post, pas dans le
+sélecteur de date (d'après leurs pages d'aide ; celle de Buffer n'a pas pu être lue, erreur 429).
 
 ## Direction D : une liste de dates
 
@@ -36,8 +37,9 @@ dans ce même écran (la page d'aide de Buffer sur ce point n'a pas pu être lue
 - **Une ligne = une date** : jour, heure, profils, heures recommandées, corbeille. Les erreurs prod s'affichent sous la
   ligne concernée.
 - **Profils** : par défaut « All profiles ». Le bouton ouvre le sélecteur multiple du DS (`ap-selection-dropdown`) :
-  recherche, profils groupés par fuseau (c'est là que vit le libellé de fuseau), X grisé avec l'infobulle ToS quand il a
-  déjà sa date. Avec un seul profil, le bouton disparaît.
+  recherche, la ville du fuseau en badge sur chaque profil, « Select only » pour ne garder qu'un profil en un clic, X
+  grisé avec l'infobulle ToS quand il a déjà sa date. Avec un seul profil, le bouton disparaît. Une ligne décochée
+  entièrement affiche « 0 profiles » et ne publie nulle part : elle disparaît à l'Apply.
 - **Heures recommandées** : un menu DS (`ap-action-dropdown`), 3 heures par réseau présent sur la ligne, la première
   badgée « Most active hour », les heures passées désactivées avec « This time is in the past ».
 - **Profil sans date** : il n'a pas de ligne pour porter l'erreur, donc une seule alerte sous la liste, wording prod
@@ -68,7 +70,8 @@ Tout est en composants DS : `ap-selection-dropdown`, `ap-action-dropdown`, `ap-b
 l'heure, `ap-neo-date-picker` pour le jour. Seule exception : le déclencheur du jour est un bouton fait main à l'allure
 de champ (le DS n'a pas de champ date fermé).
 
-Libellés inventés (le reste est prod) : « All profiles », « n profiles », « Recommended times ».
+Libellés inventés (le reste est prod) : « All profiles », « n profiles », « Recommended times ». Le badge de fuseau
+ne montre que la ville (« Paris ») : avec l'offset, il passe sur deux lignes.
 
 Limites constatées : les jours de `ap-neo-date-picker` ne sont pas atteignables au clavier ; `ap-modal` ne se ferme pas
 sur Escape (déjà vrai dans la modale actuelle). Les colonnes ne s'alignent pas d'une ligne à l'autre, le bouton profils
@@ -76,10 +79,14 @@ ayant la largeur de son texte.
 
 ## Vérifié
 
-Dans le navigateur (localhost:4230) : 14 profils en 3 lignes ; sélecteur de profils ouvert, recherche, groupes par
-fuseau ; sur « X déjà daté », « Add another date » crée une ligne « All profiles » sans le X, et le X y est grisé ; choix
-d'une heure recommandée appliqué ; aller-retour Apply sur les données du composer (le footer affiche la date). Console
-sans erreur, `ng build` propre, `tools/scheduling-rules.check.ts` ok.
+Dans le navigateur (localhost:4230) :
+- 14 profils en 3 lignes ; heure recommandée choisie et appliquée.
+- Sélecteur de profils : décocher met à jour le libellé (« 3 profiles ») et fait apparaître l'alerte prod, la liste
+  reste ouverte ; la recherche « face » filtre ; une ligne réduite à un profil affiche son nom.
+- Sur « X déjà daté », « Add another date » crée une ligne « All profiles » sans le X, grisé dans le sélecteur.
+  L'infobulle ToS n'a pas été survolée.
+- Aller-retour sur les données du composer : deux dates, la seconde sur Facebook seul, Apply, réouverture identique.
+- Console : aucune nouvelle erreur (lecture non filtrée). `ng build` propre, `tools/scheduling-rules.check.ts` ok.
 
 ## Checklist de parité (à cocher en phase 2)
 

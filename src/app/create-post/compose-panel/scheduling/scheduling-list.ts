@@ -81,7 +81,7 @@ export class SchedulingListComponent {
         return n === 1 ? this.data.profiles.find(p => p.id === r.profileIds[0])!.name : `${n} profiles`;
     }
     whoItems = (r: Row): SelectionDropdownItem[] => this.data.profiles.map(p => ({
-        htmlId: p.id, text: p.name, network: p.network, groupLabel: zoneOf(p), selected: r.profileIds.includes(p.id),
+        htmlId: p.id, text: p.name, network: p.network, badgeText: zoneOf(p).replace(/^\([^)]*\)\s*/, ''), selected: r.profileIds.includes(p.id),
         disabled: this.xLocked(p, r), disabledTooltip: TWITTER_ONE_DATE,
     }));
     /** Three times per network of the row; the first is the most active hour; past ones are disabled. */
