@@ -1,34 +1,81 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, inject } from '@angular/core';
-import { ActivityService } from './activity.service';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject } from '@angular/core';
+import { ActivityService, CommentMessage, daysAgo } from './activity.service';
 import { CommentMessageComponent } from './comment-message';
+import { historyDayLabel } from './history-events';
 
-/** The post conversation, oldest first, or prod's empty state. */
+/** A follow-up by the same person, to the same audience, within this gap, joins their previous message. */
+const GROUP_GAP_MS = 5 * 60_000;
+
+interface Day { label: string; items: { message: CommentMessage; continued: boolean }[] }
+
+/**
+ * The post conversation, oldest first, grouped by day (History's day labels) and by run of messages from one person.
+ * It sits at the bottom, against the composer, like any conversation; prod's empty state when there is none.
+ */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-comment-thread',
     imports: [ButtonComponent, SymbolComponent, CommentMessageComponent],
     template: `
-        @for (msg of activity.messages(); track msg.id) {
-            <app-comment-message [message]="msg"></app-comment-message>
+        @for (day of days(); track day.label) {
+            <section class="day" [attr.aria-label]="day.label">
+                <h3 class="day-header">{{ day.label }}</h3>
+                <ol class="messages">
+                    @for (item of day.items; track item.message.id) {
+                        <li [class.continued]="item.continued">
+                            <app-comment-message [message]="item.message" [continued]="item.continued"></app-comment-message>
+                        </li>
+                    }
+                </ol>
+            </section>
         } @empty {
             <div class="empty">
-                <ap-symbol symbolId="double-chat-bubbles" size="lg" color="basic-grey"></ap-symbol>
-                <p class="empty-text">No comments yet, be the first to add one</p>
-                <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="activity.focusComposer.set(activity.focusComposer() + 1)">Add a comment</ap-button>
+                <div class="empty-illustration"><ap-symbol symbolId="double-chat-bubbles" size="sm"></ap-symbol></div>
+                <p class="empty-title">No comments yet, be the first to add one</p>
+                <ap-button [config]="{ style: 'primary', color: 'blue' }" (click)="activity.focusComposer.set(activity.focusComposer() + 1)">Add a comment</ap-button>
             </div>
         }
     `,
     styles: [`
-        :host { display: flex; flex-direction: column; gap: var(--ref-spacing-md); }
-        .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs); padding: var(--ref-spacing-md); flex: 1; }
-        .empty-text { margin: 0; text-align: center; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
+        :host { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
+        /* Short threads rest on the composer. margin-top (not justify-content) keeps an overflowing thread scrollable to its top. */
+        :host > :first-child { margin-top: auto; }
+        .day-header {
+            position: sticky; top: 0; z-index: 1; margin: 0; padding: var(--ref-spacing-xxs) 0;
+            background: var(--ref-color-grey-bg);
+            font-size: var(--ref-font-size-xs); line-height: var(--ref-font-line-height-xs); font-weight: var(--ref-font-weight-bold); color: var(--ref-color-grey-80);
+        }
+        .messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        /* A run of messages from one person reads as one block. */
+        .messages > li.continued { margin-top: calc(var(--ref-spacing-xxxs) - var(--ref-spacing-xs)); }
+        .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-md); text-align: center; }
+        .empty-illustration {
+            display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%;
+            background: var(--ref-color-grey-10); color: var(--ref-color-grey-100);
+        }
+        .empty-title { margin: 0; font-size: var(--ref-font-size-sm); line-height: var(--ref-font-line-height-sm); font-weight: var(--ref-font-weight-bold); color: var(--ref-color-grey-100); }
     `],
 })
 export class CommentThreadComponent {
     activity = inject(ActivityService);
+
+    days = computed<Day[]>(() => {
+        const days: Day[] = [];
+        let previous: CommentMessage | undefined;
+        for (const message of this.activity.messages()) {
+            const label = historyDayLabel(daysAgo(message.sentAt));
+            let day = days.at(-1);
+            if (day?.label !== label) days.push(day = { label, items: [] });
+            const continued = !!previous && day.items.length > 0 && previous.author === message.author && previous.audience === message.audience
+                && message.sentAt.getTime() - previous.sentAt.getTime() <= GROUP_GAP_MS;
+            day.items.push({ message, continued });
+            previous = message;
+        }
+        return days;
+    });
 
     constructor() {
         // A conversation opens on its latest message (when the thread is the scrolling box).
