@@ -2,7 +2,8 @@
 // The leaf blocks of the scheduling modal: day, time, one date row, header, footer.
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
-import { InfoboxComponent } from '@agorapulse/ui-components/infobox';
+import { CheckboxComponent } from '@agorapulse/ui-components/checkbox';
+import { FormMessageComponent } from '@agorapulse/ui-components/form-message';
 import { NeoDatepickerComponent } from '@agorapulse/ui-components/neo-datepicker';
 import { DropdownItemSingleOneLineComponent, DropdownSearchFormComponent, SelectBaseDirective, SelectLabelSingleComponent, SelectSingleDirective } from '@agorapulse/ui-components/select';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
@@ -11,7 +12,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NgHeaderTemplateDirective, NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent } from '@ng-select/ng-select';
+import { NgFooterTemplateDirective, NgHeaderTemplateDirective, NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent } from '@ng-select/ng-select';
 import dayjs from 'dayjs';
 import type { Network } from '../../network-rules';
 import { at, ERROR_DUPLICATE, ERROR_PAST, formatDay, hhmm, timeLabel } from './scheduling-rules';
@@ -99,21 +100,37 @@ export function parseTime(term: string): string | null {
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-schedule-time',
-    imports: [NgSelectComponent, NgHeaderTemplateDirective, NgLabelTemplateDirective, NgOptionTemplateDirective, DropdownSearchFormComponent, SelectBaseDirective, SelectSingleDirective, SelectLabelSingleComponent, DropdownItemSingleOneLineComponent, FormsModule],
+    imports: [NgSelectComponent, NgHeaderTemplateDirective, NgLabelTemplateDirective, NgOptionTemplateDirective, NgFooterTemplateDirective, DropdownSearchFormComponent, SelectBaseDirective, SelectSingleDirective, SelectLabelSingleComponent, DropdownItemSingleOneLineComponent, CheckboxComponent, TooltipDirective, FormsModule],
     template: `
         <ng-select #sel apSelect apSelectSingle symbolId="clock" [items]="options()" bindLabel="label" bindValue="value" [clearable]="false" [searchable]="false"
             [ariaLabel]="ariaLabel()" appendTo="body" [keyDownFn]="onKey" [ngModel]="time()" (ngModelChange)="pick($event)" (close)="refocus()">
             <ng-template ng-header-tmp><ap-dropdown-search-form [select]="sel" [i18n]="{ searchPlaceholder: 'Type a time, like 9:07 PM', createLabel: 'Use' }" [createNewEnabled]="true" (createNew)="useTyped($event)"></ap-dropdown-search-form></ng-template>
             <ng-template ng-label-tmp let-item="item"><ap-select-label-single displayType="text" [text]="item.label"></ap-select-label-single></ng-template>
             <ng-template ng-option-tmp let-item="item" let-item$="item$"><ap-dropdown-item-single-one-line [text]="item.label" [selected]="item$.selected"></ap-dropdown-item-single-one-line></ng-template>
+            @if (applyToAll()) {
+                <!-- Prod's timepicker "Apply to all": the next time picked goes to every date, each keeping its day. -->
+                <ng-template ng-footer-tmp>
+                    <span class="apply-all" apTooltip="Apply this time to all dates in this group of posts" apTooltipPosition="right">
+                        <ap-checkbox name="apply-time-to-all" [checked]="allChecked()" (change)="allChecked.set($event)">Apply to all</ap-checkbox>
+                    </span>
+                </ng-template>
+            }
         </ng-select>
     `,
-    styles: [`:host { display: inline-block; width: 152px; }`],
+    styles: [`
+        :host { display: inline-block; width: 152px; }
+        .apply-all { display: block; padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); }
+    `],
 })
 export class ScheduleTimeComponent {
     value = input.required<number>();
     ariaLabel = input('Time');
+    /** Shows prod's "Apply to all" checkbox under the list. */
+    applyToAll = input(false);
     valueChange = output<number>();
+    /** The time picked with "Apply to all" checked ("HH:mm"). */
+    applyAll = output<string>();
+    allChecked = signal(false);
     private select = viewChild.required(NgSelectComponent);
     time = computed(() => hhmm(this.value()));
     /** The steps, plus the current time when it sits between two steps. */
@@ -129,7 +146,11 @@ export class ScheduleTimeComponent {
     }
 
     pick(time: string | null): void {
-        if (time) this.valueChange.emit(at(this.value(), time));
+        if (!time) return;
+        if (this.allChecked()) {
+            this.allChecked.set(false);
+            this.applyAll.emit(time);
+        } else this.valueChange.emit(at(this.value(), time));
     }
     /** Runs before ng-select's own handling: an open list closes on Escape without the event reaching the modal. */
     readonly onKey = (event: KeyboardEvent): boolean => {
@@ -165,16 +186,16 @@ export class ScheduleHeaderComponent {}
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-schedule-date',
-    imports: [ScheduleDayComponent, ScheduleTimeComponent, IconButtonComponent, InfoboxComponent],
+    imports: [ScheduleDayComponent, ScheduleTimeComponent, IconButtonComponent, FormMessageComponent],
     template: `
         <div class="line">
             <app-schedule-day [value]="value()" (valueChange)="valueChange.emit($event)"></app-schedule-day>
-            <app-schedule-time [value]="value()" [ariaLabel]="'Time, ' + day()" (valueChange)="valueChange.emit($event)"></app-schedule-time>
+            <app-schedule-time [value]="value()" [applyToAll]="applyToAll()" [ariaLabel]="'Time, ' + day()" (valueChange)="valueChange.emit($event)" (applyAll)="applyAll.emit($event)"></app-schedule-time>
             <ng-content></ng-content>
-            <ap-icon-button class="remove" type="flat" color="none" symbolId="trash" ariaLabel="Clear date" (onClick)="remove.emit()"></ap-icon-button>
+            <ap-icon-button class="remove" type="flat" color="none" symbolId="trash" [ariaLabel]="'Clear date, ' + day()" (onClick)="remove.emit()"></ap-icon-button>
         </div>
-        @if (past()) { <ap-infobox type="error">{{ errorPast }}</ap-infobox> }
-        @if (duplicate()) { <ap-infobox type="error">{{ errorDuplicate }}</ap-infobox> }
+        @if (past()) { <ap-form-message messageType="error" [message]="errorPast"></ap-form-message> }
+        @if (duplicate()) { <ap-form-message messageType="error" [message]="errorDuplicate"></ap-form-message> }
     `,
     styles: [`
         :host { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
@@ -186,7 +207,9 @@ export class ScheduleDateComponent {
     value = input.required<number>();
     past = input(false);
     duplicate = input(false);
+    applyToAll = input(false);
     valueChange = output<number>();
+    applyAll = output<string>();
     remove = output<void>();
     readonly errorPast = ERROR_PAST;
     readonly errorDuplicate = ERROR_DUPLICATE;
@@ -199,15 +222,25 @@ export class ScheduleDateComponent {
     selector: 'app-schedule-footer',
     imports: [ButtonComponent, TooltipDirective],
     template: `
+        @if (clearable()) {
+            <!-- Left on purpose (prod's place): destructive, held away from Apply. -->
+            <ap-button class="clear" [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="trash" symbolPosition="left" [disabled]="!canClear()" (click)="clearAll.emit()">Clear all dates</ap-button>
+        }
         <ap-button [config]="{ style: 'ghost', color: 'grey' }" (click)="cancel.emit()">Cancel</ap-button>
         <span [apTooltip]="blocker()" [apTooltipDisabled]="!blocker()" apTooltipPosition="top">
             <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="!!blocker()" (click)="apply.emit()">Apply</ap-button>
         </span>
     `,
-    styles: [`:host { display: flex; justify-content: flex-end; align-items: center; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); }`],
+    styles: [`
+        :host { display: flex; justify-content: flex-end; align-items: center; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); flex: 1; }
+        .clear { margin-right: auto; }
+    `],
 })
 export class ScheduleFooterComponent {
     blocker = input('');
+    clearable = input(false);
+    canClear = input(false);
+    clearAll = output<void>();
     cancel = output<void>();
     apply = output<void>();
 }
