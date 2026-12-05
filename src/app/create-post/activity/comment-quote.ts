@@ -32,7 +32,7 @@ import { CommentMessage } from './activity.service';
             margin: 0; min-width: 0;
             display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
             font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--ref-color-grey-80);
-            overflow-wrap: anywhere;
+            overflow-wrap: anywhere; text-wrap: pretty;
         }
         :host(.flat) .body { -webkit-line-clamp: 1; }
         .author { font-weight: var(--sys-text-style-caption-bold-weight); color: var(--ref-color-grey-100); margin-right: var(--ref-spacing-xxxs); }

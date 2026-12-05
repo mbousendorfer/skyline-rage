@@ -72,13 +72,13 @@ import { CommentQuoteComponent } from './comment-quote';
         .author { font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); font-weight: var(--ref-font-weight-bold); color: var(--ref-color-grey-100); }
         .meta, .time { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--ref-color-grey-80); white-space: nowrap; }
         .text {
-            margin: 0; max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere;
+            margin: 0; max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty;
             font-size: var(--sys-text-style-body-size); line-height: var(--ref-font-line-height-md); color: var(--ref-color-grey-100);
         }
         .quote { margin-bottom: var(--ref-spacing-xxxs); }
         .attachments {
             list-style: none; margin: var(--ref-spacing-xxxs) 0 0; padding: 0; width: 100%;
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 260px)); gap: var(--ref-spacing-xxs);
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 260px)); gap: var(--ref-spacing-xxs);
         }
         /* A follow-up's time sits in the avatar column, on the text's first line. */
         .hover-time { padding-top: 2px; }

@@ -21,7 +21,7 @@ interface Day { label: string; items: { message: CommentMessage; continued: bool
     imports: [ButtonComponent, SymbolComponent, CommentMessageComponent],
     template: `
         @for (day of days(); track day.label) {
-            <section class="day" [attr.aria-label]="day.label">
+            <section class="day">
                 <h3 class="day-header">{{ day.label }}</h3>
                 <ol class="messages">
                     @for (item of day.items; track item.message.id) {
@@ -48,9 +48,9 @@ interface Day { label: string; items: { message: CommentMessage; continued: bool
             background: var(--ref-color-grey-bg);
             font-size: var(--ref-font-size-xs); line-height: var(--ref-font-line-height-xs); font-weight: var(--ref-font-weight-bold); color: var(--ref-color-grey-80);
         }
-        .messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
-        /* A run of messages from one person reads as one block. */
-        .messages > li.continued { margin-top: calc(var(--ref-spacing-xxxs) - var(--ref-spacing-xs)); }
+        .messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
+        /* A run of messages from one person reads as one block: only the messages' own padding between them. */
+        .messages > li.continued { margin-top: calc(-1 * var(--ref-spacing-sm)); }
         .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-md); text-align: center; }
         .empty-illustration {
             display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%;

@@ -116,7 +116,11 @@ export class CommentComposerComponent {
         this.area().nativeElement.focus();
     }
 
-    removeAttachment(index: number): void { this.activity.pendingAttachments.update(a => a.filter((_, i) => i !== index)); }
+    /** The removed tag takes its clear button with it: focus goes back to the text. */
+    removeAttachment(index: number): void {
+        this.activity.pendingAttachments.update(a => a.filter((_, i) => i !== index));
+        this.area().nativeElement.focus();
+    }
 
     onAttachFiles(event: Event): void {
         const input = event.target as HTMLInputElement;
