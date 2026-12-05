@@ -4,6 +4,7 @@ import { TagComponent } from '@agorapulse/ui-components/tag';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { avatarOf } from './activity.service';
 import { HistoryChangesComponent } from './history-changes';
 import { BADGE, HistoryEvent, SYSTEM_TYPES, VERB, historyTime } from './history-events';
 
@@ -24,24 +25,24 @@ import { BADGE, HistoryEvent, SYSTEM_TYPES, VERB, historyTime } from './history-
             <div class="head">
                 <p class="sentence">
                     @if (showActor()) {
-                        <span class="person"><ap-avatar [username]="event().actor!" [size]="16"></ap-avatar>{{ event().actor }}</span>
+                        <span class="person"><ap-avatar [username]="event().actor!" [profilePicture]="avatar(event().actor!)" [showInitials]="true" [alt]="''" [size]="16"></ap-avatar>{{ event().actor }}</span>
                     }
                     <span class="verb">{{ verb() }}</span>
                     @for (name of event().assigned ?? []; track name; let last = $last) {
-                        <span class="person entity"><ap-avatar [username]="name" [size]="16"></ap-avatar>{{ name }}{{ last ? '' : ',' }}</span>
+                        <span class="person entity"><ap-avatar [username]="name" [profilePicture]="avatar(name)" [showInitials]="true" [alt]="''" [size]="16"></ap-avatar>{{ name }}{{ last ? '' : ',' }}</span>
                     }
                     @if (event().unassigned?.length) {
                         @if (event().assigned?.length) { <span class="separator">·</span> }
                         <span class="verb">unassigned</span>
                         @for (name of event().unassigned!; track name; let last = $last) {
-                            <span class="person entity"><ap-avatar [username]="name" [size]="16"></ap-avatar>{{ name }}{{ last ? '' : ',' }}</span>
+                            <span class="person entity"><ap-avatar [username]="name" [profilePicture]="avatar(name)" [showInitials]="true" [alt]="''" [size]="16"></ap-avatar>{{ name }}{{ last ? '' : ',' }}</span>
                         }
                     }
                     @if (event().account; as account) {
                         <span class="person entity"><ap-avatar [username]="account.name" [network]="account.network" [size]="16"></ap-avatar>{{ account.name }}</span>
                     }
                     @if (event().recipient; as recipient) {
-                        <span>to</span><span class="person entity"><ap-avatar [username]="recipient" [size]="16"></ap-avatar>{{ recipient }}</span>
+                        <span>to</span><span class="person entity"><ap-avatar [username]="recipient" [profilePicture]="avatar(recipient)" [showInitials]="true" [alt]="''" [size]="16"></ap-avatar>{{ recipient }}</span>
                     }
                 </p>
                 <div class="trailing">
@@ -120,6 +121,8 @@ export class HistoryRowComponent {
     event = input.required<HistoryEvent>();
     badge = computed(() => BADGE[this.event().type]);
     verb = computed(() => VERB[this.event().type]);
+    /** Same photos as the conversation, so a person looks the same in both tabs. */
+    avatar = avatarOf;
     showActor = computed(() => !!this.event().actor && !SYSTEM_TYPES.includes(this.event().type));
     time = computed(() => historyTime(this.event().minuteOfDay));
 }
