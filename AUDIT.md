@@ -596,7 +596,8 @@ quatre réseaux suivent maintenant une seule anatomie :
 - **Écarts techniques à arbitrer** :
   - `ap-split-button` importe le barrel racine de `@agorapulse/ui-components`, qui tire
     `@agorapulse/ngx-daterangepicker-material` (paquet privé, introuvable sur npm public) : le build casse. « Publish
-    now » est donc un bouton stroked à côté de « Schedule » au lieu du menu du split button.
+    now » est donc un bouton stroked à côté de « Schedule » au lieu du menu du split button. **Validé par Matthieu
+    (2026-12-05, « on garde les 2 »).**
   - Le DS npm ne livre pas de timepicker (`ap-neo-timepicker` vit dans la plateforme) : `input type="time"` avec
     `apInput`.
   - Fuseaux : libellé seul, sans conversion. Le contrôle « date passée » relit l'horloge à chaque rendu, sans timer.
