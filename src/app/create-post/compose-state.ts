@@ -163,7 +163,7 @@ export class ComposeStateService {
      * "Are you sure?" without reading it.
      */
     private offerUndo(message: string, restore: () => void): void {
-        this.snackbars.add({ snackbarText: message, snackbarType: 0, actionName: 'Undo', callback: restore }, 8000);
+        this.snackbars.add({ i18n: { message, action: 'Undo' }, snackbarType: 0, callback: restore }, 8000);
     }
 
     private nameOf(profileId: string): string {

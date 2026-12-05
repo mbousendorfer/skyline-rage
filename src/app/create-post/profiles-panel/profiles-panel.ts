@@ -1,6 +1,6 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { CheckboxComponent } from '@agorapulse/ui-components/checkbox';
-import { NavSelectorComponent, NavSelectorEntry, NavSelectorLeaf, NavSelectorTranslatedTexts } from '@agorapulse/ui-components/nav-selector';
+import { NavSelectorComponent, NavSelectorEntry, NavSelectorI18n, NavSelectorLeaf } from '@agorapulse/ui-components/nav-selector';
 import { SegmentedControlComponent } from '@agorapulse/ui-components/segmented-control';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ComposeStateService, Profile } from '../compose-state';
@@ -13,7 +13,7 @@ import { ComposeStateService, Profile } from '../compose-state';
     template: `
         <ap-nav-selector
             [navSelectorEntries]="entries()"
-            [translatedTexts]="texts"
+            [i18n]="texts"
             [multipleModeEnabled]="true"
             [selectedEntryUids]="selectedIds()"
             (selectedEntryUidsChange)="state.setSelected($event)">
@@ -44,14 +44,14 @@ import { ComposeStateService, Profile } from '../compose-state';
 export class ProfilesPanelComponent {
     state = inject(ComposeStateService);
 
-    readonly texts: NavSelectorTranslatedTexts = {
+    readonly texts: NavSelectorI18n = {
         title: 'Social Profiles',
         searchPlaceholder: 'Search an account',
         noResults: 'No account found.',
         only: 'Only this profile',
-        tokenInvalid: 'No valid token',
-        groupTokenInvalid: 'Invalid token(s)',
-        featureLocked: 'This feature is not available for your account',
+        tokenInvalidTooltip: 'No valid token',
+        groupTokenInvalidTooltip: 'Invalid token(s)',
+        featureLockTooltip: 'This feature is not available for your account',
         viewMore: 'View more',
         viewLess: 'View less',
     };
@@ -68,7 +68,7 @@ export class ProfilesPanelComponent {
         const toLeaf = (p: Profile) => leaf(p, x && p.network === 'twitter' && p.id !== x ? X_LIMIT : null);
         return [
             ...this.state.groups().map(g => ({
-                uid: g.id, alias: g.name, type: 'GROUP' as const, folded: false,
+                uid: g.id, i18n: { label: g.name }, type: 'GROUP' as const, folded: false,
                 children: g.profiles.map(toLeaf),
             })),
             ...this.state.ungroupedProfiles().map(toLeaf),
@@ -84,9 +84,11 @@ const X_LIMIT = 'X (Twitter) does not allow simultaneous posting of identical co
 
 function leaf(p: Profile, disableReason: string | null): NavSelectorLeaf {
     return {
-        uid: p.id, alias: p.name, type: 'LEAF', network: p.network as NavSelectorLeaf['network'],
-        pictureUrl: null, counter: null, missingPermission: false, disableReason,
+        uid: p.id, type: 'LEAF', network: p.network as NavSelectorLeaf['network'],
+        // A present disabledTooltip (even empty) disables the leaf, so it is only set with a reason.
+        i18n: disableReason ? { label: p.name, disabledTooltip: disableReason } : { label: p.name },
+        pictureUrl: null, counter: null, missingPermission: false,
         tokenInvalid: false, featureLocked: false, startSymbolId: null, startDotColor: null,
-        details: [], actions: [],
+        details: [], actions: [], tags: { attributes: [] },
     };
 }

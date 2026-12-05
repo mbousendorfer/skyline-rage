@@ -338,10 +338,10 @@ export class MediaSectionComponent {
     uploadMenuItems = computed<ActionDropdownItem[]>(() => {
         const busy = this.uploading();
         return [
-            { name: 'computer', label: 'Upload from computer', startSymbolId: 'laptop', disabled: busy, itemTooltipText: busy ? WAIT_UPLOAD : undefined },
-            { name: 'library', label: 'Upload from Library', startSymbolId: 'feature-library', disabled: busy, itemTooltipText: busy ? WAIT_UPLOAD : undefined },
-            { name: 'gdrive', label: 'Upload from Google Drive', startSymbolId: 'google-drive-official', disabled: true, itemTooltipText: NOT_IN_PROTO },
-            { name: 'canva', label: 'Import from Canva', startSymbolId: 'canva-official', disabled: true, itemTooltipText: NOT_IN_PROTO },
+            { name: 'computer', startSymbolId: 'laptop', disabled: busy, i18n: { label: 'Upload from computer', tooltip: busy ? WAIT_UPLOAD : undefined } },
+            { name: 'library', startSymbolId: 'feature-library', disabled: busy, i18n: { label: 'Upload from Library', tooltip: busy ? WAIT_UPLOAD : undefined } },
+            { name: 'gdrive', startSymbolId: 'google-drive-official', disabled: true, i18n: { label: 'Upload from Google Drive', tooltip: NOT_IN_PROTO } },
+            { name: 'canva', startSymbolId: 'canva-official', disabled: true, i18n: { label: 'Import from Canva', tooltip: NOT_IN_PROTO } },
         ];
     });
 
