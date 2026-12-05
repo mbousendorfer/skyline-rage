@@ -63,7 +63,7 @@ Scénarios : `one`, `five`, `portrait`, `locked`, `noprofile`, `ai`, `ai2`, `ai3
 
 | Question du brief | Prod |
 |---|---|
-| Presets filtrés par réseau sélectionné ? | **Non** : le cropper liste tous les services ; seul GMB est conditionné. Le proto, lui, n'affiche que les réseaux du post (question ouverte §7). |
+| Presets filtrés par réseau sélectionné ? | **Non** : le cropper liste tous les services ; seul GMB est conditionné. Le proto, lui, n'affiche que les réseaux du post (gardé, décision §7). |
 | Cadre redimensionnable ? | **Oui**, par les 4 coins seulement. Le ratio reste verrouillé par le preset ; le cadre démarre en 1:1 ; il n'y a pas d'« Original ». |
 | Glisser | `dragMode: 'move'` : glisser **déplace l'image**, alors que les coins redimensionnent la boîte. La prod est donc hybride. |
 | Taille affichée | « hauteur x largeur px » (inversion, bug prod). Le proto affiche « largeur × hauteur px ». |
@@ -152,6 +152,10 @@ la miniature, la rotation et le flip apparaissent dans la vignette du composer e
     texte est partagé : la vignette du composer et sa ligne d'alerte le lisent aussi ;
   - ratio d'« Original » tourné affiché « 1.25:1 » au lieu de « 5:4 » ;
   - focus perdu dans la pellicule au clavier, anneau de focus du cadre coupé, Échap sans effet (DS `disableClose`).
+- Ajouté après les décisions :
+  - confirmation « Discard changes » à la fermeture d'une modale modifiée ;
+  - barre d'outils du recadrage qui passe à la ligne dans une modale étroite (moins de 1000 px environ) au lieu de
+    glisser sous le rail.
 - `tools/media-rules.check.ts` reste vert.
 
 ## 6. Exceptions au DS
