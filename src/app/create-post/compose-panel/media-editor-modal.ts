@@ -272,10 +272,8 @@ export class MediaEditorModalComponent {
         if (!this.confirming) {
             this.confirming = true;
             ConfirmModalComponent.open(this.dialog, {
-                headerTitle: 'Discard your changes?',
-                contentText: 'Your changes won’t be saved.',
-                footerCancelButtonId: 'cancel', footerCancelButtonLabel: 'Cancel',
-                footerConfirmButtonId: 'confirm', footerConfirmButtonLabel: 'Discard changes',
+                footerCancelButtonId: 'cancel', footerConfirmButtonId: 'confirm',
+                i18n: { title: 'Discard your changes?', message: 'Your changes won’t be saved.', cancel: 'Cancel', confirm: 'Discard changes' },
             }).afterClosed().subscribe(ok => {
                 this.confirming = false;
                 if (!ok) return;
