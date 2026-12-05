@@ -77,8 +77,9 @@ Libellés inventés (le reste est prod) : « All profiles », « n profiles », 
 ne montre que la ville (« Paris ») : avec l'offset, il passe sur deux lignes (« New York » aussi).
 
 Limites constatées : les jours de `ap-neo-date-picker` ne sont pas atteignables au clavier ; `ap-modal` ne se ferme pas
-sur Escape (déjà vrai dans l'ancienne modale). Le raccourci « Only this profile » du sélecteur DS existe dans le DOM mais
-est resté masqué dans mes tests : donner une date à un seul profil sur 14 demande donc de décocher les 13 autres. Au
+sur Escape (déjà vrai dans l'ancienne modale). Le sélecteur DS n'a pas de raccourci « un seul profil » (celui vu dans le DOM
+appartient au panneau de profils du composer) : donner une date à un seul profil sur 14 demande de décocher les 13
+autres. C'est le coût principal de garder les dates par profil dans la modale. Au
 clavier, le menu des heures recommandées passe aussi par les heures désactivées (Entrée n'y fait rien). Les colonnes ne s'alignent pas d'une ligne à l'autre, le bouton profils
 ayant la largeur de son texte.
 
@@ -94,6 +95,10 @@ Dans le navigateur (localhost:4230), avec les scénarios avant le retrait de la 
 - Jour changé qui fait passer la ligne en dernier : le focus suit la ligne (« Dec 8, 2026 », 2ᵉ position).
 - Aller-retour : deux dates, la seconde sur Facebook seul, Apply, réouverture identique ; depuis le composer, Add date
   puis Apply affiche « Dec 5, 2026 at 1:00 PM » dans le footer.
+- Depuis le composer : un seul profil affiche « (GMT+01:00) Paris » sur la ligne ; X seul et daté, « Add another date »
+  désactivé avec l'infobulle ToS ; heure changée au clavier dans le select (1:15 PM) ; corbeille puis Apply à zéro date,
+  le footer revient à « Date & time | Publish now » ; Clear all dates vide la liste ; tous les profils décochés sur la
+  seule ligne, « 0 profiles », pas d'alerte, Apply actif ; Cancel ne change rien.
 - Console : aucune nouvelle erreur (lecture non filtrée). `ng build` propre, `tools/scheduling-rules.check.ts` ok.
 
 ## Checklist de parité
