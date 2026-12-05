@@ -38,6 +38,13 @@ echo "==> Rewriting absolute /assets/ URLs in built CSS"
 find "$BUILD_DIR" -type f -name '*.css' -exec \
   sed -i '' "s|url(/assets/|url(${BASE_HREF}assets/|g" {} +
 
+# The DS avatar resolves network badges as `../../assets/lib-ui-symbol/...`,
+# which escapes the base href and 404s under /${REPO_NAME}/. Make it relative
+# to the base href instead.
+echo "==> Rewriting ../../assets/ URLs in built JS"
+find "$BUILD_DIR" -type f -name '*.js' -exec \
+  sed -i '' 's|`\.\./\.\./assets/|`assets/|g' {} +
+
 MAIN_SHA="$(git rev-parse --short HEAD)"
 TMP="$(mktemp -d -t skyline-rage-ghpages)"
 trap 'rm -rf "$TMP"' EXIT
