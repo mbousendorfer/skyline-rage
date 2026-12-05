@@ -1,6 +1,6 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { MediaItem } from '../../compose-state';
 import { formatRatio, MediaCrop, ratioOf } from '../../media-rules';
 import { Network, NETWORK_RULES } from '../../network-rules';
@@ -51,7 +51,7 @@ interface Group { key: string; title: string | null; symbol: string | null; chip
                             <button type="button" class="chip" [class.on]="on" [disabled]="disabled()"
                                     [attr.aria-pressed]="on" [attr.aria-label]="c.name + ', ' + c.text"
                                     [attr.tabindex]="c.key === focusKey() ? 0 : -1"
-                                    (click)="pick.emit(c.ratio)">
+                                    (focus)="focused.set(c.key)" (click)="pick.emit(c.ratio)">
                                 <span class="shape-box" aria-hidden="true"><span class="shape" [style.width.px]="c.w" [style.height.px]="c.h"></span></span>
                                 <span class="label">{{ c.label }}</span>
                                 <span class="ratio">{{ c.text }}</span>
@@ -120,10 +120,12 @@ export class RatioPresetsComponent {
         ];
     });
 
-    /** The first selected chip holds the tab stop, else the first. */
+    /** The last focused chip; null until the list is entered. */
+    focused = signal<string | null>(null);
+    /** One tab stop: the last focused chip, else the first selected one, else the first. */
     focusKey = computed(() => {
         const all = this.groups().flatMap(g => g.chips);
-        return (all.find(c => this.isOn(c.ratio)) ?? all[0]).key;
+        return (all.find(c => c.key === this.focused()) ?? all.find(c => this.isOn(c.ratio)) ?? all[0]).key;
     });
 
     isOn(r: number | null): boolean {
@@ -142,7 +144,6 @@ export class RatioPresetsComponent {
         else if (e.key === 'End') next = all.length - 1;
         if (next < 0) return;
         e.preventDefault();
-        all.forEach((b, j) => b.tabIndex = j === next ? 0 : -1);
         all[next].focus();
     }
 }
