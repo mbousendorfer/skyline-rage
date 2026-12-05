@@ -28,6 +28,8 @@ client) et `&view=comments|history` (onglet ouvert, conservé au rechargement).
   détruit : son défilement est conservé (vérifié).
 - **Post neuf : aucun onglet.** Il n'y a rien à montrer ; la prod désactive aussi ses icônes avant le premier
   enregistrement.
+- **Chaque onglet a son titre**, au style et à la hauteur de « Social Media Preview » : « Post conversation » et
+  « Post history », libellés de la prod.
 - **Le nombre de commentaires reste visible** dans l'onglet (« Conversation 4 », compteur DS).
 - **Audience en clair.** Le composer dit qui verra le message (« Visible to your team only » / « Visible to your team
   and shared calendar viewers ») ; le bouton répète le choix ; chaque message porte un tag Internal (gris) ou External
@@ -87,7 +89,7 @@ occupant à la fois.**
 - **Règles maison appliquées** : le tag Internal passe de bleu à gris (le bleu est réservé à l'interactif) ; la citation
   d'un message n'a plus de barre bleue à gauche, c'est une boîte grise bordée grey-20.
 - **Libellés prod** : « Write a reply here... », « Send internally / Send externally », « Internal / External »,
-  « No comments yet, be the first to add one », « Add a comment », « No history available. », « Today / Yesterday ».
+  « No comments yet, be the first to add one », « Add a comment », « No history available. », « Today / Yesterday », « Post conversation », « Post history ».
 - **Libellés inventés** : « Visible to your team only », « Visible to your team and shared calendar viewers » (la prod
   dit « visible to internal users » / « visible to external (shared calendar) users »), « via shared calendar ».
 - **Onglets** : « Conversation » et « History » reprennent les onglets du post publié en prod ; « Preview » est ajouté.
