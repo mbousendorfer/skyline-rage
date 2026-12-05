@@ -29,7 +29,7 @@ const SORT_LABEL: Record<Sort, string> = { latest: 'Latest first', oldest: 'Olde
                         <ap-dropdown-item-single-one-line [text]="label(item)" [selected]="item$.selected"></ap-dropdown-item-single-one-line>
                     </ng-template>
                     <ng-template let-item="item" ng-label-tmp>
-                        <ap-select-label-single displayType="text" [label]="label(item)"></ap-select-label-single>
+                        <ap-select-label-single displayType="text" [text]="label(item)"></ap-select-label-single>
                     </ng-template>
                 </ng-select>
             </div>

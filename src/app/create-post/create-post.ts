@@ -1,5 +1,5 @@
 import { ButtonComponent } from '@agorapulse/ui-components/button';
-import { SnackbarsThreadComponent, SnackbarsThreadService, generateCodeStatus } from '@agorapulse/ui-components/snackbars-thread';
+import { SnackbarsThreadComponent, SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thread';
 import { ConfirmModalComponent } from '@agorapulse/ui-components/confirm-modal';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { MatDialog } from '@angular/material/dialog';
@@ -50,7 +50,7 @@ import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from '
                             {{ state.activeCampaign() || 'No campaign' }}
                         </ap-button>
                     </span>
-                    <ap-action-dropdown #campaignMenu [items]="campaignItems" (itemClick)="state.activeCampaign.set($event.name === 'none' ? null : $event.label ?? null)"></ap-action-dropdown>
+                    <ap-action-dropdown #campaignMenu [items]="campaignItems" (itemClick)="state.activeCampaign.set($event.name === 'none' ? null : campaignName($event))"></ap-action-dropdown>
                 </div>
                 <div class="separator"></div>
 
@@ -141,9 +141,10 @@ export class CreatePostComponent {
     private snackbars = inject(SnackbarsThreadService);
 
     readonly campaignItems: ActionDropdownItem[] = [
-        { name: 'none', label: 'No campaign' },
-        { name: 'summer', label: 'Summer Promo 2025' },
+        { name: 'none', i18n: { label: 'No campaign' } },
+        { name: 'summer', i18n: { label: 'Summer Promo 2025' } },
     ];
+    campaignName(item: ActionDropdownItem): string | null { return typeof item.i18n.label === 'string' ? item.i18n.label : null; }
 
     /** Errors as the issue panel counts them: one per issue type and network. */
     private errorCount = computed(() => new Set(this.state.selectedProfiles().flatMap(p =>
@@ -219,8 +220,7 @@ export class CreatePostComponent {
     submit(kind: 'publish' | 'schedule' | 'draft'): void {
         if (kind === 'schedule' && this.scheduleBlockers().length) return; // a date may have passed since the last render
         const text = { publish: 'Post published', schedule: 'Post scheduled', draft: 'Draft saved' }[kind];
-        const { snackbarText, snackbarType } = generateCodeStatus(text, 'success');
-        this.snackbars.add({ snackbarText, snackbarType }, 4000);
+        this.snackbars.success(text, { timeout: 4000 });
         this.initialSnapshot = this.snapshot(); // what was just saved is no longer a pending change
     }
 
@@ -228,10 +228,8 @@ export class CreatePostComponent {
     requestClose(): void {
         if (this.snapshot() === this.initialSnapshot) { location.reload(); return; }
         ConfirmModalComponent.open(this.dialog, {
-            headerTitle: 'Discard your changes?',
-            contentText: 'Your changes won’t be saved.',
-            footerCancelButtonId: 'cancel', footerCancelButtonLabel: 'Cancel',
-            footerConfirmButtonId: 'confirm', footerConfirmButtonLabel: 'Discard changes',
+            footerCancelButtonId: 'cancel', footerConfirmButtonId: 'confirm',
+            i18n: { title: 'Discard your changes?', message: 'Your changes won’t be saved.', cancel: 'Cancel', confirm: 'Discard changes' },
         }).afterClosed().subscribe(ok => ok && location.reload());
     }
 }

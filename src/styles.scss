@@ -1,21 +1,11 @@
 @use 'ui-theme/assets/style/font-face';
 @use 'ui-theme/assets/style/variables';
 
-// DS CSS-UI component layer. `theme.scss` (wired in angular.json) only pulls in
-// css-ui/typography + css-ui/helpers, so .ap-card / .ap-accordion /
-// .ap-textarea-field / .ap-textarea-counter / .ap-native-select are missing
-// without these imports.
-//
-// NOTE: we cannot `@use 'css-ui/index'` — it pulls in css-ui/_input, _pagination
-// and _snackbar, which all `@use 'ui-symbol/icons/build/ap-icons-data'`, a file
-// that is NOT shipped in the published @agorapulse/ui-symbol package (monorepo
-// only). Packaging gap to report to the DS team. Until it is fixed we import the
-// partials we need individually, which is why .ap-form-field / .ap-input-group
-// are unavailable here (we use `[apInput]` + `.ap-textarea-field` instead).
-@use 'ui-theme/assets/style/css-ui/card';
-@use 'ui-theme/assets/style/css-ui/accordion';
-@use 'ui-theme/assets/style/css-ui/textarea';
-@use 'ui-theme/assets/style/css-ui/select';
+// DS CSS-UI layer. @agorapulse/ui-theme 22 no longer ships css-ui/, and the proto still uses .ap-accordion and
+// .ap-textarea-field. Those partials (and their mixins) are copied verbatim from ui-theme 21.0.10 in
+// styles/ds21-css-ui/; drop them once the DS publishes a CSS-UI layer again or the proto moves to <ap-*> components.
+@use 'styles/ds21-css-ui/accordion';
+@use 'styles/ds21-css-ui/textarea';
 
 // Non-DS, deliberate: the social preview cards mimic each network's native chrome.
 @use 'network-chrome';
