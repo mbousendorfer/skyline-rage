@@ -39,7 +39,7 @@ import { CommentQuoteComponent } from './comment-quote';
                     <time class="time" [attr.datetime]="message().sentAt.toISOString()" [apTooltip]="full()" apTooltipPosition="top">{{ when() }}</time>
                 </div>
             } @else {
-                <span class="visually-hidden">{{ message().author }}, {{ when() }}</span>
+                <span class="visually-hidden">{{ message().author }}, {{ message().audience === 'internal' ? 'Internal' : 'External' }}, {{ note() }}, {{ when() }}</span>
             }
             @if (quoted(); as q) {
                 <app-comment-quote class="quote" [message]="q"></app-comment-quote>
