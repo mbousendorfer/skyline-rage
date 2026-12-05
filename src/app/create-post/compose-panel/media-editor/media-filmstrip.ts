@@ -87,6 +87,7 @@ export class MediaFilmstripComponent {
         if (next === -2 || next < 0 || next >= list.length) return;
         e.preventDefault();
         this.select.emit(list[next].id);
-        setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
+        // Buttons are tracked by media id, so the nth one is the target before the selection re-renders.
+        this.host.nativeElement.querySelectorAll<HTMLElement>('button.item')[next]?.focus();
     }
 }

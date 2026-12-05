@@ -299,7 +299,8 @@ export class MediaEditorModalComponent {
         this.dialogRef.keydownEvents().pipe(takeUntilDestroyed()).subscribe(e => {
             if (e.key === 'Escape' && !e.defaultPrevented) this.dialogRef.close();
         });
-        if (this.data.focusAlt) setTimeout(() => document.getElementById('ed-alt')?.focus(), 200);
+        // Focus starts on the work: the alt field when asked, else the crop area (the DS modal turns autoFocus off).
+        setTimeout(() => (this.data.focusAlt ? document.getElementById('ed-alt') : document.querySelector<HTMLElement>('.ed-body [aria-roledescription]'))?.focus(), 200);
     }
 
     setDirection(d: Direction): void {

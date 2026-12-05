@@ -23,7 +23,21 @@ const SCENARIOS: Record<string, { media: string[]; start?: number; focusAlt?: bo
         for (const p of s.selectedProfiles()) if (s.profileNetwork(p.id) === 'facebook') s.updateOptions('facebook', p.id, { postType: 'story' });
     } },
     alt: { media: ['kitchen-team.jpg', 'sofa-green.jpg'], focusAlt: true },
+    // editLock: no profile selected, every edit locked.
+    noprofile: { media: ['kitchen-team.jpg'], setup: s => s.setSelected([]) },
+    // Story on every selected network: "Video thumbnails are not available for …", picker locked.
+    storyall: { media: ['showroom-tour.mp4'], setup: s => {
+        s.setSelected(checkedOn(s, ['facebook', 'instagram']));
+        for (const p of s.selectedProfiles()) s.updateOptions(s.profileNetwork(p.id) as 'facebook' | 'instagram', p.id, { postType: 'story' });
+        s.updateOptions('instagram', null, { postType: 'story' });
+        s.updateOptions('facebook', null, { postType: 'story' });
+    } },
+    // Instagram only, not a Reel (carousel): no uploaded thumbnail (customThumbAllowed false).
+    igcarousel: { media: ['kitchen-team.jpg', 'showroom-tour.mp4'], start: 1, setup: s => s.setSelected(checkedOn(s, ['instagram'])) },
 };
+
+const checkedOn = (s: ComposeStateService, nets: string[]) =>
+    s.selectedProfiles().filter(p => nets.includes(s.profileNetwork(p.id))).map(p => p.id);
 
 export function demoScenario(state: ComposeStateService): { item: MediaItem; focusAlt: boolean } | null {
     const name = new URLSearchParams(location.search).get('demo');

@@ -53,7 +53,7 @@ type Corner = 'nw' | 'ne' | 'sw' | 'se';
         .box {
             position: absolute; box-sizing: border-box; cursor: move; outline: 1px solid var(--ref-color-white); outline-offset: -1px;
             box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--ref-color-grey-150) 72%, transparent);
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 0; }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: -2px; }
             &.disabled { cursor: default; }
         }
         .thirds {
