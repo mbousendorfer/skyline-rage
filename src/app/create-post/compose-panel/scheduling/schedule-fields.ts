@@ -103,7 +103,7 @@ export function parseTime(term: string): string | null {
     template: `
         <ng-select #sel apSelect apSelectSingle symbolId="clock" [items]="options()" bindLabel="label" bindValue="value" [clearable]="false" [searchable]="false"
             [ariaLabel]="ariaLabel()" appendTo="body" [keyDownFn]="onKey" [ngModel]="time()" (ngModelChange)="pick($event)" (close)="refocus()">
-            <ng-template ng-header-tmp><ap-dropdown-search-form [select]="sel" searchPlaceholder="Type a time, like 9:07 PM" [createNewEnabled]="true" createText="Use" (createNew)="useTyped($event)"></ap-dropdown-search-form></ng-template>
+            <ng-template ng-header-tmp><ap-dropdown-search-form [select]="sel" [i18n]="{ searchPlaceholder: 'Type a time, like 9:07 PM', createLabel: 'Use' }" [createNewEnabled]="true" (createNew)="useTyped($event)"></ap-dropdown-search-form></ng-template>
             <ng-template ng-label-tmp let-item="item"><ap-select-label-single displayType="text" [text]="item.label"></ap-select-label-single></ng-template>
             <ng-template ng-option-tmp let-item="item" let-item$="item$"><ap-dropdown-item-single-one-line [text]="item.label" [selected]="item$.selected"></ap-dropdown-item-single-one-line></ng-template>
         </ng-select>
