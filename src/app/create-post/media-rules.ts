@@ -268,6 +268,25 @@ export function mediaLimitHint(networks: Network[]): string {
     return LIMIT_HINTS.find(([n]) => networks.includes(n))?.[1] ?? '';
 }
 
+/** Display aid (media tray status line): per-network count caps, from the validators above. */
+const COUNT_CAPS: Record<Network, { image: number; video: number }> = {
+    twitter: { image: 4, video: 1 },
+    instagram: { image: 10, video: 10 },
+    linkedin: { image: 20, video: 1 },
+    facebook: { image: Infinity, video: 1 },
+};
+const NETWORK_LABELS: Record<Network, string> = { twitter: 'X (Twitter)', instagram: 'Instagram', linkedin: 'LinkedIn', facebook: 'Facebook' };
+
+/** "3 of 4 for X (Twitter)": the strictest cap among the networks for this kind of media; '' when uncapped or mixed. */
+export function mediaCountLine(networks: Network[], images: number, videos: number): string {
+    if ((images && videos) || (!images && !videos)) return '';
+    const kind = videos ? 'video' : 'image';
+    const capped = LIMIT_HINTS.map(([n]) => n).filter(n => networks.includes(n) && Number.isFinite(COUNT_CAPS[n][kind]));
+    if (!capped.length) return '';
+    const n = capped.reduce((a, b) => (COUNT_CAPS[b][kind] < COUNT_CAPS[a][kind] ? b : a));
+    return `${images || videos} of ${COUNT_CAPS[n][kind]} for ${NETWORK_LABELS[n]}`;
+}
+
 /** Upload-time caps of the prod uploader (`publishing-media-upload.service.ts`); network rules come later. */
 export const UPLOAD_MAX_BYTES = { image: 30 * MB, gif: 15 * MB, video: 10 * GB };
 
