@@ -1,7 +1,9 @@
-# Planification : refonte UX/UI (phase 1, direction D)
+# Planification : refonte UX/UI (direction D, livrée)
 
-Les directions A (date commune + exceptions), B (créneaux) et C (tableau) sont jugées trop compliquées. Elles restent
-lisibles dans le commit `02d2f89` ; elles sont retirées du code. Cette version repart de ce que font les autres outils.
+Les directions A (date commune + exceptions), B (créneaux) et C (tableau) ont été jugées trop compliquées ; elles restent
+lisibles dans le commit `02d2f89`. D repart de ce que font les autres outils. Matthieu a choisi de garder les dates par
+profil dans la modale : D remplace donc l'ancienne modale dans le composer, et la barre de démo des scénarios est
+retirée.
 
 ## Ce que font les autres outils
 
@@ -37,9 +39,11 @@ sélecteur de date (d'après leurs pages d'aide ; celle de Buffer n'a pas pu êt
 - **Une ligne = une date** : jour, heure, profils, heures recommandées, corbeille. Les erreurs prod s'affichent sous la
   ligne concernée.
 - **Profils** : par défaut « All profiles ». Le bouton ouvre le sélecteur multiple du DS (`ap-selection-dropdown`) :
-  recherche, la ville du fuseau en badge sur chaque profil, « Select only » pour ne garder qu'un profil en un clic, X
-  grisé avec l'infobulle ToS quand il a déjà sa date. Avec un seul profil, le bouton disparaît. Une ligne décochée
+  recherche, la ville du fuseau en badge sur chaque profil, X grisé avec l'infobulle ToS quand il a déjà sa date. Avec
+  un seul profil, le bouton laisse place au libellé de fuseau complet (« (GMT+01:00) Paris »). Une ligne décochée
   entièrement affiche « 0 profiles » et ne publie nulle part : elle disparaît à l'Apply.
+- **Ajouter une date** va à tous les profils, sauf un X déjà daté. Si le X est le seul profil possible, le bouton est
+  désactivé avec l'infobulle ToS.
 - **Heures recommandées** : un menu DS (`ap-action-dropdown`), 3 heures par réseau présent sur la ligne, la première
   badgée « Most active hour », les heures passées désactivées avec « This time is in the past ».
 - **Profil sans date** : il n'a pas de ligne pour porter l'erreur, donc une seule alerte sous la liste, wording prod
@@ -47,7 +51,7 @@ sélecteur de date (d'après leurs pages d'aide ; celle de Buffer n'a pas pu êt
 - **Retiré** par rapport à A/B/C : la vue d'ensemble des erreurs, la phrase « Times are each profile's local time », la
   barre d'outils, les grilles de cases, les sections, les accordéons.
 
-## Captures (Chrome headless, 1440×900)
+## Captures (phase 1, avant les derniers correctifs ; Chrome headless, 1440×900)
 
 | Scénario | Current | D |
 |---|---|---|
@@ -58,11 +62,10 @@ sélecteur de date (d'après leurs pages d'aide ; celle de Buffer n'a pas pu êt
 | Date passée + doublon | ![](docs/scheduling/current-errors.jpg) | ![](docs/scheduling/d-errors.jpg) |
 | Zéro date | ![](docs/scheduling/current-zero.jpg) | ![](docs/scheduling/d-zero.jpg) |
 
-## Question ouverte (à trancher par Matthieu)
+## Décision
 
-Les dates par profil pourraient sortir de cette modale, comme chez les concurrents : la modale ne garderait que la liste
-de dates pour tous, et l'écart par profil passerait par la personnalisation du post dans le composer. C'est plus simple
-encore, mais ça touche le composer et le bouton Date & time du footer : je ne l'ai pas fait.
+Les dates par profil restent dans cette modale (choix de Matthieu). Les sortir vers la personnalisation du post reste
+une option, non construite.
 
 ## DS
 
@@ -71,34 +74,41 @@ l'heure, `ap-neo-date-picker` pour le jour. Seule exception : le déclencheur du
 de champ (le DS n'a pas de champ date fermé).
 
 Libellés inventés (le reste est prod) : « All profiles », « n profiles », « Recommended times ». Le badge de fuseau
-ne montre que la ville (« Paris ») : avec l'offset, il passe sur deux lignes.
+ne montre que la ville (« Paris ») : avec l'offset, il passe sur deux lignes (« New York » aussi).
 
 Limites constatées : les jours de `ap-neo-date-picker` ne sont pas atteignables au clavier ; `ap-modal` ne se ferme pas
-sur Escape (déjà vrai dans la modale actuelle). Les colonnes ne s'alignent pas d'une ligne à l'autre, le bouton profils
+sur Escape (déjà vrai dans l'ancienne modale). Le raccourci « Only this profile » du sélecteur DS existe dans le DOM mais
+est resté masqué dans mes tests : donner une date à un seul profil sur 14 demande donc de décocher les 13 autres. Au
+clavier, le menu des heures recommandées passe aussi par les heures désactivées (Entrée n'y fait rien). Les colonnes ne s'alignent pas d'une ligne à l'autre, le bouton profils
 ayant la largeur de son texte.
 
 ## Vérifié
 
-Dans le navigateur (localhost:4230) :
-- 14 profils en 3 lignes ; heure recommandée choisie et appliquée.
-- Sélecteur de profils : décocher met à jour le libellé (« 3 profiles ») et fait apparaître l'alerte prod, la liste
-  reste ouverte ; la recherche « face » filtre ; une ligne réduite à un profil affiche son nom.
-- Sur « X déjà daté », « Add another date » crée une ligne « All profiles » sans le X, grisé dans le sélecteur.
-  L'infobulle ToS n'a pas été survolée.
-- Aller-retour sur les données du composer : deux dates, la seconde sur Facebook seul, Apply, réouverture identique.
+Dans le navigateur (localhost:4230), avec les scénarios avant le retrait de la démo, puis depuis le bouton Date & time :
+- 14 profils en 3 lignes ; heure recommandée choisie à la souris et au clavier ; « This time is in the past » au survol
+  d'une heure passée.
+- Sélecteur de profils : ouverture au clavier (Entrée, focus dans la recherche), recherche « insta » puis Espace sur le
+  résultat (libellé « 2 profiles »), décocher à la souris (« 3 profiles », alerte prod), ligne réduite à un profil qui
+  affiche son nom ; infobulle ToS au survol du X grisé.
+- Escape ferme le sélecteur ou le menu des heures sans fermer la modale, et rend le focus au bouton.
+- Jour changé qui fait passer la ligne en dernier : le focus suit la ligne (« Dec 8, 2026 », 2ᵉ position).
+- Aller-retour : deux dates, la seconde sur Facebook seul, Apply, réouverture identique ; depuis le composer, Add date
+  puis Apply affiche « Dec 5, 2026 at 1:00 PM » dans le footer.
 - Console : aucune nouvelle erreur (lecture non filtrée). `ng build` propre, `tools/scheduling-rules.check.ts` ok.
 
-## Checklist de parité (à cocher en phase 2)
+## Checklist de parité
 
-- [ ] 0 à n dates par profil, triées ; date par défaut à maintenant + 2 h, à l'heure pile.
-- [ ] Ajouter une date à tous (X daté sauté), à un profil, ajouter une autre date.
-- [ ] X : une seule date, tooltip ToS.
-- [ ] Modifier le jour (pas de jour passé), l'heure, supprimer une date, Clear all dates, Cancel.
-- [ ] 3 heures recommandées par réseau, la première « Most active hour », les passées désactivées avec tooltip.
-- [ ] Libellé de fuseau par profil (mocké, sans conversion).
-- [ ] Erreurs par date (date passée, doublon), wording prod.
-- [ ] Blockers d'Apply dans l'ordre prod ; Apply possible avec zéro date ; horloge relue à l'Apply.
-- [ ] Escape ferme seulement la couche interne ; focus rendu au déclencheur ; tout au clavier.
+- [x] 0 à n dates par profil, triées ; date par défaut à maintenant + 2 h, à l'heure pile.
+- [x] Ajouter une date à tous (X daté sauté), à un profil (sélecteur de la ligne), ajouter une autre date.
+- [x] X : une seule date, tooltip ToS.
+- [x] Modifier le jour (pas de jour passé), l'heure, supprimer une date, Clear all dates, Cancel.
+- [x] 3 heures recommandées par réseau, la première « Most active hour », les passées désactivées avec tooltip.
+- [x] Libellé de fuseau par profil (mocké, sans conversion) : ville en badge dans le sélecteur, libellé complet avec un
+  seul profil.
+- [x] Erreurs par date (date passée, doublon), wording prod.
+- [x] Blockers d'Apply dans l'ordre prod ; Apply possible avec zéro date ; horloge relue à l'Apply.
+- [ ] Escape ferme seulement la couche interne ; focus rendu au déclencheur ; tout au clavier. Escape et focus : oui.
+  Tout au clavier : non, les jours de `ap-neo-date-picker` ne sont pas atteignables au clavier (limite DS).
 
 ## Sources
 
