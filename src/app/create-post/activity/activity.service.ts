@@ -69,6 +69,12 @@ export function byDay<T extends { minutesAgo: number }>(items: T[]): { day: stri
     return groups;
 }
 
+/** relativeTime for the middle of a sentence: "2 min ago", "yesterday at 3:20 PM". */
+export function relativeTimeInline(minutesAgo: number): string {
+    const t = relativeTime(minutesAgo);
+    return t.charAt(0).toLowerCase() + t.slice(1);
+}
+
 export function formatBytes(bytes: number): string {
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';

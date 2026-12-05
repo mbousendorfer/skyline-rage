@@ -3,7 +3,7 @@ import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ActivityService, relativeTime } from './activity.service';
+import { ActivityService, relativeTimeInline } from './activity.service';
 
 /**
  * What the composer header shows next to "Create post", per direction.
@@ -58,9 +58,9 @@ export class ActivityTriggersComponent {
     /** "4 comments, latest from Claire D. 4 min ago", or the last change when nobody has commented. */
     summary = computed(() => {
         const last = this.activity.lastMessage();
-        if (last) return `${this.activity.commentCount()}, latest from ${last.author} ${relativeTime(last.minutesAgo).toLowerCase()}`;
+        if (last) return `${this.activity.commentCount()}, latest from ${last.author} ${relativeTimeInline(last.minutesAgo)}`;
         const change = this.activity.lastChange();
-        return change ? `No comments. Last change by ${change.author}, ${relativeTime(change.minutesAgo).toLowerCase()}` : '';
+        return change ? `No comments. Last change by ${change.author}, ${relativeTimeInline(change.minutesAgo)}` : '';
     });
 
     /** C has no layer: the button scrolls to the comments block and puts the caret in its text field. */

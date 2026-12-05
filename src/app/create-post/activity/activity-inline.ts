@@ -2,7 +2,7 @@
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ComposerCardComponent } from '../compose-panel/composer-card';
-import { ActivityService, relativeTime } from './activity.service';
+import { ActivityService, relativeTimeInline } from './activity.service';
 import { CommentComposerComponent } from './comment-composer';
 import { CommentThreadComponent } from './comment-thread';
 import { HistoryListComponent } from './history-list';
@@ -25,7 +25,7 @@ import { HistoryListComponent } from './history-list';
                     @if (activity.lastChange(); as change) {
                         <div class="history">
                             <div class="history-line">
-                                <span class="history-text"><strong>Last change</strong> {{ change.action }} by {{ change.author }}, {{ when(change.minutesAgo) }}</span>
+                                <span class="history-text"><strong>Last change by {{ change.author }}</strong>, {{ when(change.minutesAgo) }}: {{ change.action }}</span>
                                 <ap-button [config]="{ style: 'ghost', color: 'blue' }" [attr.aria-expanded]="showHistory()" (click)="showHistory.set(!showHistory())">
                                     {{ showHistory() ? 'Hide history' : 'Show all ' + activity.history().length + ' changes' }}
                                 </ap-button>
@@ -52,7 +52,7 @@ import { HistoryListComponent } from './history-list';
 export class ActivityInlineComponent {
     activity = inject(ActivityService);
     showHistory = signal(false);
-    when = (m: number) => relativeTime(m).toLowerCase();
+    when = (m: number) => relativeTimeInline(m);
 
     onEscape(event: Event): void {
         const trigger = this.activity.inlineTrigger;
