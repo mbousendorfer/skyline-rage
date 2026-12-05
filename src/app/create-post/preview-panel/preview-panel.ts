@@ -1,7 +1,7 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { AvatarGroupComponent } from '@agorapulse/ui-components/avatar-group';
 import { CounterComponent } from '@agorapulse/ui-components/counter';
-import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
+import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { StatusComponent } from '@agorapulse/ui-components/status';
 import { CustomTooltipAvatarItem, TooltipDirective } from '@agorapulse/ui-components/tooltip';
@@ -35,7 +35,7 @@ interface IssueGroup {
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-preview-panel',
-    imports: [SeverityIconComponent, AvatarGroupComponent, CounterComponent, IconButtonComponent, StatusComponent, TooltipDirective, SymbolComponent, PostPreviewComponent],
+    imports: [SeverityIconComponent, AvatarGroupComponent, CounterComponent, ButtonComponent, StatusComponent, TooltipDirective, SymbolComponent, PostPreviewComponent],
     template: `
         <aside class="preview-panel" aria-label="Social Media Preview">
             <div class="title-row">
@@ -102,9 +102,8 @@ interface IssueGroup {
                                     <ap-status color="red" [dot]="true">Needs attention</ap-status>
                                 }
                             </div>
-                            <ap-icon-button class="edit-btn" type="stroked" symbolId="pen" ariaLabel="Customize post"
-                                [apTooltip]="'Customize post'" apTooltipPosition="left" [apTooltipShowDelay]="200"
-                                (onClick)="edit(p.id)"></ap-icon-button>
+                            <ap-button class="edit-btn" [config]="{ style: 'ghost', color: 'blue' }" symbolId="pen" symbolPosition="left"
+                                (click)="edit(p.id)">Customize</ap-button>
                         </div>
                         <app-post-preview [profile]="p"></app-post-preview>
                     </div>
