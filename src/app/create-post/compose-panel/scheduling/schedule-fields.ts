@@ -131,7 +131,7 @@ export function parseTime(term: string): string | null {
     imports: [NgSelectComponent, NgHeaderTemplateDirective, NgLabelTemplateDirective, NgOptionTemplateDirective, DropdownSearchFormComponent, SelectBaseDirective, SelectSingleDirective, SelectLabelSingleComponent, DropdownItemSingleOneLineComponent, FormsModule],
     template: `
         <ng-select #sel apSelect apSelectSingle symbolId="clock" [items]="options()" bindLabel="label" bindValue="value" [clearable]="false" [searchable]="false"
-            [ariaLabel]="ariaLabel()" appendTo="body" [keyDownFn]="onKey" [ngModel]="time()" (ngModelChange)="pick($event)">
+            [ariaLabel]="ariaLabel()" appendTo="body" [keyDownFn]="onKey" [ngModel]="time()" (ngModelChange)="pick($event)" (close)="refocus()">
             <ng-template ng-header-tmp><ap-dropdown-search-form [select]="sel" searchPlaceholder="Type a time, like 9:07 PM" [createNewEnabled]="true" createText="Use" (createNew)="useTyped($event)"></ap-dropdown-search-form></ng-template>
             <ng-template ng-label-tmp let-item="item"><ap-select-label-single [label]="item.label"></ap-select-label-single></ng-template>
             <ng-template ng-option-tmp let-item="item" let-item$="item$"><ap-dropdown-item-single-one-line [text]="item.label" [selected]="item$.selected"></ap-dropdown-item-single-one-line></ng-template>
@@ -147,6 +147,8 @@ export class ScheduleTimeComponent {
     time = computed(() => hhmm(this.value()));
     /** The steps, plus the current time when it sits between two steps. */
     options = computed(() => STEP_OPTIONS.some(o => o.value === this.time()) ? STEP_OPTIONS : [...STEP_OPTIONS, { value: this.time(), label: timeLabel(this.time()) }].sort((a, b) => a.value.localeCompare(b.value)));
+    /** The search input lives in the closed list: give focus back to the field, not to the page. */
+    refocus(): void { setTimeout(() => this.select().focus()); }
     /** "Use "9:07 pm"": any minute, not only the 15-minute steps. An unreadable time does nothing. */
     useTyped(term: string): void {
         const v = parseTime(term);
@@ -160,7 +162,14 @@ export class ScheduleTimeComponent {
     }
     /** Runs before ng-select's own handling: an open list closes on Escape without the event reaching the modal. */
     readonly onKey = (event: KeyboardEvent): boolean => {
-        if (event.key === 'Escape' && this.select().isOpen()) event.stopPropagation();
+        const select = this.select();
+        if (event.key === 'Escape' && select.isOpen()) event.stopPropagation();
+        // Enter on a typed time that matches no step uses it, as "Use" does.
+        if (event.key === 'Enter' && select.isOpen() && select.itemsList.filteredItems.length === 0 && parseTime(select.searchTerm)) {
+            event.preventDefault();
+            this.useTyped(select.searchTerm);
+            return false;
+        }
         return true;
     };
 }
@@ -209,6 +218,50 @@ export class ScheduleBestTimesComponent {
     slots = computed(() => BEST_TIMES[this.network()]);
     networkLabel = computed(() => NETWORK_LABEL[this.network()]);
 }
+
+/** "Recommended times" for a date: one row of three per network, the network named when there are several. */
+@Component({
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    selector: 'app-schedule-recommended',
+    imports: [ScheduleBestTimesComponent],
+    template: `
+        <span class="caption">Recommended times</span>
+        @for (n of networks(); track n) {
+            <app-schedule-best-times [network]="n" [day]="value()" [selected]="time()" [showNetwork]="networks().length > 1" [now]="now()" (pick)="valueChange.emit(at(value(), $event))"></app-schedule-best-times>
+        }
+    `,
+    styles: [`
+        :host { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
+        :host:empty { display: none; }
+        .caption { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
+    `],
+    host: { role: 'group', 'aria-label': 'Recommended times' },
+})
+export class ScheduleRecommendedComponent {
+    networks = input.required<Network[]>();
+    /** The date the recommendations are for; picking one keeps its day. */
+    value = input.required<number>();
+    now = input(Date.now());
+    valueChange = output<number>();
+    readonly at = at;
+    time = computed(() => hhmm(this.value()));
+}
+
+/** Header of every scheduling modal (prod's title and subtitle). */
+@Component({
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    selector: 'app-schedule-header',
+    template: `
+        <h2 class="title">Select date &amp; time</h2>
+        <p class="message">Choose when to publish this content on each of the selected profiles</p>
+    `,
+    styles: [`
+        :host { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        .title { margin: 0; font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
+        .message { margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
+    `],
+})
+export class ScheduleHeaderComponent {}
 
 /** One date: day, time, remove, and prod's inline errors under it. */
 @Component({

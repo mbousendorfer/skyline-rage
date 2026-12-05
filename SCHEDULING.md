@@ -23,6 +23,8 @@ Ces briques n'existent qu'une fois (`compose-panel/scheduling/`), paramétrées 
 | `app-schedule-best-times` | Les 3 heures recommandées d'un réseau, la première badgée « Most active hour », les heures passées désactivées avec « This time is in the past ». |
 | `app-schedule-date` | Une date : jour, heure, corbeille, et les deux erreurs prod en ligne. |
 | `app-schedule-issues` | La vue d'ensemble de ce qui bloque Apply : une ligne par blocker (wording et ordre prod), avec les avatars des profils concernés. Un clic sur un avatar amène à l'erreur. |
+| `app-schedule-header` | Titre et sous-titre prod (« Select date & time », « Choose when to publish this content on each of the selected profiles »). |
+| `app-schedule-recommended` | « Recommended times » et une ligne `app-schedule-best-times` par réseau présent. |
 | `app-schedule-toolbar` | « Times are each profile's local time » et « Clear all dates ». |
 | `app-schedule-footer` | Cancel, puis Apply (désactivé, avec le premier blocker en tooltip). Il n'y a plus qu'**un primaire**. |
 
@@ -37,7 +39,10 @@ Réponses communes aux problèmes du brief :
 - **Heures recommandées cachées** : elles s'affichent sans lien, sous la date active (une seule date à la fois, pour ne
   pas répéter le bloc).
 - **Fuseaux ambigus** : le libellé reste, sans conversion. Chaque direction dit en clair ce que veut dire l'heure : la
-  même heure murale dans le fuseau de chaque profil.
+  même heure murale dans le fuseau de chaque profil. **Attention, à trancher** : « Times are each profile's local time »
+  est une phrase inventée, et elle ne colle qu'à moitié à la prod. La prod convertit chaque date dans le fuseau du
+  compte (`dayjs(...).tz(zoneOf(accountUid))`), alors que le proto compare « passé » à l'horloge du navigateur. Soit on
+  garde la phrase et la phase 2 aligne le contrôle du passé sur le fuseau de chaque profil, soit on la retire.
 
 ## A. Une date commune, des exceptions
 
@@ -67,6 +72,9 @@ Le calque du composer base / customize : on règle une fois pour tous, et un pro
 - **Objet manipulé** : la règle commune, puis des écarts.
 - **Dérivation** : la liste de dates portée par le plus de profils devient la date commune, et les autres profils
   deviennent des exceptions. Un X qui n'a que la première date commune suit la règle (une seule date pour X).
+  Ajouter ou supprimer une date commune **épingle** le X qui suivait : il devient une exception et garde sa date.
+  Modifier la date commune, elle, déplace aussi le X. Un X qui suit n'affiche son fuseau que dans le tooltip de
+  l'avatar (pas en ligne).
 - **Geste audacieux** : la date commune est *le* contrôle de la modale. Les profils qui la suivent ne sont plus qu'un
   groupe d'avatars et une ligne de fuseaux comptés, quel que soit leur nombre.
 - **Revue contre le brief** : 12 profils à la même date tiennent sur un écran. Le cas courant est le chemin par défaut,
@@ -177,10 +185,28 @@ dates communes.
 | Heure | aucune : select DS (première utilisation de `ng-select` ici) | idem | idem |
 | Jour | `ap-neo-date-picker` dans un overlay qui a l'ombre d'un dropdown. C'est la même élévation que le select, pas une carte posée dans la modale, mais **à valider** comme non imbriquée. | idem | idem (deux champs jour) |
 | Vue d'ensemble des erreurs | additive, à arbitrer (§6) | idem | idem |
+| Champs | déclencheur du jour fait main (bouton à l'allure de champ, le DS n'a pas de champ date fermé) | idem | idem, plus les puces de date (voir ligne suivante) |
 | Spécifique | aucune | cartes de créneau faites main (bordure grey-20, survol bleu de la carte repliée), pas d'`ap-card` | `ap-tag` clearable dont le texte est un bouton (éditer la date) : le tag n'est pas prévu pour être cliquable |
 
 Toutes les bordures que j'ai écrites sont en `grey-20` (règle maison), plus foncées que le grey-10 de certains
 composants DS voisins. C'est voulu.
+
+Limites du DS constatées (vraies aussi dans la modale actuelle) :
+- Les jours de `ap-neo-date-picker` sont des `div` sans `tabindex` : le choix du jour **n'est pas faisable au clavier**.
+  Escape ferme bien le seul picker et rend le focus au champ.
+- `ap-modal` ne se ferme pas sur Escape (comportement existant, pas introduit ici).
+- Après un re-tri (jour changé qui passe avant une autre date), le focus revient à la date qui occupe la même position,
+  pas à celle qu'on vient de modifier.
+- Dans C, le tooltip ToS du X n'apparaît que quand la sélection se réduit au X déjà daté ; sinon la barre dit seulement
+  « Agorapulse X already has its date and is skipped ».
+
+## Libellés inventés (à valider)
+
+Tout le reste reprend le wording prod. Ces chaînes n'existent pas en prod : « Times are each profile's local time »,
+« All profiles » / « Other profiles », « Customized profiles », « Use the same dates », « Set different dates for a
+profile », « {X} publishes on the first date only », « No date yet », « Dates (n) », « n of N profiles », « n
+selected », « Add date to N profiles », « {X} already has its date and is skipped », « No date », « Done », « Type a
+time, like 9:07 PM », « Use ».
 
 ## Hors périmètre (options, non construites)
 
@@ -203,5 +229,13 @@ composants DS voisins. C'est voulu.
 - [ ] Blockers d'Apply dans l'ordre prod ; Apply possible avec zéro date ; horloge relue à l'Apply.
 - [ ] Escape ferme seulement la couche interne ; focus rendu au déclencheur ; tout au clavier.
 
-Vérifié en phase 1 sur les trois directions : saut du X daté à l'ajout pour tous, blockers, Apply à zéro date,
-aller-retour des dates, Escape qui ferme le select d'heure sans fermer la modale, saisie libre « 9:07 pm ».
+Vérifié en phase 1 dans le navigateur (localhost:4230) :
+- A : sur « 4 profils », « Add another date » garde le X au 6 déc. comme exception ; aller-retour Apply puis réouverture
+  sur les données du composer ; sur « X déjà daté », « Add another date » du X désactivé et Add date lève le blocker.
+- B : sur « X déjà daté », le nouveau créneau exclut et verrouille le X ; aller-retour ; Clear all puis Apply à zéro
+  date, le footer revient à « Date & time | Publish now ».
+- C : sur « X déjà daté », « Add date to 3 profiles » saute le X ; aller-retour ; Apply à zéro date.
+- Jour : jours passés désactivés, Escape ferme le seul picker et rend le focus. Heure : « 4:22 pm » + Entrée et
+  « 9:07 pm » + Use s'appliquent ; Escape ferme la liste sans fermer la modale, focus rendu au champ.
+- Console sans erreur sur B et C ; `ng build` propre (avertissements CommonJS préexistants) ; règles vérifiées par le
+  script d'assertions. Les captures viennent de Chrome headless (1440×900), pas du navigateur intégré.

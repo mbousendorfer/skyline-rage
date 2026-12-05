@@ -8,8 +8,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signa
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { Profile } from '../../compose-state';
 import {
-    ScheduleBestTimesComponent, ScheduleDateComponent, ScheduleDayComponent, ScheduleFooterComponent, ScheduleIssuesComponent, ScheduleProfileComponent, ScheduleTimeComponent, ScheduleToolbarComponent,
-} from './schedule-fields';
+    ScheduleDateComponent, ScheduleDayComponent, ScheduleFooterComponent, ScheduleIssuesComponent, ScheduleProfileComponent, ScheduleTimeComponent, ScheduleToolbarComponent, ScheduleHeaderComponent, ScheduleRecommendedComponent } from './schedule-fields';
 import {
     addDate, applyBlocker, at, defaultSlot, formatTime, hhmm, isDuplicate, isFull, issuesOf, ScheduleDates, SchedulingData, sortDates, TWITTER_ONE_DATE, zoneOf,
 } from './scheduling-rules';
@@ -20,14 +19,9 @@ import dayjs from 'dayjs';
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-scheduling-table',
     imports: [ModalComponent, ButtonComponent, CheckboxComponent, TagComponent, TooltipDirective,
-        ScheduleProfileComponent, ScheduleDateComponent, ScheduleDayComponent, ScheduleTimeComponent, ScheduleBestTimesComponent, ScheduleIssuesComponent, ScheduleFooterComponent, ScheduleToolbarComponent],
+        ScheduleProfileComponent, ScheduleDateComponent, ScheduleDayComponent, ScheduleTimeComponent, ScheduleIssuesComponent, ScheduleFooterComponent, ScheduleToolbarComponent, ScheduleHeaderComponent, ScheduleRecommendedComponent],
     template: `
-        <ng-template #headerTemplate>
-            <div class="titles">
-                <h2 class="title">Select date &amp; time</h2>
-                <p class="message">Choose when to publish this content on each of the selected profiles</p>
-            </div>
-        </ng-template>
+        <ng-template #headerTemplate><app-schedule-header></app-schedule-header></ng-template>
 
         <ng-template #mainTemplate>
             <div class="body">
@@ -43,14 +37,7 @@ import dayjs from 'dayjs';
                             </ap-button>
                         </span>
                     </div>
-                    @if (selectionNetworks().length) {
-                        <div class="recommended" role="group" aria-label="Recommended times">
-                            <span class="caption">Recommended times</span>
-                            @for (n of selectionNetworks(); track n) {
-                                <app-schedule-best-times [network]="n" [day]="draft()" [selected]="hhmm(draft())" [showNetwork]="selectionNetworks().length > 1" [now]="now()" (pick)="draft.set(at(draft(), $event))"></app-schedule-best-times>
-                            }
-                        </div>
-                    }
+                    <app-schedule-recommended [networks]="selectionNetworks()" [value]="draft()" [now]="now()" (valueChange)="draft.set($event)"></app-schedule-recommended>
                     @if (skippedX()) { <p class="caption">{{ skippedX()!.name }} already has its date and is skipped</p> }
                 </div>
 
@@ -91,7 +78,7 @@ import dayjs from 'dayjs';
                                             <app-schedule-date [value]="t" [past]="t < now()" [duplicate]="dup(list, i)" (valueChange)="set(p.id, i, $event)" (remove)="remove(p.id, i)">
                                                 <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="editing.set(null)">Done</ap-button>
                                             </app-schedule-date>
-                                            <app-schedule-best-times [network]="p.network" [day]="t" [selected]="hhmm(t)" [now]="now()" (pick)="set(p.id, i, at(t, $event))"></app-schedule-best-times>
+                                            <app-schedule-recommended [networks]="[p.network]" [value]="t" [now]="now()" (valueChange)="set(p.id, i, $event)"></app-schedule-recommended>
                                         </div>
                                     }
                                 }
@@ -109,14 +96,10 @@ import dayjs from 'dayjs';
         <ap-modal [closable]="true" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"></ap-modal>
     `,
     styles: [`
-        .titles { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
-        .title { margin: 0; font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
-        .message { margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
         .body { display: flex; flex-direction: column; width: 800px; max-height: calc(100vh - 260px); overflow-y: auto; }
         .bulk { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); background: var(--ref-color-grey-05); border-bottom: 1px solid var(--ref-color-grey-20); }
         .bulk-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); }
         .count { min-width: 88px; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
-        .recommended { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
         .issues { padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border-bottom: 1px solid var(--ref-color-grey-20); }
         .caption { margin: 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
         .group-head { display: flex; align-items: center; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); border-bottom: 1px solid var(--ref-color-grey-20); background: var(--ref-color-grey-05); }

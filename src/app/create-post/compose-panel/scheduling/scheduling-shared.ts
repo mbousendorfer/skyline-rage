@@ -7,7 +7,7 @@ import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { ScheduleBestTimesComponent, ScheduleDateComponent, ScheduleFooterComponent, ScheduleIssuesComponent, ScheduleProfileComponent, ScheduleToolbarComponent } from './schedule-fields';
+import { ScheduleDateComponent, ScheduleFooterComponent, ScheduleIssuesComponent, ScheduleProfileComponent, ScheduleToolbarComponent, ScheduleHeaderComponent, ScheduleRecommendedComponent } from './schedule-fields';
 import {
     applyBlocker, cityOf, defaultSlot, deriveShared, hhmm, isDuplicate, isFull, issuesOf, ScheduleDates, SchedulingData, sharedFor, sortDates, TWITTER_ONE_DATE, zoneOf, at,
 } from './scheduling-rules';
@@ -23,14 +23,9 @@ const nextDate = (list: number[]) => {
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-scheduling-shared',
     imports: [ModalComponent, AvatarGroupComponent, ButtonComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, TooltipDirective, SymbolComponent,
-        ScheduleProfileComponent, ScheduleDateComponent, ScheduleBestTimesComponent, ScheduleIssuesComponent, ScheduleFooterComponent, ScheduleToolbarComponent],
+        ScheduleProfileComponent, ScheduleDateComponent, ScheduleIssuesComponent, ScheduleFooterComponent, ScheduleToolbarComponent, ScheduleHeaderComponent, ScheduleRecommendedComponent],
     template: `
-        <ng-template #headerTemplate>
-            <div class="titles">
-                <h2 class="title">Select date &amp; time</h2>
-                <p class="message">Choose when to publish this content on each of the selected profiles</p>
-            </div>
-        </ng-template>
+        <ng-template #headerTemplate><app-schedule-header></app-schedule-header></ng-template>
 
         <ng-template #mainTemplate>
             <div class="body">
@@ -52,12 +47,7 @@ const nextDate = (list: number[]) => {
                         <div class="date" (focusin)="active.set('shared:' + i)">
                             <app-schedule-date [value]="t" [past]="t < now()" [duplicate]="dup(shared(), i)" (valueChange)="setShared(i, $event)" (remove)="removeShared(i)"></app-schedule-date>
                             @if (active() === 'shared:' + i || shared().length === 1) {
-                                <div class="recommended" role="group" aria-label="Recommended times">
-                                    <span class="caption">Recommended times</span>
-                                    @for (n of followerNetworks(); track n) {
-                                        <app-schedule-best-times [network]="n" [day]="t" [selected]="hhmm(t)" [showNetwork]="followerNetworks().length > 1" [now]="now()" (pick)="setShared(i, at(t, $event))"></app-schedule-best-times>
-                                    }
-                                </div>
+                                <app-schedule-recommended [networks]="followerNetworks()" [value]="t" [now]="now()" (valueChange)="setShared(i, $event)"></app-schedule-recommended>
                             }
                         </div>
                     }
@@ -90,10 +80,7 @@ const nextDate = (list: number[]) => {
                                 <div class="date indent" (focusin)="active.set(p.id + ':' + i)">
                                     <app-schedule-date [value]="t" [past]="t < now()" [duplicate]="dup(list, i)" (valueChange)="setCustom(p.id, i, $event)" (remove)="removeCustom(p.id, i)"></app-schedule-date>
                                     @if (active() === p.id + ':' + i) {
-                                        <div class="recommended" role="group" aria-label="Recommended times">
-                                            <span class="caption">Recommended times</span>
-                                            <app-schedule-best-times [network]="p.network" [day]="t" [selected]="hhmm(t)" [now]="now()" (pick)="setCustom(p.id, i, at(t, $event))"></app-schedule-best-times>
-                                        </div>
+                                        <app-schedule-recommended [networks]="[p.network]" [value]="t" [now]="now()" (valueChange)="setCustom(p.id, i, $event)"></app-schedule-recommended>
                                     }
                                 </div>
                             }
@@ -119,9 +106,6 @@ const nextDate = (list: number[]) => {
         <ap-modal [closable]="true" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"></ap-modal>
     `,
     styles: [`
-        .titles { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
-        .title { margin: 0; font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
-        .message { margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
         .body { display: flex; flex-direction: column; width: 640px; max-height: calc(100vh - 260px); overflow-y: auto; }
         .issues { padding: var(--ref-spacing-xs) var(--ref-spacing-sm); background: var(--ref-color-grey-05); border-bottom: 1px solid var(--ref-color-grey-20); }
         section { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-xs) var(--ref-spacing-sm) var(--ref-spacing-sm); }
@@ -132,7 +116,6 @@ const nextDate = (list: number[]) => {
         .section-title { margin: 0; font-size: var(--sys-text-style-h4-size); font-weight: var(--sys-text-style-h4-weight); line-height: var(--sys-text-style-h4-line-height); color: var(--sys-text-color-default); }
         .caption { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
         .date { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
-        .recommended { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
         .note { display: flex; align-items: center; gap: var(--ref-spacing-xxs); margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
         .empty { margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
         .hug { align-self: flex-start; }
@@ -183,10 +166,10 @@ export class SchedulingSharedComponent {
     issues = computed(() => issuesOf(this.dates(), this.now()));
 
     setShared(i: number, t: number): void { this.touch(); this.shared.update(l => sortDates(l.map((x, j) => (j === i ? t : x)))); }
-    removeShared(i: number): void { this.touch(); this.shared.update(l => l.filter((_, j) => j !== i)); }
+    removeShared(i: number): void { this.touch(); this.setSharedList(this.shared().filter((_, j) => j !== i)); }
     addShared(): void {
         this.touch();
-        this.shared.update(l => sortDates([...l, nextDate(l)]));
+        this.setSharedList(sortDates([...this.shared(), nextDate(this.shared())]));
         this.active.set('shared:' + (this.shared().length - 1));
     }
 
@@ -221,6 +204,18 @@ export class SchedulingSharedComponent {
     apply(): void {
         this.now.set(Date.now());
         if (!this.blocker()) this.ref.close(this.dates());
+    }
+
+    /** Adding or removing a shared date never re-dates a following X (prod skips a dated X): it keeps its date as an
+     * exception. Editing a shared date still moves X with everyone, as editing its own date would. */
+    private setSharedList(next: number[]): void {
+        for (const p of this.followers()) {
+            const before = sharedFor(p, this.shared());
+            if (p.network !== 'twitter' || !before.length || before.join() === sharedFor(p, next).join()) continue;
+            this.customDates.update(all => ({ ...all, [p.id]: before }));
+            this.custom.update(l => [...l, p.id]);
+        }
+        this.shared.set(next);
     }
 
     private updateCustom(id: string, fn: (l: number[]) => number[]): void {

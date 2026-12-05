@@ -8,7 +8,7 @@ import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { Profile } from '../../compose-state';
-import { ScheduleBestTimesComponent, ScheduleDateComponent, ScheduleFooterComponent, ScheduleIssuesComponent, ScheduleProfileComponent, ScheduleToolbarComponent } from './schedule-fields';
+import { ScheduleDateComponent, ScheduleFooterComponent, ScheduleIssuesComponent, ScheduleProfileComponent, ScheduleToolbarComponent, ScheduleHeaderComponent, ScheduleRecommendedComponent } from './schedule-fields';
 import {
     applyBlocker, at, cityOf, defaultSlot, deriveSlots, flattenSlots, formatDay, formatTime, hhmm, issuesOf, ScheduleDates, SchedulingData, Slot, TWITTER_ONE_DATE, zoneOf,
 } from './scheduling-rules';
@@ -21,14 +21,9 @@ let nextKey = 0;
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-scheduling-slots',
     imports: [ModalComponent, AvatarGroupComponent, ButtonComponent, CheckboxComponent, TooltipDirective, SymbolComponent,
-        ScheduleProfileComponent, ScheduleDateComponent, ScheduleBestTimesComponent, ScheduleIssuesComponent, ScheduleFooterComponent, ScheduleToolbarComponent],
+        ScheduleProfileComponent, ScheduleDateComponent, ScheduleIssuesComponent, ScheduleFooterComponent, ScheduleToolbarComponent, ScheduleHeaderComponent, ScheduleRecommendedComponent],
     template: `
-        <ng-template #headerTemplate>
-            <div class="titles">
-                <h2 class="title">Select date &amp; time</h2>
-                <p class="message">Choose when to publish this content on each of the selected profiles</p>
-            </div>
-        </ng-template>
+        <ng-template #headerTemplate><app-schedule-header></app-schedule-header></ng-template>
 
         <ng-template #mainTemplate>
             <div class="body">
@@ -53,14 +48,7 @@ let nextKey = 0;
                             @if (isOpen) {
                                 <div class="slot-body">
                                     <app-schedule-date [value]="s.t" [past]="past" [duplicate]="dup" (valueChange)="setTime(s.key, $event)" (remove)="remove(s.key)"></app-schedule-date>
-                                    @if (networksOf(s).length) {
-                                        <div class="recommended" role="group" aria-label="Recommended times">
-                                            <span class="caption">Recommended times</span>
-                                            @for (n of networksOf(s); track n) {
-                                                <app-schedule-best-times [network]="n" [day]="s.t" [selected]="hhmm(s.t)" [showNetwork]="networksOf(s).length > 1" [now]="now()" (pick)="setTime(s.key, at(s.t, $event))"></app-schedule-best-times>
-                                            }
-                                        </div>
-                                    }
+                                    <app-schedule-recommended [networks]="networksOf(s)" [value]="s.t" [now]="now()" (valueChange)="setTime(s.key, $event)"></app-schedule-recommended>
                                     @if (data.profiles.length > 1) {
                                     <div class="who" role="group" [attr.aria-label]="'Profiles publishing on ' + day(s.t)">
                                         <ap-checkbox class="all" [name]="'all-' + s.key" [checked]="s.profileIds.length === selectable(s).length" [indeterminate]="s.profileIds.length > 0 && s.profileIds.length < selectable(s).length" (change)="isBool($event) && toggleAll(s.key, $event)">All profiles</ap-checkbox>
@@ -99,9 +87,6 @@ let nextKey = 0;
         <ap-modal [closable]="true" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"></ap-modal>
     `,
     styles: [`
-        .titles { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
-        .title { margin: 0; font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
-        .message { margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
         .body { display: flex; flex-direction: column; width: 720px; max-height: calc(100vh - 260px); overflow-y: auto; }
         .issues { padding: var(--ref-spacing-xs) var(--ref-spacing-sm); background: var(--ref-color-grey-05); border-bottom: 1px solid var(--ref-color-grey-20); }
         .count { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
@@ -116,7 +101,6 @@ let nextKey = 0;
         .slot-title { margin-right: auto; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
         .slot-meta { font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-light); }
         .slot-body { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); padding: 0 var(--ref-spacing-sm) var(--ref-spacing-sm); }
-        .recommended { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
         .who { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); padding-top: var(--ref-spacing-xs); border-top: 1px solid var(--ref-color-grey-20); }
         .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ref-spacing-xs) var(--ref-spacing-sm); }
         .cell { min-width: 0; }
