@@ -28,14 +28,6 @@ ap-snackbars-thread .thread-container .item.info {
     border: 1px solid var(--ref-color-grey-20);
 }
 
-// Media detail panel (media-section): the CDK pane takes the room left by flexible dimensions,
-// so the panel can scroll inside it instead of covering the thumbnails it belongs to.
-.cdk-overlay-pane.media-panel-pane {
-    display: flex;
-    flex-direction: column;
-    max-height: 100%;
-}
-
 html,
 body {
     height: 100%;

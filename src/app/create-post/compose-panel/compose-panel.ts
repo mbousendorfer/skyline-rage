@@ -95,8 +95,6 @@ import { LabelsSelectComponent } from '../labels/labels-select';
         /* Prod rhythm: 16 under the title, 24 before Media, 16 between cards. */
         app-post-editor { display: block; margin-top: var(--ref-spacing-sm); }
         .block { display: block; margin-top: var(--ref-spacing-sm); }
-        /* The media tray sits right under the editor: part of the post, not a section of its own. */
-        app-media-section.block { margin-top: var(--ref-spacing-xxs); }
         /* Customized posts: one bordered group each, 16 apart. */
         .custom-block { display: block; margin-top: var(--ref-spacing-sm); }
     `],
