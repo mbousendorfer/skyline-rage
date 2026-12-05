@@ -12,37 +12,31 @@ import { ComposePanelComponent } from './compose-panel/compose-panel';
 import { PreviewPanelComponent } from './preview-panel/preview-panel';
 import { ComposeStateService } from './compose-state';
 import { ActivityService } from './activity/activity.service';
-import { ActivityTriggersComponent } from './activity/activity-triggers';
-import { ActivityPanelComponent } from './activity/activity-panel';
 import { ActivityTabsComponent } from './activity/activity-tabs';
-import { ActivityFeedComponent } from './activity/activity-feed';
-import { ActivityDemoBarComponent } from './activity/activity-demo-bar';
 import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling-modal';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-create-post',
-    imports: [ButtonComponent, IconButtonComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent, ActivityTriggersComponent, ActivityPanelComponent, ActivityTabsComponent, ActivityFeedComponent, ActivityDemoBarComponent],
+    imports: [ButtonComponent, IconButtonComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent, ActivityTabsComponent],
     template: `
         <div class="modal-container">
             <header class="modal-header">
-                <!-- Prod (publishing-composer-header): title, then history and conversation; close on the right. Minimize is out of scope. -->
+                <!-- Prod (publishing-composer-header): title, close on the right. History and conversation are tabs of the preview column (ACTIVITY.md). Minimize is out of scope. -->
                 <div class="header-left">
                 <h2 class="modal-title">Create post</h2>
-                <app-activity-triggers></app-activity-triggers>
                 </div>
                     <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="requestClose()"></ap-icon-button>
             </header>
 
             <div class="modal-body">
                 <app-profiles-panel></app-profiles-panel>
-                <app-compose-panel [style.display]="activity.direction() === 'b' && activity.view() === 'feed' ? 'none' : null"></app-compose-panel>
-                @if (activity.direction() === 'b' && activity.view() === 'feed') { <app-activity-feed></app-activity-feed> }
+                <app-compose-panel></app-compose-panel>
+                <!-- Comments and History are tabs above the preview; while one is open the preview is hidden, not destroyed. -->
                 <div class="preview-col">
-                    @if (activity.direction() === 'a') { <app-activity-tabs></app-activity-tabs> }
-                    <app-preview-panel [style.display]="activity.direction() === 'a' && activity.view() ? 'none' : null"></app-preview-panel>
+                    <app-activity-tabs></app-activity-tabs>
+                    <app-preview-panel [style.display]="activity.view() ? 'none' : null"></app-preview-panel>
                 </div>
-                @if (activity.direction() === 'current' && activity.view()) { <app-activity-panel></app-activity-panel> }
             </div>
 
             <!-- Prod's composer toolbar (publishing-composer › composer-toolbar), creation mode: everything on the right. -->
@@ -93,7 +87,6 @@ import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from '
             </footer>
 
             <ap-snackbars-thread></ap-snackbars-thread>
-            <app-activity-demo-bar></app-activity-demo-bar>
         </div>
     `,
     styles: [`

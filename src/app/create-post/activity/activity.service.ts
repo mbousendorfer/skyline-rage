@@ -11,12 +11,10 @@ export interface CommentMessage {
     replyToId?: number; attachments: Attachment[];
 }
 
-/** Phase 1 demo: which direction is shown, and which post. Phase 2 keeps one direction and drops these. */
-export type Direction = 'current' | 'a' | 'b' | 'c';
+/** Which mock post is shown (URL ?post=, no UI): new, saved without comments, with team comments, with a client reply. */
 export type PostState = 'new' | 'quiet' | 'active' | 'client';
-/** A and the current panel open one view; B opens the merged feed. C has no layer. */
-export type ActivityView = 'comments' | 'history' | 'feed';
-export type FeedFilter = 'all' | 'comments' | 'history';
+/** The preview column's open tab besides Preview. */
+export type ActivityView = 'comments' | 'history';
 
 const DAY = 24 * 60;
 
@@ -69,12 +67,6 @@ export function byDay<T extends { minutesAgo: number }>(items: T[]): { day: stri
     return groups;
 }
 
-/** relativeTime for the middle of a sentence: "2 min ago", "yesterday at 3:20 PM". */
-export function relativeTimeInline(minutesAgo: number): string {
-    const t = relativeTime(minutesAgo);
-    return t.charAt(0).toLowerCase() + t.slice(1);
-}
-
 export function formatBytes(bytes: number): string {
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
@@ -86,10 +78,8 @@ export function formatBytes(bytes: number): string {
 export class ActivityService {
     private params = new URLSearchParams(location.search);
 
-    direction = signal<Direction>(pick(this.params.get('dir'), ['current', 'a', 'b', 'c'], 'current'));
     postState = signal<PostState>(pick(this.params.get('post'), ['new', 'quiet', 'active', 'client'], 'active'));
-    view = signal<ActivityView | null>(pick(this.params.get('view'), ['comments', 'history', 'feed'], null));
-    feedFilter = signal<FeedFilter>(pick(this.params.get('filter'), ['all', 'comments', 'history'], 'all'));
+    view = signal<ActivityView | null>(pick(this.params.get('view'), ['comments', 'history'], null));
 
     isNew = computed(() => this.postState() === 'new');
 
@@ -111,15 +101,6 @@ export class ActivityService {
         }
     });
 
-    lastMessage = computed(() => this.messages().at(-1));
-    lastChange = computed(() => this.history()[0]);
-
-    /** "3 comments": a count is always named. */
-    commentCount = computed(() => {
-        const n = this.messages().length;
-        return n === 0 ? 'No comments' : n === 1 ? '1 comment' : `${n} comments`;
-    });
-
     messageById(id: number | undefined): CommentMessage | undefined {
         return id === undefined ? undefined : this.messages().find(m => m.id === id);
     }
@@ -138,20 +119,13 @@ export class ActivityService {
     }
 
     // ── Open view, Escape, focus return ──────────────────────────────────────
-    /** What gets focus back on close: a selector (DS buttons re-render, and some drop focus on click), else the focused element. */
-    private trigger: string | HTMLElement | null = null;
-    /** C: the header button that jumped to the comments block, so Escape can go back to it. */
-    inlineTrigger: HTMLElement | null = null;
+    /** The tab that opened the view, focused again on close. */
+    private trigger: HTMLElement | null = null;
 
-    open(view: ActivityView, triggerSelector?: string): void {
-        this.trigger = triggerSelector ?? (document.activeElement as HTMLElement | null);
+    open(view: ActivityView): void {
+        this.trigger = document.activeElement as HTMLElement | null;
         this.view.set(view);
         this.syncUrl();
-    }
-
-    toggle(view: ActivityView, triggerSelector?: string): void {
-        if (this.view() === view) this.close();
-        else this.open(view, triggerSelector);
     }
 
     /** Closes the open view and gives focus back to what opened it. */
@@ -161,27 +135,25 @@ export class ActivityService {
         this.syncUrl();
         const trigger = this.trigger;
         this.trigger = null;
-        setTimeout(() => (typeof trigger === 'string' ? document.querySelector<HTMLElement>(trigger) : trigger?.isConnected ? trigger : null)?.focus());
+        setTimeout(() => (trigger?.isConnected ? trigger : null)?.focus());
     }
 
     /**
      * Escape closes the view only when it is the innermost layer (no dialog or popover backdrop open) and focus is in
-     * the view, on its trigger, or nowhere: Escape in the post editor must not close the comments.
+     * the tabs or the view, or nowhere: Escape in the post editor must not close the comments.
      */
     static escapeIsOurs(event: Event, view: HTMLElement): boolean {
         if (event.defaultPrevented || document.querySelector('.cdk-overlay-backdrop')) return false;
         const focused = document.activeElement;
-        return !focused || focused === document.body || view.contains(focused) || !!focused.closest('app-activity-triggers');
+        return !focused || focused === document.body || view.contains(focused);
     }
 
-    /** Demo state survives a reload, and each scenario has a URL for the captures. */
+    /** The open tab survives a reload, and each scenario has a URL for the captures. */
     syncUrl(): void {
         const p = new URLSearchParams(location.search);
         const set = (k: string, v: string | null, dflt: string | null) => (v === dflt ? p.delete(k) : p.set(k, v!));
-        set('dir', this.direction(), 'current');
         set('post', this.postState(), 'active');
         set('view', this.view(), null);
-        set('filter', this.feedFilter(), 'all');
         const q = p.toString();
         history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
     }

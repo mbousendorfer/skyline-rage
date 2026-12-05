@@ -4,7 +4,7 @@ import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { SegmentedControlComponent } from '@agorapulse/ui-components/segmented-control';
 import { TagComponent } from '@agorapulse/ui-components/tag';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, untracked, viewChild } from '@angular/core';
 import { EmojiPickerComponent } from '../compose-panel/emoji-picker';
 import { insertAtCaret } from '../compose-panel/insert-at-caret';
 import { ActivityService, formatBytes } from './activity.service';
@@ -34,7 +34,7 @@ import { ActivityService, formatBytes } from './activity.service';
             <span class="audience-note" aria-live="polite">{{ activity.audience() === 'internal' ? 'Visible to your team only' : 'Visible to your team and shared calendar viewers' }}</span>
         </div>
         <div class="ap-textarea-field field">
-            <textarea #area [rows]="rows()" placeholder="Write a reply here..." aria-label="Comment"
+            <textarea #area rows="3" placeholder="Write a reply here..." aria-label="Comment"
                 [value]="activity.draft()" (input)="activity.draft.set(area.value)"></textarea>
         </div>
         @if (activity.pendingAttachments().length) {
@@ -79,7 +79,6 @@ import { ActivityService, formatBytes } from './activity.service';
 })
 export class CommentComposerComponent {
     activity = inject(ActivityService);
-    rows = input(3);
     private area = viewChild.required<ElementRef<HTMLTextAreaElement>>('area');
 
     constructor() {
