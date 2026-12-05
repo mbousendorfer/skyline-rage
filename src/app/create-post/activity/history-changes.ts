@@ -1,7 +1,7 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
 import { HistoryChange } from './history-events';
 
 /**
@@ -13,7 +13,7 @@ import { HistoryChange } from './history-events';
     selector: 'app-history-changes',
     imports: [ButtonComponent, SymbolComponent],
     template: `
-        <ap-button class="toggle" [config]="{ style: 'ghost', color: 'blue' }" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+        <ap-button class="toggle" [config]="{ style: 'ghost', color: 'blue' }" (click)="open.set(!open())">
             {{ open() ? 'Hide changes' : summary() }}
             <ap-symbol size="xs" [symbolId]="open() ? 'chevron-up' : 'chevron-down'"></ap-symbol>
         </ap-button>
@@ -57,4 +57,10 @@ export class HistoryChangesComponent {
     open = signal(false);
     /** "Show changes: Text, Media" — the parts are named before opening. */
     summary = computed(() => `Show changes: ${this.changes().map(c => c.part).join(', ')}`);
+
+    constructor() {
+        // ap-button has no aria-expanded input and sets its own on the inner <button>: keep that one in step.
+        const host = inject(ElementRef<HTMLElement>);
+        effect(() => host.nativeElement.querySelector('.toggle button')?.setAttribute('aria-expanded', String(this.open())));
+    }
 }
