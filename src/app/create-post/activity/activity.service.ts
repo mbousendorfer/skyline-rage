@@ -1,9 +1,9 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { Injectable, computed, signal } from '@angular/core';
+import { HISTORY_EVENTS, HistoryEvent } from './history-events';
 
 export type Audience = 'internal' | 'external';
 export interface Attachment { name: string; size: string }
-export interface HistoryEntry { id: number; author: string; action: string; minutesAgo: number; diff?: string }
 export interface CommentMessage {
     id: number; author: string; minutesAgo: number; audience: Audience; text: string;
     /** Set for people who comment from a shared calendar (prod: "External (Shared Calendar)"). */
@@ -17,14 +17,6 @@ export type PostState = 'new' | 'quiet' | 'active' | 'client';
 export type ActivityView = 'comments' | 'history';
 
 const DAY = 24 * 60;
-
-const HISTORY: HistoryEntry[] = [
-    { id: 1, author: 'Matt B.', minutesAgo: 2, action: 'Post text modified', diff: '"J\'aime beaucoup cette salle de bain"' },
-    { id: 2, author: 'Matt B.', minutesAgo: 8, action: 'Media added' },
-    { id: 3, author: 'Matt B.', minutesAgo: 12, action: 'Facebook customization added' },
-    { id: 4, author: 'Sarah W.', minutesAgo: DAY + 180, action: 'Draft saved' },
-    { id: 5, author: 'Sarah W.', minutesAgo: DAY + 200, action: 'Post created' },
-];
 
 const MESSAGES: CommentMessage[] = [
     { id: 1, author: 'Sarah W.', minutesAgo: DAY + 170, audience: 'internal', text: 'Can you double-check the caption for Instagram? The hashtags might need updating.', attachments: [] },
@@ -47,26 +39,6 @@ export function relativeTime(minutesAgo: number): string {
     return minutesAgo < 2 * DAY ? `Yesterday at ${time}` : `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${time}`;
 }
 
-/** Prod's day headers (publishing-history.day.*). */
-export function dayLabel(minutesAgo: number): string {
-    const now = new Date();
-    const minutesToday = now.getHours() * 60 + now.getMinutes();
-    if (minutesAgo <= minutesToday) return 'Today';
-    if (minutesAgo <= minutesToday + DAY) return 'Yesterday';
-    return new Date(Date.now() - minutesAgo * 60000).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-}
-
-/** Groups items (already sorted) under consecutive day headers. */
-export function byDay<T extends { minutesAgo: number }>(items: T[]): { day: string; items: T[] }[] {
-    const groups: { day: string; items: T[] }[] = [];
-    for (const item of items) {
-        const day = dayLabel(item.minutesAgo);
-        if (groups.at(-1)?.day === day) groups.at(-1)!.items.push(item);
-        else groups.push({ day, items: [item] });
-    }
-    return groups;
-}
-
 export function formatBytes(bytes: number): string {
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
@@ -84,11 +56,12 @@ export class ActivityService {
     isNew = computed(() => this.postState() === 'new');
 
     /** Newest first. */
-    history = computed<HistoryEntry[]>(() => {
+    history = computed<HistoryEvent[]>(() => {
         switch (this.postState()) {
             case 'new': return [];
-            case 'quiet': return HISTORY.slice(3);
-            default: return HISTORY;
+            // Saved, never commented on: created then edited.
+            case 'quiet': return HISTORY_EVENTS.filter(e => e.daysAgo === 3);
+            default: return HISTORY_EVENTS;
         }
     });
 
