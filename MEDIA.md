@@ -375,5 +375,5 @@ ligne, rempli = une rangée de vignettes) et **facile** (chaque geste à un clic
 
 - Blocage du CTA pendant l'upload : footer, compose-audit (inchangé).
 - Dépôt de fichiers sur toute la carte d'un profil personnalisé (aujourd'hui sa bande seulement).
-- `cropper` du lot 4 de `AUDIT.md` : vrai traitement d'image, miniature vidéo, PDF LinkedIn : hors périmètre.
+- Vrai traitement d'image (le recadrage reste non destructif), miniature vidéo, PDF LinkedIn : toujours hors périmètre.
 

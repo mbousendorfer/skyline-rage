@@ -123,7 +123,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                              [attr.aria-describedby]="helpId()"
                              [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id" [class.open]="panelId() === item.id"
                              [class.sev-error]="issue?.type === 'error'" [class.sev-warning]="issue?.type === 'warning'"
-                             (cdkDragStarted)="dragged = true"
+                             (cdkDragStarted)="dragged = true" (cdkDragEnded)="endDrag()"
                              (click)="onThumbClick($event, item)"
                              (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
                             <div class="drag-placeholder" *cdkDragPlaceholder></div>
@@ -586,8 +586,11 @@ export class MediaSectionComponent {
     panelItem = computed(() => this.list().find(m => m.id === this.panelId()) ?? null);
     private originEl = signal<HTMLElement | null>(null);
     panelOrigin = computed(() => this.originEl() ?? (this.host.nativeElement as HTMLElement));
-    /** CDK fires no click after a real drag, but a short drag can still end on a click: skip that one. */
+    /** A drag can end on a click (same mouseup): skip that one, then forget the drag. */
     dragged = false;
+    endDrag(): void {
+        setTimeout(() => (this.dragged = false));
+    }
 
     onThumbClick(e: MouseEvent, item: MediaItem): void {
         if (this.dragged) { this.dragged = false; return; }
