@@ -5,7 +5,8 @@ Deux directions sont jouables derrière un sélecteur de démo dans l'en-tête d
 « B · Movable frame »). **Rien n'est fusionné tant que Matthieu n'a pas choisi.**
 
 Pour les essayer : `npx ng serve --port 4260`, puis `http://localhost:4260/?demo=<scénario>&editor=a|b`.
-Scénarios : `one`, `five`, `portrait`, `locked`, `ai`, `ai2`, `ai3`, `video`, `unreadable`, `story`, `alt`.
+Scénarios : `one`, `five`, `portrait`, `locked`, `noprofile`, `ai`, `ai2`, `ai3`, `video`, `unreadable`, `story`,
+`storyall`, `igcarousel`, `alt`.
 Sans `?editor=`, le dernier choix du sélecteur est gardé (localStorage).
 
 ## 1. Cadrage (impeccable shape)
@@ -32,17 +33,29 @@ Sans `?editor=`, le dernier choix du sélecteur est gardé (localStorage).
 - X : onglets Crop / ALT dans une seule modale.
 - Later : pellicule des médias pour enchaîner les alt texts.
 
-**Mobbin (cette session)**
+**Mobbin (cette session, captures relues)**
 
 - **Recadrage**
-  - [Air](https://mobbin.com/screens/5e553caa-9572-4c56-a9c8-fe6ee43a15bf), [Klook](https://mobbin.com/screens/7245b2f1-030c-4855-b84d-6bb38b30d521) et [Canva](https://mobbin.com/screens/cb55cacc-1ec9-4b97-917b-d61c0849236c) partagent le même modèle : l'image en grand, les ratios en pastilles ou en liste, un curseur de zoom, une rotation.
+  - [Air](https://mobbin.com/screens/5e553caa-9572-4c56-a9c8-fe6ee43a15bf) : boîte à poignées posée sur l'image. Le
+    panneau de droite porte les presets (liste « Original »), la taille W × H avec un verrou, les ratios en segmenté
+    (Custom, 1:1, 4:3, 16:9), « Show guides » et « Apply crop ». « Flip and rotate » est dans une section à part ;
+    le zoom est en bas à gauche.
+  - [Klook](https://mobbin.com/screens/7245b2f1-030c-4855-b84d-6bb38b30d521) : modale « Edit Image », cadre au
+    ratio imposé, extérieur assombri, grille des tiers. Un aperçu à côté affiche le ratio et les pixels.
+  - [Canva](https://mobbin.com/screens/cb55cacc-1ec9-4b97-917b-d61c0849236c) : image au centre, curseur de zoom
+    en % dessous, outils (dont Crop) dans un panneau latéral.
   - Deux familles se dégagent :
-    - **cadre fixe, image qui bouge** (mobile, avatars, Instagram) ;
-    - **boîte mobile à poignées** (outils desktop, cropperjs, notre prod).
+    - **cadre fixe, image qui bouge** (Klook, Instagram) ;
+    - **boîte mobile à poignées** (Air, cropperjs, notre prod).
 - **Miniature vidéo**
-  - [Air](https://mobbin.com/screens/ae645f4a-4e9a-41a6-9de3-6298c6dd2cfd) propose image extraite ou upload.
-  - Instagram, pour la couverture d'un Reel ([1](https://mobbin.com/screens/fbdea489-9a1d-4564-831a-2e5ddbf8c1cd), [2](https://mobbin.com/screens/f1aa5678-86a8-4f31-9c60-6bfe14674ff7)), affiche une frise d'images de la vidéo, un cadre glissé dessus et « Add from camera roll ».
-  - Conclusion : on choisit dans la vidéo **ou** on importe. Les deux voies sont toujours visibles côte à côte.
+  - [Air](https://mobbin.com/screens/ae645f4a-4e9a-41a6-9de3-6298c6dd2cfd) : « Select a cover image » choisit la
+    couverture dans la bibliothèque (recherche, favoris) ; on n'extrait pas d'image de la vidéo.
+  - [Instagram](https://mobbin.com/screens/fbdea489-9a1d-4564-831a-2e5ddbf8c1cd) : « Edit cover » est posé
+    directement sur la vignette du Reel, dans l'écran de publication.
+  - À retenir :
+    - la couverture se règle depuis la vignette, sans détour ;
+    - choisir une image de la vidéo **et** importer une image sont deux voies distinctes ;
+    - la prod a les deux, et le proto les garde visibles côte à côte.
 - **Non vérifié** (de mémoire, pas de capture) : le recadrage de Figma et de Photos macOS (boîte à poignées et
   redressement). À ne pas citer comme source.
 
@@ -105,16 +118,41 @@ Les deux directions partagent tout, sauf le **modèle de recadrage** et la **mis
 
 ### Toutes les captures
 
-Les 11 scénarios × 2 directions × 2 tailles (1440×900 et 1280×720) sont dans
+Les scénarios × 2 directions × 2 tailles (1440×900 et 1280×720) sont dans
 [`docs/media-editor/`](docs/media-editor/), nommés `<scénario>-<a|b>-<taille>.jpg` :
 
-- `locked` : tags IG, recadrage verrouillé ;
+- `locked` : `cropLock`, tags IG, seul le recadrage est verrouillé ;
 - `ai`, `ai2`, `ai3` : les 3 notices IA ;
 - `unreadable` : vidéo illisible ;
-- `story` : miniature indisponible sur FB et IG Story.
+- `story` : miniature indisponible sur une partie des réseaux (FB et IG Story, LI et X restent) ;
+- `storyall` : indisponible partout (« Video thumbnails are not available for … », sélecteur verrouillé) ;
+- `igcarousel` : Instagram seul, hors Reel, donc pas d'upload perso ;
+- `noprofile` : `editLock`, aucun profil sélectionné, tout est verrouillé.
 
-Clavier : [`keyboard-a-presets.jpg`](docs/media-editor/keyboard-a-presets.jpg) (anneau de focus sur un ratio,
-appliqué par Entrée).
+Les deux textes prod coexistent :
+
+- `publishing-composer-video-thumbnail-menu-disabled` (« Video thumbnails are not available for {{service}} ») quand
+  aucun réseau ne l'accepte ;
+- `…thubmnail-picking-disabled.label` (« Thumbnail customization not available on these networks: {{services}} »)
+  quand une partie seulement ne l'accepte pas.
+
+Les captures `ai-*` et `video-*` sont prises à l'ouverture : les 16 images prédéfinies sont encore en génération
+(compteur « 1/5 »…). La génération complète, la capture d'une image et l'erreur d'upload au-delà de 8 Mo sont
+vérifiées dans le navigateur :
+
+- [`video-b-frames-done.jpg`](docs/media-editor/video-b-frames-done.jpg) ;
+- [`video-a-picked-toolarge.jpg`](docs/media-editor/video-a-picked-toolarge.jpg) : image prise à 00:00:07 et fichier
+  de 9 Mo refusé.
+
+Après Save, la miniature, la rotation et le flip apparaissent dans la vignette du composer et dans les aperçus.
+
+Clavier, captures du navigateur intégré (réduites à 800 px) :
+
+- A : [`keyboard-a-presets.jpg`](docs/media-editor/keyboard-a-presets.jpg), un ratio appliqué par Entrée ;
+- B : [`keyboard-b-cropbox.jpg`](docs/media-editor/keyboard-b-cropbox.jpg), boîte de recadrage déplacée et
+  réduite au clavier, après un changement de média par flèche dans la pellicule verticale.
+
+À l'ouverture, le focus va sur la zone de recadrage, ou sur l'alt text avec `focusAlt`.
 
 ## 5. Compromis
 
