@@ -16,7 +16,8 @@ import { ProfilesPanelComponent } from './profiles-panel/profiles-panel';
 import { ComposePanelComponent } from './compose-panel/compose-panel';
 import { PreviewPanelComponent } from './preview-panel/preview-panel';
 import { ComposeStateService } from './compose-state';
-import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling-modal';
+import { SchedulingListComponent } from './compose-panel/scheduling/scheduling-list';
+import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling/scheduling-rules';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -425,7 +426,7 @@ export class CreatePostComponent {
         ModalComponent.openDialog(
             this.dialog,
             { matDialogConfig: { data: { profiles: this.state.selectedProfiles(), dates: this.state.scheduleDates() } } },
-            SchedulingModalComponent,
+            SchedulingListComponent,
         ).afterClosed().subscribe((result?: ScheduleDates) => {
             if (result) this.state.scheduleDates.update(all => ({ ...all, ...result }));
         });
