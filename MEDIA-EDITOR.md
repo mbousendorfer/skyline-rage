@@ -1,13 +1,13 @@
-# Éditeur de média : refonte (phase 1, deux directions)
+# Éditeur de média : refonte
 
-Phase 1 de la refonte de la modale « Edit media » : recadrage d'image et miniature vidéo dans la même modale.
-Deux directions sont jouables derrière un sélecteur de démo dans l'en-tête de la modale (« A · Fixed frame » /
-« B · Movable frame »). **Rien n'est fusionné tant que Matthieu n'a pas choisi.**
+Refonte de la modale « Edit media » : recadrage d'image et miniature vidéo dans la même modale.
+La phase 1 a joué deux directions ; Matthieu a choisi **A · cadre fixe, rail à droite**. La phase 2 retire B et le
+sélecteur, refait le choix du ratio et passe le tout en polish et en audit. Rien n'est fusionné ni déployé sans son
+accord.
 
-Pour les essayer : `npx ng serve --port 4260`, puis `http://localhost:4260/?demo=<scénario>&editor=a|b`.
+Pour l'essayer : `npx ng serve --port 4260`, puis `http://localhost:4260/?demo=<scénario>`.
 Scénarios : `one`, `five`, `portrait`, `locked`, `noprofile`, `ai`, `ai2`, `ai3`, `video`, `unreadable`, `story`,
 `storyall`, `igcarousel`, `alt`.
-Sans `?editor=`, le dernier choix du sélecteur est gardé (localStorage).
 
 ## 1. Cadrage (impeccable shape)
 
@@ -72,18 +72,7 @@ Sans `?editor=`, le dernier choix du sélecteur est gardé (localStorage).
 | Miniature vidéo | Jusqu'à 20 images (une par seconde sous 20 s), première image présélectionnée. Upload 8 Mo max, jpg/jpeg/png/bmp. |
 | Où la miniature n'est pas disponible | FB et IG **Story** (`isThumbnailPickAvailable`) ; X et LI sont disponibles. Upload perso sur un post IG seul : Reel uniquement (`checkCustomThumbnailPickingEnabled`). |
 
-## 4. Les deux directions
-
-Les deux directions partagent tout, sauf le **modèle de recadrage** et la **mise en page**. Les composants partagés :
-
-- le moteur de géométrie (`media-rules`) ;
-- la barre d'outils ;
-- la pellicule ;
-- l'alt text ;
-- le sélecteur de miniature ;
-- les presets, en deux dispositions d'un même composant.
-
-### A · Cadre fixe, rail à droite
+## 4. La direction retenue : cadre fixe, rail à droite
 
 - **Modèle.** Le cadre reste centré au ratio publié ; l'image glisse et zoome dessous. Ce que le recadrage coupe
   reste visible, assombri autour du cadre. La grille des tiers apparaît pendant le geste.
@@ -91,93 +80,74 @@ Les deux directions partagent tout, sauf le **modèle de recadrage** et la **mis
   - À gauche : la scène, la barre d'outils, puis la pellicule.
   - À droite, un rail de 320 px avec, dans l'ordre :
     - les notices ;
-    - « Crop ratio » groupé par réseau, avec les libellés prod ;
-    - la règle réseau en direct ;
+    - « Crop ratio » ;
+    - la règle réseau en direct, un message par ligne, ses réseaux groupés ;
     - l'alt text.
-  - Recadrage et alt text sont visibles ensemble.
 - **Vidéo.** Lecteur à gauche ; à droite la miniature actuelle, « Upload your own » et les images prédéfinies.
 
-| Image (5 médias) | Portrait en 1.91:1 | Vidéo |
+### Le choix du ratio
+
+Une liste compacte en deux colonnes, réseau par réseau, avec les libellés prod.
+
+- Chaque pastille dessine la forme du ratio (18 px de grand côté), puis le libellé et le ratio sur une seule ligne,
+  sans troncature dans le rail de 320 px.
+- « Original » vient en tête, en pleine largeur. Il suit un quart de tour : un 4:5 tourné devient 5:4.
+- Un réseau à un seul preset (LinkedIn, X) se range à côté du suivant : la liste tient en 332 px de haut.
+- Un ratio partagé est une seule valeur : choisir « Facebook Post » sélectionne aussi « Instagram Landscape » et
+  « LinkedIn Post » (1.91:1).
+- Verrouillé (tags, aucun profil) : pastilles grises, sans bleu. Le ratio en cours garde une forme plus foncée.
+- Clavier : un seul arrêt de tabulation, flèches, Origine, Fin, Entrée ou Espace pour appliquer.
+
+### Avant / après
+
+| | Avant (proto, avant la refonte) | Après |
 |---|---|---|
-| ![](docs/media-editor/five-a-1440x900.jpg) | ![](docs/media-editor/portrait-a-1440x900.jpg) | ![](docs/media-editor/video-a-1440x900.jpg) |
+| Recadrage | ![](docs/media/m4-editor-crop.jpg) | ![](docs/media-editor/five-1440x900.jpg) |
+| Alt text | ![](docs/media/m4-editor-alt.jpg) | ![](docs/media-editor/alt-1440x900.jpg) |
 
-### B · Cadre mobile, onglets
-
-- **Modèle.** Le modèle prod (cropperjs) : l'image entière reste en place, le cadre est une boîte. On la déplace en
-  la glissant et on la redimensionne par ses 4 coins (zone de 28 px, ratio verrouillé, coin opposé fixe).
-- **Mise en page.**
-  - Pellicule verticale à gauche.
-  - Onglets DS « Crop » et « Alternative text ».
-  - Sous l'image : une rangée de ratios distincts, chacun suivi de l'icône des réseaux qui l'utilisent. Le libellé
-    complet est dans l'infobulle et le nom accessible.
-- **Vidéo.** Un seul onglet « Thumbnail » : lecteur en haut, miniature et images prédéfinies dessous.
-
-| Image (5 médias) | Alt text | Vidéo |
+| Portrait en 1.91:1 (ratio partagé) | Verrouillé (tags) | Vidéo |
 |---|---|---|
-| ![](docs/media-editor/five-b-1440x900.jpg) | ![](docs/media-editor/alt-b-1440x900.jpg) | ![](docs/media-editor/video-b-1440x900.jpg) |
+| ![](docs/media-editor/portrait-1440x900.jpg) | ![](docs/media-editor/locked-1440x900.jpg) | ![](docs/media-editor/video-1440x900.jpg) |
 
 ### Toutes les captures
 
-Les scénarios × 2 directions × 2 tailles (1440×900 et 1280×720) sont dans
-[`docs/media-editor/`](docs/media-editor/), nommés `<scénario>-<a|b>-<taille>.jpg` :
+Dans [`docs/media-editor/`](docs/media-editor/), nommées `<scénario>-<taille>.jpg` (1440×900 ; `five`, `alt` et
+`video` aussi en 1280×720) :
 
 - `locked` : `cropLock`, tags IG, seul le recadrage est verrouillé ;
-- `ai`, `ai2`, `ai3` : les 3 notices IA ;
+- `noprofile` : `editLock`, aucun profil sélectionné, tout est verrouillé ;
 - `unreadable` : vidéo illisible ;
-- `story` : miniature indisponible sur une partie des réseaux (FB et IG Story, LI et X restent) ;
-- `storyall` : indisponible partout (« Video thumbnails are not available for … », sélecteur verrouillé) ;
-- `igcarousel` : Instagram seul, hors Reel, donc pas d'upload perso ;
-- `noprofile` : `editLock`, aucun profil sélectionné, tout est verrouillé.
+- `storyall` : miniature indisponible partout (« Video thumbnails are not available for … ») ;
+- `igcarousel` : Instagram seul, hors Reel, donc pas d'upload perso.
 
-Les deux textes prod coexistent :
+Les captures vidéo sont prises à l'ouverture : les images prédéfinies sont encore en génération. La génération
+complète, la prise d'une image et l'erreur d'upload au-delà de 8 Mo sont vérifiées dans le navigateur. Après Save,
+la miniature, la rotation et le flip apparaissent dans la vignette du composer et dans les aperçus.
 
-- `publishing-composer-video-thumbnail-menu-disabled` (« Video thumbnails are not available for {{service}} ») quand
-  aucun réseau ne l'accepte ;
-- `…thubmnail-picking-disabled.label` (« Thumbnail customization not available on these networks: {{services}} »)
-  quand une partie seulement ne l'accepte pas.
-
-Les captures `ai-*` et `video-*` sont prises à l'ouverture : les 16 images prédéfinies sont encore en génération
-(compteur « 1/5 »…). La génération complète, la capture d'une image et l'erreur d'upload au-delà de 8 Mo sont
-vérifiées dans le navigateur :
-
-- [`video-b-frames-done.jpg`](docs/media-editor/video-b-frames-done.jpg) ;
-- [`video-a-picked-toolarge.jpg`](docs/media-editor/video-a-picked-toolarge.jpg) : image prise à 00:00:07 et fichier
-  de 9 Mo refusé.
-
-Après Save, la miniature, la rotation et le flip apparaissent dans la vignette du composer et dans les aperçus.
-
-Clavier, captures du navigateur intégré (réduites à 800 px) :
-
-- A : [`keyboard-a-presets.jpg`](docs/media-editor/keyboard-a-presets.jpg), un ratio appliqué par Entrée ;
-- B : [`keyboard-b-cropbox.jpg`](docs/media-editor/keyboard-b-cropbox.jpg), boîte de recadrage déplacée et
-  réduite au clavier, après un changement de média par flèche dans la pellicule verticale.
-
-À l'ouverture, le focus va sur la zone de recadrage, ou sur l'alt text avec `focusAlt`.
-
-## 5. Compromis
-
-| | A · Cadre fixe | B · Cadre mobile |
-|---|---|---|
-| Ce qu'on voit | Le résultat exact, en grand, au centre. Le contexte est assombri autour. | L'image entière ; le cadre est un objet posé dessus. |
-| Geste | Un seul geste (glisser l'image), plus le zoom. Rien à attraper. | Deux gestes (glisser la boîte, tirer un coin). C'est familier aux habitués de la prod. |
-| Zoom | Le zoom agrandit l'image sous le cadre : intuitif. | Le zoom rétrécit la boîte : correct, mais moins parlant. |
-| Petites images / gros recadrage | Le cadre reste grand ; l'image peut sembler floue à ×4. | Le cadre devient petit, mais l'image reste nette. |
-| Presets | Groupés par réseau avec les libellés prod (« Instagram Story »). On sait pour qui on recadre. Plus long : le rail défile à 720 px de haut. | Ratios uniques + icônes : compact, une seule rangée. Les libellés prod ne sont que dans l'infobulle. |
-| Alt text | Visible en même temps que le recadrage (rail). En dessous de la ligne de flottaison à 1280×720 ou avec une seule image. | Onglet dédié, grande image à côté du champ : meilleur pour écrire. Un clic de plus. |
-| Navigation entre médias | Pellicule horizontale sous la scène. | Pellicule verticale : tient 10 médias sans défiler à 900 px. |
-| Écart avec la prod | Nouveau modèle à apprendre (rupture). | Même modèle que la prod : migration sans surprise. |
-
-Communs aux deux :
+### Communs
 
 - **Clavier**
   - Flèches pour déplacer le recadrage (Maj = pas de 10 %), `+` et `−` pour zoomer.
   - Presets et pellicule en roving tabindex (flèches, Origine, Fin).
   - PageUp / PageDown changent de média depuis n'importe où.
   - Échap annule et rend le focus à la vignette d'origine.
+  - À l'ouverture, le focus va sur la zone de recadrage, ou sur l'alt text avec `focusAlt`.
 - **États** : chargement, erreur d'image et vidéo illisible (lecteur remplacé par un état, prise d'image désactivée
   avec l'infobulle prod, upload conservé).
-- **Mouvement** : transitions de 240 ms sous `prefers-reduced-motion: no-preference` seulement.
+- **Mouvement** : transitions sous `prefers-reduced-motion: no-preference` seulement.
 - **Brouillons** : rien n'est écrit avant Save. La règle réseau et la pellicule se recalculent sur le brouillon.
+
+## 5. Polish et audit
+
+- `impeccable detect` sur le serveur de dev : aucune alerte sur l'éditeur. Les alertes restantes viennent du DS
+  (bleu des liens et du bouton primaire, interligne du token body à 18/14), de l'aperçu Instagram derrière la modale
+  et des images de démo.
+- Corrigé pendant la passe :
+  - pastilles verrouillées qui restaient bleues ;
+  - règle réseau répétée par réseau (« Facebook: … · X: … · LinkedIn: … ») : un message, ses réseaux groupés ;
+  - ratio d'« Original » tourné affiché « 1.25:1 » au lieu de « 5:4 » ;
+  - focus perdu dans la pellicule au clavier, anneau de focus du cadre coupé, Échap sans effet (DS `disableClose`).
+- `tools/media-rules.check.ts` reste vert.
 
 ## 6. Exceptions au DS
 
@@ -186,8 +156,8 @@ Le DS ne livre ni cropper, ni curseur à une poignée, ni frise vidéo. Chaque p
 | Pièce | Pourquoi | Construction |
 |---|---|---|
 | Curseur de zoom | `ap-range-slider` est un min/max à deux poignées. | `input type="range"` natif stylé : piste grey-20, remplissage et pouce electric-blue-100. Nom accessible « Zoom », valeur « ×1.4 ». |
-| Pastilles de ratio | Pas de composant « choix visuel avec forme ». Les chips DS sont des filtres ou des tags, et le segmented control ne tient pas 10 options. | `button aria-pressed` : bordure grey-20, survol bordure bleue (règle maison des cartes), état actif bleu-05. La forme du ratio est pleine, pas un trait. |
-| Scènes de recadrage A et B, poignées | Pas de cropper DS. | Fond grey-150, cadre blanc, voile grey-150 à 72 %, poignées blanches de 12 px (zone de 28 px). |
+| Pastilles de ratio | Pas de composant « choix visuel avec forme ». Les chips DS sont des filtres ou des tags, et le segmented control ne tient pas 10 options. | `button aria-pressed` de 32 px : bordure grey-20, survol bordure bleue (règle maison des cartes), sélection bleu-05 et forme bleue. Forme pleine grey-40 au repos. |
+| Scène de recadrage | Pas de cropper DS. | Fond grey-150, cadre blanc, voile grey-150 à 72 %. |
 | Images prédéfinies (vidéo) | Pas de frise DS. | Listbox de boutons-vignettes, sélection par bordure bleue. |
 | Pellicule | Pas de composant pellicule. | Tablist de vignettes, `app-media-view` partagé avec le composer et les aperçus. |
 
@@ -200,7 +170,7 @@ Icônes vérifiées dans `completeIconSet` :
 
 Le flip horizontal utilise `symmetry-vertical` : c'est l'axe de symétrie qui est vertical.
 
-Pas d'élévation imbriquée : la modale DS est la seule surface élevée. Le rail, les onglets et la pellicule sont à plat.
+Pas d'élévation imbriquée : la modale DS est la seule surface élevée. Le rail et la pellicule sont à plat.
 
 ## 7. Questions ouvertes pour Matthieu
 
@@ -210,21 +180,6 @@ Pas d'élévation imbriquée : la modale DS est la seule surface élevée. Le ra
    filtrage ?
 3. **Zoom ×4** relatif à l'ajustement plutôt qu'aux pixels naturels (§3) : OK ?
 
-## 8. Recommandation
-
-**A · Cadre fixe**, avec deux emprunts à B.
-
-- **Pourquoi A.**
-  - Le geste est unique et on voit le résultat publié en grand : c'est ce que veut un CM qui recadre 4 images pour
-    4 réseaux.
-  - Les presets groupés par réseau, avec les libellés prod, disent *pour qui* on recadre. B perd cette lecture
-    derrière des icônes.
-  - Recadrage et alt text visibles ensemble évitent d'oublier l'alt text, ce que la règle réseau signale déjà.
-- **Emprunts à B pour la phase 2.**
-  1. Une pellicule qui tient 10 médias sans défiler.
-  2. Une vue alt text plus généreuse quand le rail manque de hauteur (≤ 720 px) : le rail passe en onglets
-     « Crop ratio » / « Alternative text » plutôt que de défiler.
-- **Risque.** A rompt avec le geste prod (boîte à coins). Si la continuité avec la prod prime, B est prête et
-  conforme.
-
-**J'attends ton choix (A, B, ou A avec les emprunts) avant la phase 2.**
+4. **Alt text sous la ligne de flottaison.** Avec une seule image (1440×900) ou à 1280×720, le rail défile pour
+   atteindre l'alt text. Piste issue de B : passer le rail en onglets « Crop ratio » / « Alternative text » quand la
+   hauteur manque. Pas construit sans ton accord.
