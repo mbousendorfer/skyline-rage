@@ -7,7 +7,7 @@ import { CommentThreadComponent } from './comment-thread';
 import { HistoryListComponent } from './history-list';
 
 /**
- * Direction A: the preview column gets prod's published-post tabs (Preview, Comments, History). No fourth column:
+ * Direction A: the preview column gets prod's published-post tabs (Preview, Conversation, History). No fourth column:
  * comments and history take the preview's place while the editor stays in view, so a remark can be acted on at once.
  * Nothing shows on a new post.
  */
@@ -20,12 +20,12 @@ import { HistoryListComponent } from './history-list';
         @if (!activity.isNew()) {
             <ap-tabs class="tabs" [selectedIndex]="index()" (tabChange)="select($event.index)">
                 <ap-tab label="Preview"></ap-tab>
-                <ap-tab label="Comments" [counter]="activity.messages().length || undefined"></ap-tab>
+                <ap-tab label="Conversation" [counter]="activity.messages().length || undefined"></ap-tab>
                 <ap-tab label="History"></ap-tab>
             </ap-tabs>
             @switch (activity.view()) {
                 @case ('comments') {
-                    <div class="view" role="tabpanel" aria-label="Comments">
+                    <div class="view" role="tabpanel" aria-label="Conversation">
                         <app-comment-thread class="scroll"></app-comment-thread>
                         <app-comment-composer class="composer"></app-comment-composer>
                     </div>
