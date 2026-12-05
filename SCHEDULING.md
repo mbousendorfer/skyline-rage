@@ -14,26 +14,24 @@ gauche du composer permet de choisir la variante (A, B, ou D pour mémoire) et u
 
 | Outil | Où vit l'édition d'une date |
 |---|---|
-| Semrush Social | Calendrier latéral fixe, la liste des créneaux à côté : le jour choisi pilote le formulaire. |
-| Front | Volet latéral qui remplace le contenu le temps d'éditer, puis revient. |
-| Eventbrite, Circle, 7shifts | Champs date + heure directement dans la ligne, une ligne par occurrence. |
-| Threads, Circle, Wix, YouTube | Popover ancré au champ : calendrier puis heure. |
-| Buffer, Reddit, Adobe Express | Une date unique dans un popover, pas de multi-profils. |
-| Partiful, Luma, Meetup, Navan | Dates d'événement : un champ par date, ajout en bas de liste. |
+| Semrush Social | Un calendrier fixe sur le côté de la liste. |
+| Eventbrite, Circle, 7shifts | Des champs date + heure directement dans la ligne. |
+| Threads, Circle, Wix, YouTube | Un popover ancré au champ. |
 
-Constat : deux familles. **Éditer à côté** (calendrier ou volet qui sert d'éditeur, Semrush, Front) garde la liste
-compacte ; **éditer dans la ligne** (champs inline, Eventbrite, 7shifts) rend tout visible et direct, mais la ligne
-grossit à chaque date. A et B prennent chacune une famille.
+Constat : deux familles. **Éditer à côté** (Semrush) garde la liste compacte ; **éditer dans la ligne** (Eventbrite,
+7shifts) rend tout visible et direct, mais la ligne grossit à chaque date. A prend la première, B la seconde (avec des
+popovers pour le jour et les heures recommandées).
 
 ## Variante A : chips + éditeur à gauche
 
-- Chaque date est une **chip** (« Dec 6, 11:00 AM » + ×) dans la ligne du profil. Les lignes restent sur une ligne
-  jusqu'à 3 chips environ.
+- Chaque date est une **chip** (« Dec 6, 11:00 AM » + ×) dans la ligne du profil. Deux chips tiennent sur une ligne ;
+  la troisième passe à la ligne suivante.
 - Cliquer une chip remplace le volet gauche par l'**éditeur** : avatar et nom du profil, jour complet, calendrier (le
   jour en cours y est sélectionné), « Time » avec la case « Apply to all », heures recommandées en radios, « Clear
   date » et « Done ». Escape ou Done referme l'éditeur et rend le focus à la chip.
 - « Add date to all profiles » remplace aussi le volet gauche : calendrier, heure, Cancel / Apply.
-- Erreurs : la chip passe en rouge, le message prod s'affiche sous la ligne, précédé de la date.
+- Erreurs : la chip passe en rouge, le message prod s'affiche sous les chips, dans la ligne du profil, précédé de la
+  date.
 
 | Scénario | 1440×900 | 1280×720 |
 |---|---|---|
@@ -76,11 +74,11 @@ Les captures « avant » (modale actuelle et D) restent dans `docs/scheduling/cu
 
 | | A · chips + éditeur à gauche | B · champs dans la ligne |
 |---|---|---|
-| Lecture de 14 profils | Une ligne par profil, quel que soit le nombre de dates | La ligne grossit d'un cran par date |
+| Lecture de 14 profils | Une ligne pour 1 ou 2 dates, une de plus toutes les 2 dates | Une ligne de plus par date |
 | Éditer une date | Un clic de plus (chip puis éditeur), mais tout est réuni : jour, heure, heures recommandées | Direct, champ par champ, comme en prod |
 | Heures recommandées | Visibles d'office dans l'éditeur, en radios | Derrière l'étoile (popover) |
 | Le volet gauche | Change de rôle (posts du jour / éditeur / ajout à tous) | Reste un calendrier de consultation |
-| Stabilité | La hauteur de la modale saute quand l'éditeur s'ouvre | Stable |
+| Stabilité | La hauteur de la modale saute quand l'éditeur s'ouvre ; à gauche, calendrier, éditeur et posts du jour s'empilent et le volet défile | Stable |
 | Proximité avec la prod | Nouvelle interaction à apprendre | Même interaction que la prod |
 
 Choix assumés, à valider :
@@ -115,7 +113,8 @@ Advocacy, dates de story en échec, heures recommandées verrouillées par le pl
 
 ## Vérifié
 
-- Navigateur intégré, 1440×900 et 1280×720 ; chaque scénario en A et en B. Console sans erreur.
+- Navigateur intégré et Chrome headless : chaque scénario en A et en B à 1440×900 ; 14 profils, erreurs et éditeur
+  aussi à 1280×720. Console sans erreur.
 - A : chip → éditeur, une date de janvier ouvre le calendrier sur janvier avec le focus sur le jour ; Escape ferme
   l'éditeur sans fermer la modale et rend le focus à la chip.
 - B : Add date to all profiles saute le X déjà daté ; « Apply to all » passe toutes les dates à 10:30 PM en gardant
@@ -141,29 +140,20 @@ Advocacy, dates de story en échec, heures recommandées verrouillées par le pl
 
 ## Recommandation
 
-**A.** Avec plusieurs profils et plusieurs dates, c'est la seule qui garde une ligne par profil, donc une liste
-régulière où chaque profil se lit de la même façon ; l'éditeur à gauche réunit jour, heure et heures recommandées au même endroit, à côté des posts déjà
+**A.** Avec plusieurs profils et plusieurs dates, sa liste reste la plus compacte (deux dates par ligne contre une),
+et chaque date se lit d'un coup d'œil ; l'éditeur à gauche réunit jour, heure et heures recommandées au même endroit, à côté des posts déjà
 programmés ce jour-là, ce qui est l'intérêt du calendrier. Le coût : un clic de plus pour éditer et une interaction
-nouvelle. B est le choix sûr si l'on veut rester au plus près de la prod, au prix de lignes de hauteur inégale dès 2
-dates par profil.
+nouvelle. B est le choix sûr si l'on veut rester au plus près de la prod, au prix d'une ligne de plus par date.
 
 ## Sources
 
 Mobbin : [Semrush](https://mobbin.com/screens/24408927-c8a8-4e7a-b16b-28750b3d5ee7),
-[Front](https://mobbin.com/screens/c5c7b122-ceeb-4ce6-8da9-c305bd1f301d),
 [Eventbrite](https://mobbin.com/screens/98453d05-a567-4c42-8a42-53ec825e37f6),
 [Circle (ligne)](https://mobbin.com/screens/b360aa69-e3f5-4404-af95-8021ce320f4b),
 [7shifts](https://mobbin.com/screens/df5c7aa6-4f7b-4685-aaa5-168e0cb4856f),
 [Threads](https://mobbin.com/screens/a213e175-dcb8-4d1b-94dd-475af771a9f0),
 [Circle (popover)](https://mobbin.com/screens/aea4d9f4-f3ea-46df-a304-e46b9f80d222),
 [Wix](https://mobbin.com/screens/9f6f53a1-e062-4279-9023-6f1ebb76f2e6),
-[YouTube](https://mobbin.com/screens/c70ebd68-62cc-4373-b2ff-188cf3e8b49f),
-[Buffer](https://mobbin.com/screens/341df246-2a58-4706-9cbd-624534a8916e),
-[Reddit](https://mobbin.com/screens/330d46a0-e193-4da0-a6c8-c0b2f244232c),
-[Adobe Express](https://mobbin.com/screens/0fec1880-d7ef-4369-a603-fa15b1b1346a),
-[Partiful](https://mobbin.com/screens/5cbb87fd-fb6e-425c-a23a-ade7083e4b12),
-[Luma](https://mobbin.com/screens/54e81ab5-0970-48c3-8995-a51679c41574),
-[Meetup](https://mobbin.com/screens/402ce425-2497-48ca-ac9a-61aae89f2297),
-[Navan](https://mobbin.com/screens/c1d59242-12df-4f54-8b3e-d77dc53ca10b).
+[YouTube](https://mobbin.com/screens/c70ebd68-62cc-4373-b2ff-188cf3e8b49f).
 
 Prod : `~/code/platform` (origin/master), modale de planification du composer.
