@@ -34,7 +34,7 @@ import { HistoryListComponent } from './history-list';
                 @case ('history') {
                     <div class="view" role="tabpanel" aria-labelledby="activity-title">
                         <h2 class="title" id="activity-title">Post history</h2>
-                        <app-history-list class="scroll"></app-history-list>
+                        <app-history-list class="scroll history"></app-history-list>
                     </div>
                 }
             }
@@ -52,6 +52,8 @@ import { HistoryListComponent } from './history-list';
             font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight); line-height: var(--ref-spacing-md); color: var(--sys-text-color-default);
         }
         .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--ref-spacing-md) var(--ref-spacing-md); }
+        /* Prod's day cards are white on the page's grey, like the preview column. */
+        .view:has(.history) { background: var(--ref-color-grey-bg); }
         .composer { padding: var(--ref-spacing-sm) var(--ref-spacing-md); border-top: 1px solid var(--ref-color-grey-20); }
     `],
 })
