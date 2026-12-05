@@ -34,7 +34,7 @@ import { HistoryListComponent } from './history-list';
                 @case ('history') {
                     <div class="view" role="tabpanel" aria-labelledby="activity-title">
                         <h2 class="title" id="activity-title">Post history</h2>
-                        <app-history-list class="scroll"></app-history-list>
+                        <app-history-list class="scroll history"></app-history-list>
                     </div>
                 }
             }
@@ -45,14 +45,20 @@ import { HistoryListComponent } from './history-list';
         :host(.open) { flex: 1; }
         .tabs { display: block; padding: 0 var(--ref-spacing-md); border-bottom: 1px solid var(--ref-color-grey-20); }
         .tabs ::ng-deep .ap-tabs__content { display: none; }
-        .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        /* Both views sit on the preview column's grey, under the same white tab bar. */
+        .view { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--ref-color-grey-bg); }
         /* Same title as the preview's "Social Media Preview" (prod wording: "Post conversation", "Post history"). */
         .title {
             flex-shrink: 0; margin: 0; padding: var(--ref-spacing-md) var(--ref-spacing-md) var(--ref-spacing-sm);
             font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight); line-height: var(--ref-spacing-md); color: var(--sys-text-color-default);
         }
         .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--ref-spacing-md) var(--ref-spacing-md); }
-        .composer { padding: var(--ref-spacing-sm) var(--ref-spacing-md); border-top: 1px solid var(--ref-color-grey-20); }
+        /* The thread runs under a fade to the conversation's grey, then the composer card: no divider. */
+        .composer { position: relative; padding: 0 var(--ref-spacing-md) var(--ref-spacing-md); }
+        .composer::before {
+            content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--ref-spacing-sm); pointer-events: none;
+            background: linear-gradient(to bottom, transparent, var(--ref-color-grey-bg));
+        }
     `],
 })
 export class ActivityTabsComponent {

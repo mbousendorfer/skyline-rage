@@ -89,7 +89,7 @@ occupant à la fois.**
 - **Règles maison appliquées** : le tag Internal passe de bleu à gris (le bleu est réservé à l'interactif) ; la citation
   d'un message n'a plus de barre bleue à gauche, c'est une boîte grise bordée grey-20.
 - **Libellés prod** : « Write a reply here... », « Send internally / Send externally », « Internal / External »,
-  « No comments yet, be the first to add one », « Add a comment », « No history available. », « Today / Yesterday », « Post conversation », « Post history ».
+  « No comments yet, be the first to add one », « Add a comment », « No history », « Every change made to this post will be listed here. », « Today / Yesterday », les verbes de `publishing-history.*` (« modified this post », « Failed to publish on »…), « Post conversation », « Post history ».
 - **Libellés inventés** : « Visible to your team only », « Visible to your team and shared calendar viewers » (la prod
   dit « visible to internal users » / « visible to external (shared calendar) users »), « via shared calendar ».
 - **Onglets** : « Conversation » et « History » reprennent les onglets du post publié en prod ; « Preview » est ajouté.
@@ -116,7 +116,9 @@ occupant à la fois.**
 
 ## Checklist de parité
 
-- [x] Historique : avatar, action, auteur, date relative, extrait de diff, le plus récent en premier (`after-history`).
+- [x] Historique : refonte prod (pastille d'icône par ton, phrase acteur + verbe + compte, heure, citation, workflow,
+  « restored from previous version »), groupée par jour, tri Latest / Oldest first (`after-history`). Ajouts proto :
+  « Show changes » repliable sous chaque modification et en-têtes de jour collants. Détails dans `docs/history/`.
 - [x] Conversation : avatar, auteur, heure, Internal / External, citation du message cité, pièces jointes
   téléchargeables (`after-conversation`).
 - [x] Composer : Internal / External, texte, emoji, pièces jointes (ajout, retrait en tag), libellé du bouton qui suit
