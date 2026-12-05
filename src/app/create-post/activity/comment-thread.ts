@@ -1,5 +1,4 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
-import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject } from '@angular/core';
 import { ActivityService, CommentMessage, daysAgo } from './activity.service';
@@ -18,7 +17,7 @@ interface Day { label: string; items: { message: CommentMessage; continued: bool
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-comment-thread',
-    imports: [ButtonComponent, SymbolComponent, CommentMessageComponent],
+    imports: [SymbolComponent, CommentMessageComponent],
     template: `
         @for (day of days(); track day.label) {
             <section class="day">
@@ -35,7 +34,10 @@ interface Day { label: string; items: { message: CommentMessage; continued: bool
             <div class="empty">
                 <div class="empty-illustration"><ap-symbol symbolId="double-chat-bubbles" size="sm"></ap-symbol></div>
                 <p class="empty-title">No comments yet, be the first to add one</p>
-                <ap-button [config]="{ style: 'primary', color: 'blue' }" (click)="activity.focusComposer.set(activity.focusComposer() + 1)">Add a comment</ap-button>
+                <!-- A link, not a second primary: Send is already the view's primary action, this only moves focus to it. -->
+                <button type="button" class="ap-link standalone" (click)="activity.focusComposer.set(activity.focusComposer() + 1)">
+                    <ap-symbol symbolId="pen" size="xs"></ap-symbol>Add a comment
+                </button>
             </div>
         }
     `,
