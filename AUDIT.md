@@ -560,3 +560,9 @@ quatre réseaux suivent maintenant une seule anatomie :
   nommé en texte.
 - « Add option » (poll) et « Add new Post » (fil X) : même bouton ghost bleu avec un plus.
 - First comment LinkedIn : compteur 1250 (`firstCommentMessageMaxLength`) et erreur FIRST_COMMENT_CHAR_LIMIT.
+- Exception assumée : les groupes de champs (options du poll, Posts du fil X avec leur corbeille, radios de durée,
+  mobile owner) gardent un `.field` local stylé aux tokens `--comp-forms-label-*` ; `ap-form-field` n'accepte pas
+  d'action dans la ligne de label. Un champ seul reste dans `ap-form-field`.
+- Passe ux-heuristics (Nielsen) : cohérence et standards réglés (un seul motif par type de contrôle) ; état visible
+  (le compte nommé en hint) ; prévention d'erreur (contrôles désactivés avec la raison en tooltip). Reste mineur
+  (sévérité 1) : « Edit » passe dans le menu « more », un clic de plus qu'un bouton visible.
