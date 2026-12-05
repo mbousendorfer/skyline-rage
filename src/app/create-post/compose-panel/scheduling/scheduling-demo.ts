@@ -8,17 +8,13 @@ import dayjs from 'dayjs';
 import type { Profile } from '../../compose-state';
 import type { Network } from '../../network-rules';
 import { SchedulingModalComponent } from '../scheduling-modal';
-import { SchedulingSharedComponent } from './scheduling-shared';
-import { SchedulingSlotsComponent } from './scheduling-slots';
-import { SchedulingTableComponent } from './scheduling-table';
+import { SchedulingListComponent } from './scheduling-list';
 import type { SchedulingData } from './scheduling-rules';
 
-export type Direction = 'current' | 'a' | 'b' | 'c';
+export type Direction = 'current' | 'd';
 export const DIRECTIONS: Record<Direction, Type<unknown>> = {
     current: SchedulingModalComponent,
-    a: SchedulingSharedComponent,
-    b: SchedulingSlotsComponent,
-    c: SchedulingTableComponent,
+    d: SchedulingListComponent,
 };
 
 const p = (id: string, name: string, network: Network): Profile => ({ id, name, network, checked: true });
@@ -73,10 +69,10 @@ const param = (name: string) => new URLSearchParams(location.search).get(name);
 })
 export class SchedulingDemoComponent {
     open = output<void>();
-    direction = signal<Direction>((param('sched') as Direction) in DIRECTIONS ? (param('sched') as Direction) : 'a');
+    direction = signal<Direction>((param('sched') as Direction) in DIRECTIONS ? (param('sched') as Direction) : 'd');
     /** '' = the composer's own profiles and dates. */
     scenario = signal(param('scenario') ?? '');
-    readonly directionOptions = [{ value: 'current', label: 'Current' }, { value: 'a', label: 'A · Shared' }, { value: 'b', label: 'B · Slots' }, { value: 'c', label: 'C · Table' }];
+    readonly directionOptions = [{ value: 'current', label: 'Current' }, { value: 'd', label: 'D · List' }];
     readonly scenarioItems: ActionDropdownItem[] = [{ name: '', label: 'Composer data' }, ...Object.entries(SCENARIOS).map(([name, s]) => ({ name, label: s.label }))];
     scenarioLabel = computed(() => SCENARIOS[this.scenario()]?.label ?? 'Composer data');
     component = computed(() => DIRECTIONS[this.direction()]);
