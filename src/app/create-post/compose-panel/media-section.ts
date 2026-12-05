@@ -17,7 +17,7 @@ import { ComposeStateService, MediaItem } from '../compose-state';
 import { ALT_TEXT_MAX, cropStyle, formatDuration, formatRatio, formatSize, MediaCrop, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { Severity, SeverityIconComponent } from '../severity-icon';
 import { MediaLibraryModalComponent } from './media-library-modal';
-import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, MediaEditorTab, PRESETS } from './media-editor-modal';
+import { MediaEditorData, MediaEditorModalComponent, MediaEditorResult, PRESETS } from './media-editor-modal';
 
 const MB = 1024 * 1024;
 let nextId = Date.now();
@@ -254,7 +254,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                         <span class="push"></span>
                         @if (m.type === 'image') {
                             <span [apTooltip]="cropLock()" [apTooltipDisabled]="!cropLock()" apTooltipPosition="top">
-                                <ap-button [config]="{ style: 'ghost', color: 'blue' }" [disabled]="!!cropLock()" (click)="openEditor(m, 'crop')">Adjust crop</ap-button>
+                                <ap-button [config]="{ style: 'ghost', color: 'blue' }" [disabled]="!!cropLock()" (click)="openEditor(m)">Adjust crop</ap-button>
                             </span>
                             <ap-button [config]="{ style: 'primary', color: 'blue' }" (click)="closePanel(true)">Done</ap-button>
                         } @else {
@@ -726,15 +726,18 @@ export class MediaSectionComponent {
         if (item.name === 'library') this.openLibrary();
     }
 
-    /** Fine crop: the existing editor modal (MEDIA.md §3.4). */
-    openEditor(media: MediaItem, tab: MediaEditorTab): void {
-        if (this.inherited()) return;
+    /** Fine crop (pan + zoom): the reduced editor modal, Cancel / Save. Locked media never get here (Adjust crop is disabled). */
+    openEditor(media: MediaItem): void {
+        if (this.inherited() || this.cropLock()) return;
         const target = this.target();
-        const data: MediaEditorData = { items: this.list(), startId: media.id, tab, networks: this.networks(), cropLocked: this.tagged() };
+        const data: MediaEditorData = { item: media, networks: this.networks() };
         this.closePanel(false);
         ModalComponent.openDialog(this.dialog, { matDialogConfig: { data } }, MediaEditorModalComponent)
-            .afterClosed().subscribe((result: MediaEditorResult | undefined) =>
-                result?.forEach(({ id, ...patch }) => this.state.updateMedia(target, id, patch)));
+            .afterClosed().subscribe((result: MediaEditorResult | undefined) => {
+                if (result) this.state.updateMedia(target, media.id, { crop: result.crop });
+                // Back where the user was: the thumbnail and its panel.
+                setTimeout(() => this.openPanelById(media.id));
+            });
     }
 
     onFilesSelected(event: Event): void {
