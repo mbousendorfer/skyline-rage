@@ -61,8 +61,11 @@ import { PostEditorComponent } from './post-editor';
         .group-body { background: var(--ref-color-white); }
         app-post-editor { display: block; padding: var(--ref-spacing-sm); }
         .block { display: block; border-top: 1px solid var(--ref-color-grey-20); }
-        .group-body ::ng-deep app-media-section .inherited-row,
-        .group-body ::ng-deep app-media-section .ap-accordion:not(.highlight) { border: none; border-radius: 0; } /* the dashed drag highlight still shows */
+        /* The media tray belongs to the post: no hairline, 8px under the editor's field as on the base post. */
+        app-media-section.block {
+            border-top: none; padding: 0 var(--ref-spacing-sm) var(--ref-spacing-sm);
+            margin-top: calc(var(--ref-spacing-xxs) - var(--ref-spacing-sm));
+        }
     `],
 })
 export class CustomizationCardComponent {

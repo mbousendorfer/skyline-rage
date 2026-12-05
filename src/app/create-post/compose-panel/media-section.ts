@@ -52,7 +52,11 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
             @let pid = profileId()!;
             <div class="inherited-row">
                 <span class="tray-label"><ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>Media</span>
-                <span class="caption">Same as base post</span>
+                @if (pasteNote()) {
+                    <span class="status problem" role="status"><app-severity-icon type="info"></app-severity-icon>{{ pasteNote() }}</span>
+                } @else {
+                    <span class="caption">Same as base post</span>
+                }
                 @if (list().length) {
                     <div class="mini-thumbs" role="list" [attr.aria-label]="summary()">
                         @for (item of list().slice(0, 4); track item.id) {
@@ -100,7 +104,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                             {{ s.text }}
                         </span>
                     } @else {
-                        <span class="caption">Drag &amp; drop files anywhere@if (limitHint()) { · {{ limitHint() }}}</span>
+                        <span class="caption hint" [apTooltip]="emptyHint()" apTooltipPosition="top">{{ emptyHint() }}</span>
                     }
                     @if (profileId(); as pid) {
                         <ap-button class="push" [config]="{ style: 'ghost', color: 'blue' }" (click)="state.useBaseMedia(pid)">Use base media</ap-button>
@@ -279,19 +283,19 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
             line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default);
         }
         .tray { position: relative; border-radius: var(--sys-border-radius-md); }
-        .tray-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); min-height: 36px; flex-wrap: wrap; }
+        .tray-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); min-height: 36px; }
+        .status-line { flex-wrap: wrap; }
         .status-line { margin-top: var(--ref-spacing-xxxs); min-height: 0; }
+        /* One line, whatever the width: the full hint is in the tooltip. */
+        .hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .status { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
         .status.problem { color: var(--sys-text-color-default); }
         .refusals { display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs); margin-top: var(--ref-spacing-xxxs); }
         .refusal-lines { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
 
-        .inherited-row {
-            display: flex; align-items: center; gap: var(--ref-spacing-xxs); min-height: 52px;
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-sm);
-            background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md);
-        }
-        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); margin-left: var(--ref-spacing-xxs); }
+        /* Only in a customization card, which gives the padding: same line as the tray's empty state. */
+        .inherited-row { display: flex; align-items: center; gap: var(--ref-spacing-xs); min-height: 36px; flex-wrap: wrap; }
+        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
         .mini-thumb { width: 32px; height: 32px; border-radius: var(--ref-border-radius-sm); overflow: hidden; flex-shrink: 0; }
         .mini-thumb img, .mini-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
@@ -416,6 +420,8 @@ export class MediaSectionComponent {
         return pid ? [this.state.profileNetwork(pid)] : this.state.selectedNetworks();
     });
     limitHint = computed(() => mediaLimitHint(this.networks()));
+    /** Empty line: prod "Drag & drop files anywhere" on the base (the whole column takes files); a profile only takes them on its tray. */
+    emptyHint = computed(() => (this.target() === null ? ['Drag & drop files anywhere', this.limitHint()] : [this.limitHint()]).filter(Boolean).join(' · '));
     summary = computed(() => {
         const videos = this.list().filter(m => m.type === 'video').length;
         const images = this.list().length - videos;
@@ -784,6 +790,35 @@ export class MediaSectionComponent {
         if (e.defaultPrevented || !this.hasFiles(e) || !this.inColumn(e)) return;
         this.onCardDrop(e);
         this.host.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    // ── Paste: files only (never text), into the tray of the editor that has focus ──
+    /** Set when files are pasted on a profile that still uses the base media. */
+    pasteNote = signal('');
+    private pasteTimer?: ReturnType<typeof setTimeout>;
+
+    /**
+     * post-editor's onPaste prevents the default (text goes through its own insert) without stopping
+     * propagation, so the paste reaches the document. Exactly one tray handles it: the base one (visible)
+     * for a paste outside any customization card, else the tray of the card the paste came from.
+     */
+    @HostListener('document:paste', ['$event'])
+    onPaste(e: ClipboardEvent): void {
+        const files = Array.from(e.clipboardData?.files ?? []);
+        const from = e.target as Element | null;
+        if (!files.length || !from?.closest?.('app-compose-panel')) return;
+        const card = from.closest('app-customization-card');
+        const mine = this.target() === null
+            ? card === null && this.host.nativeElement.offsetParent !== null
+            : card !== null && card === this.host.nativeElement.closest('app-customization-card');
+        if (!mine) return;
+        if (this.inherited()) {
+            this.pasteNote.set('Customize media to add files to this profile');
+            clearTimeout(this.pasteTimer);
+            this.pasteTimer = setTimeout(() => this.pasteNote.set(''), 6000);
+            return;
+        }
+        this.addFiles(files);
     }
 
     // ── Upload ──────────────────────────────────────────────────────────────
