@@ -1,13 +1,11 @@
 [
-  { "file": "docs/activity/after-closed.jpg", "url": "http://localhost:4240/?post=client" },
-  { "file": "docs/activity/after-new.jpg", "url": "http://localhost:4240/?post=new" },
-  { "file": "docs/activity/after-conversation.jpg", "url": "http://localhost:4240/?post=client&view=comments" },
-  { "file": "docs/activity/after-empty.jpg", "url": "http://localhost:4240/?post=quiet&view=comments" },
-  { "file": "docs/activity/after-history.jpg", "url": "http://localhost:4240/?post=active&view=history" },
-  { "file": "docs/activity/after-reply.jpg", "url": "http://localhost:4240/?post=client&view=comments",
-    "js": "document.querySelector('app-comment-message:last-of-type ap-icon-button button').click(); await new Promise(r=>setTimeout(r,200)); const i=document.querySelector('app-comment-composer input[type=file]'); const d=new DataTransfer(); d.items.add(new File(['x'.repeat(48000)],'brief-v2.pdf')); i.files=d.files; i.dispatchEvent(new Event('change'));" },
-  { "file": "docs/activity/after-kbd-open.jpg", "url": "http://localhost:4240/?post=client",
-    "js": "[...document.querySelectorAll('app-activity-tabs [role=tab]')].find(b=>b.textContent.includes('Conversation')).focus();", "keys": ["Enter"] },
-  { "file": "docs/activity/after-kbd-escape.jpg", "url": "http://localhost:4240/?post=client",
-    "js": "[...document.querySelectorAll('app-activity-tabs [role=tab]')].find(b=>b.textContent.includes('Conversation')).focus();", "keys": ["Enter", "Escape"] }
+  {"file": "docs/activity/after-closed.jpg", "url": "http://localhost:4240/?post=client"},
+  {"file": "docs/activity/after-new.jpg", "url": "http://localhost:4240/?post=new"},
+  {"file": "docs/activity/after-conversation.jpg", "url": "http://localhost:4240/?post=client&view=comments"},
+  {"file": "docs/activity/after-empty.jpg", "url": "http://localhost:4240/?post=quiet&view=comments"},
+  {"file": "docs/activity/after-history.jpg", "url": "http://localhost:4240/?post=active&view=history"},
+  {"file": "docs/activity/after-reply.jpg", "url": "http://localhost:4240/?post=client&view=comments", "js": "document.querySelector('app-comment-message:last-of-type ap-icon-button button').click(); await new Promise(r=>setTimeout(r,200)); const i=document.querySelector('app-comment-composer input[type=file]'); const d=new DataTransfer(); d.items.add(new File(['x'.repeat(48000)],'brief-v2.pdf')); i.files=d.files; i.dispatchEvent(new Event('change'));"},
+  {"file": "docs/activity/after-kbd-open.jpg", "url": "http://localhost:4240/?post=client", "js": "[...document.querySelectorAll('app-activity-tabs [role=tab]')].find(b=>b.textContent.includes('Conversation')).focus();", "keys": ["Enter"]},
+  {"file": "docs/activity/after-kbd-escape.jpg", "url": "http://localhost:4240/?post=client", "js": "[...document.querySelectorAll('app-activity-tabs [role=tab]')].find(b=>b.textContent.includes('Conversation')).focus();", "keys": ["Enter", "Escape"]},
+  {"file": "docs/activity/after-preview-tab.jpg", "url": "http://localhost:4240/?post=client&view=comments", "js": "[...document.querySelectorAll('app-activity-tabs [role=tab]')].find(b=>b.textContent.includes('Preview')).focus();", "keys": ["Enter"]}
 ]

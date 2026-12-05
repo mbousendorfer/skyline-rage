@@ -2,8 +2,8 @@
 
 Retenu par Matthieu en phase 1 : **direction A**. La colonne aperçu reçoit les onglets du post publié
 (Preview, Conversation, History). Le feature-set ne change pas. Les directions B (fil à la place du formulaire),
-C (dans le post) et le sélecteur de démo sont retirés ; elles restent lisibles au commit `bae5cdf`
-(ACTIVITY.md et captures de phase 1).
+C (dans le post) et le sélecteur de démo sont retirés ; elles restent lisibles au commit `bae5cdf`,
+avec le benchmark (prod, Later, Linear, Jira, Notion, Front…) et la revue contre le brief de la phase 1.
 
 Lancer : `npx ng serve --port 4240`. Deux paramètres d'URL, sans interface, servent aux captures :
 `?post=new|quiet|active|client` (post neuf, enregistré sans commentaire, avec commentaires de l'équipe, avec une réponse
@@ -52,7 +52,8 @@ partent tous de l'aperçu lui-même). L'onglet Preview est à un clic.
 | ![](docs/activity/before-history.jpg) | ![](docs/activity/after-history.jpg) |
 
 Après : post neuf `after-new`, état vide `after-empty`, réponse avec pièce jointe en attente `after-reply`, clavier
-`after-kbd-open` (Entrée sur l'onglet) et `after-kbd-escape` (Escape ferme, focus rendu à l'onglet). Régénérer :
+`after-kbd-open` (Entrée sur l'onglet), `after-kbd-escape` (Escape ferme, focus rendu à l'onglet) et
+`after-preview-tab` (Entrée sur Preview, le focus y reste). Régénérer :
 `node tools/capture.mjs tools/activity-shots.json`, serveur lancé.
 
 ## Clavier
@@ -61,7 +62,9 @@ Après : post neuf `after-new`, état vide `after-empty`, réponse avec pièce j
 - **Escape** revient à Preview seulement si c'est la couche la plus haute (aucun popover ni dialogue ouvert : le popover
   emoji se ferme d'abord) et si le focus est dans les onglets, la vue, ou nulle part. Escape dans l'éditeur du post ne
   ferme rien.
-- Le focus revient à l'onglet qui a ouvert la vue, avec son anneau `:focus-visible`.
+- Après Escape, le focus revient à l'onglet de la vue fermée, avec son anneau `:focus-visible`. Choisir l'onglet
+  Preview laisse le focus sur Preview.
+- Quand le composer grandit (bandeau de réponse, pièce jointe), le fil reste calé sur le dernier message s'il y était.
 
 ## Cohabitation avec la planification
 
@@ -86,10 +89,9 @@ occupant à la fois.**
 - **Libellés prod** : « Write a reply here... », « Send internally / Send externally », « Internal / External »,
   « No comments yet, be the first to add one », « Add a comment », « No history available. », « Today / Yesterday ».
 - **Libellés inventés** : « Visible to your team only », « Visible to your team and shared calendar viewers » (la prod
-  dit « visible to internal users » / « visible to external (shared calendar) users »), « via shared calendar »,
-  « Activity », « 4 comments, latest from… », « No comments. Last change by… », « Last change by… », « Show all 5
-  changes », « Hide changes », les onglets « Preview / Comments / History » (la prod dit « Conversation » sur le post
-  publié).
+  dit « visible to internal users » / « visible to external (shared calendar) users »), « via shared calendar ».
+- **Onglets** : « Conversation » et « History » reprennent les onglets du post publié en prod ; « Preview » est ajouté.
+  En phase 1 l'onglet s'appelait « Comments » : renommé pour s'aligner sur la prod, réversible en une ligne.
 - Le bouton d'envoi n'envoie rien, comme avant.
 
 ## Options signalées, non construites
@@ -102,11 +104,12 @@ occupant à la fois.**
 ## Vérifié
 
 - `ng build` sans erreur (avertissements CommonJS préexistants).
-- Console du navigateur vide sur les quatre états de post.
-- Vraies touches (CDP `Input.dispatchKeyEvent`) : Entrée ouvre, Escape ferme le popover emoji puis la vue, Escape dans
-  l'éditeur ne ferme rien, focus rendu à l'onglet.
+- Console du navigateur vide sur les quatre états de post, onglets ouverts.
+- Vraies touches, après le nettoyage du service : Entrée ouvre ; Shift+Tab puis Entrée sur Preview ferme et y laisse le
+  focus ; Conversation → Tab → History → Escape rend le focus à History ; Escape ferme le popover emoji puis la vue ;
+  Escape dans l'éditeur du post ne ferme rien.
 - Pièce jointe : ajout par le champ fichier (événement `change`), retrait par la croix du tag.
-- Défilement de l'aperçu conservé après un aller-retour Conversation → Preview.
+- Défilement de la liste d'aperçus (`.preview-list`) conservé après un aller-retour Conversation → Preview (900 px → 900 px).
 - Non vérifié : lecteur d'écran.
 
 ## Checklist de parité

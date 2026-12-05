@@ -54,7 +54,7 @@ export class ActivityTabsComponent {
     index = computed(() => ({ comments: 1, history: 2 } as Record<string, number>)[this.activity.view() ?? ''] ?? 0);
 
     select(index: number): void {
-        if (index === 0) this.activity.close();
+        if (index === 0) this.activity.close(false);
         else this.activity.open(index === 1 ? 'comments' : 'history');
     }
 

@@ -1,7 +1,7 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, inject } from '@angular/core';
 import { ActivityService } from './activity.service';
 import { CommentMessageComponent } from './comment-message';
 
@@ -32,7 +32,13 @@ export class CommentThreadComponent {
 
     constructor() {
         // A conversation opens on its latest message (when the thread is the scrolling box).
-        const host = inject(ElementRef<HTMLElement>).nativeElement;
+        const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
         afterRenderEffect(() => { this.activity.messages(); host.scrollTop = host.scrollHeight; });
+        // When the composer grows (reply strip, attachments) the thread shrinks: stay on the latest message if it was in view.
+        let pinned = true;
+        host.addEventListener('scroll', () => (pinned = host.scrollHeight - host.scrollTop - host.clientHeight < 8));
+        const resize = new ResizeObserver(() => { if (pinned) host.scrollTop = host.scrollHeight; });
+        resize.observe(host);
+        inject(DestroyRef).onDestroy(() => resize.disconnect());
     }
 }

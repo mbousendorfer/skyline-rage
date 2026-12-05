@@ -128,14 +128,14 @@ export class ActivityService {
         this.syncUrl();
     }
 
-    /** Closes the open view and gives focus back to what opened it. */
-    close(): void {
+    /** Closes the open view. Escape gives focus back to the tab that opened it; choosing the Preview tab keeps it there. */
+    close(refocus = true): void {
         if (this.view() === null) return;
         this.view.set(null);
         this.syncUrl();
         const trigger = this.trigger;
         this.trigger = null;
-        setTimeout(() => (trigger?.isConnected ? trigger : null)?.focus());
+        if (refocus) setTimeout(() => (trigger?.isConnected ? trigger : null)?.focus());
     }
 
     /**
