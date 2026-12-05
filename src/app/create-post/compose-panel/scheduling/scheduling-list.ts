@@ -10,8 +10,24 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { Profile } from '../../compose-state';
 import { NETWORK_LABEL, ScheduleDateComponent, ScheduleFooterComponent, ScheduleHeaderComponent } from './schedule-fields';
 import {
-    applyBlocker, at, BEST_TIMES, BLOCKER_MISSING, defaultSlot, deriveSlots, flattenSlots, hhmm, ScheduleDates, SchedulingData, Slot, TIME_IN_PAST, timeLabel, TWITTER_ONE_DATE, zoneOf,
+    applyBlocker, at, BEST_TIMES, BLOCKER_MISSING, defaultSlot, hhmm, ScheduleDates, SchedulingData, sortDates, TIME_IN_PAST, timeLabel, TWITTER_ONE_DATE, zoneOf,
 } from './scheduling-rules';
+
+// PHASE 1 ONLY: direction D (main), kept for comparison in the demo bar; deleted with this file.
+type Slot = { t: number; profileIds: string[] };
+const count = (list: number[], t: number) => list.filter(x => x === t).length;
+/** One slot per distinct timestamp, with the profiles that publish in it (a duplicate lands in a second slot). */
+function deriveSlots(dates: ScheduleDates): Slot[] {
+    const ids = Object.keys(dates);
+    return sortDates([...new Set(Object.values(dates).flat())]).flatMap(t => {
+        const times = Math.max(...ids.map(id => count(dates[id], t)));
+        return Array.from({ length: times }, (_, j) => ({ t, profileIds: ids.filter(id => count(dates[id], t) > j) }));
+    });
+}
+/** Back to the contract: each profile gets the times of the slots it is in. */
+function flattenSlots(profiles: Profile[], slots: Slot[]): ScheduleDates {
+    return Object.fromEntries(profiles.map(p => [p.id, sortDates(slots.filter(s => s.profileIds.includes(p.id)).map(s => s.t))]));
+}
 
 type Row = Slot & { key: number };
 let nextKey = 0;

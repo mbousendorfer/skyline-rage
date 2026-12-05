@@ -41,10 +41,8 @@ export const at = (day: number, time: string) => { const [h, m] = time.split(':'
 /** Prod's defaultSlotOf: two hours from now, on the hour. */
 export const defaultSlot = (now = Date.now()) => dayjs(now).add(2, 'hour').minute(0).second(0).millisecond(0).valueOf();
 export const zoneOf = (p: Profile) => TIMEZONES[p.network];
-/** "(GMT+01:00) Paris" → "Paris". */
 export const sortDates = (list: number[]) => [...list].sort((a, b) => a - b);
 export const isDuplicate = (list: number[], i: number) => list.indexOf(list[i]) !== i;
-/** X takes one date only (prod's onAddOneDate). */
 /** Prod's validateDisabledTooltip, in prod's order. Proto exception: no date at all applies too, to clear scheduling. */
 export function applyBlocker(dates: ScheduleDates, now: number): string {
     const lists = Object.values(dates);
@@ -55,22 +53,33 @@ export function applyBlocker(dates: ScheduleDates, now: number): string {
     return '';
 }
 
-// ── Dates as rows: one time, the profiles that publish at it ──
+// ── Profiles as rows: each profile holds its own dates ──
 
-export type Slot = { t: number; profileIds: string[] };
-const count = (list: number[], t: number) => list.filter(x => x === t).length;
+/** X takes one date only (prod's onAddOneDate): a dated X gets no other. */
+export const canAddDate = (p: Profile, list: number[]) => p.network !== 'twitter' || list.length === 0;
 
-/** One slot per distinct timestamp, with the profiles that publish in it. A profile holding the same time twice
- * (a duplicate) lands in a second slot at that time, so the duplicate stays visible. */
-export function deriveSlots(dates: ScheduleDates): Slot[] {
-    const ids = Object.keys(dates);
-    return sortDates([...new Set(Object.values(dates).flat())]).flatMap(t => {
-        const times = Math.max(...ids.map(id => count(dates[id], t)));
-        return Array.from({ length: times }, (_, j) => ({ t, profileIds: ids.filter(id => count(dates[id], t) > j) }));
-    });
+/** A new date for one profile: prod's default slot, or the day after its latest date at the same time when the slot is taken. */
+export function nextDate(list: number[], now = Date.now()): number {
+    const slot = defaultSlot(now);
+    if (!list.includes(slot)) return slot;
+    const last = Math.max(...list);
+    return at(dayjs(last).add(1, 'day').valueOf(), hhmm(last));
 }
 
-/** Back to the contract: each profile gets the times of the slots it is in. */
-export function flattenSlots(profiles: Profile[], slots: Slot[]): ScheduleDates {
-    return Object.fromEntries(profiles.map(p => [p.id, sortDates(slots.filter(s => s.profileIds.includes(p.id)).map(s => s.t))]));
+/** "Add date to all profiles": one-shot, the same date on every profile that can take one (a dated X is skipped). */
+export function addToAll(profiles: Profile[], dates: ScheduleDates, t: number): ScheduleDates {
+    return Object.fromEntries(profiles.map(p => {
+        const list = dates[p.id] ?? [];
+        return [p.id, canAddDate(p, list) ? sortDates([...list, t]) : list];
+    }));
 }
+
+/** Prod's applyTimeToAll: every date of every profile moves to `time` ("HH:mm"), keeping its day. */
+export function applyTimeToAll(dates: ScheduleDates, time: string): ScheduleDates {
+    return Object.fromEntries(Object.entries(dates).map(([id, list]) => [id, sortDates(list.map(t => at(t, time)))]));
+}
+
+export type RecommendedSlot = { time: string; t: number; best: boolean; past: boolean };
+/** Three recommended times for a network on the day of `day`; the first is the most active hour; past ones are flagged. */
+export const recommendedSlots = (network: Network, day: number, now = Date.now()): RecommendedSlot[] =>
+    BEST_TIMES[network].map((time, i) => ({ time, t: at(day, time), best: i === 0, past: at(day, time) < now }));
