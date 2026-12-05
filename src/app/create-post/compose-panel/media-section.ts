@@ -13,7 +13,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
 import { ALT_TEXT_MAX, formatDuration, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
-import { Severity, SeverityIconComponent } from '../severity-icon';
+import { SeverityIconComponent } from '../severity-icon';
 import { ComposerCardComponent } from './composer-card';
 import { MediaLibraryModalComponent } from './media-library-modal';
 import { MediaViewComponent } from '../media-view';
@@ -26,7 +26,6 @@ let nextId = Date.now();
 const NOT_IN_PROTO = 'Not available in this prototype';
 const WAIT_UPLOAD = 'Please wait for the end of the upload';
 
-interface StatusLine { severity?: Severity; text: string; fixId?: number }
 
 /**
  * The Media block (v3): a bounded "Media" card like the options cards, 96px thumbnails, one status line, and
@@ -84,8 +83,6 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                 }
                 @if (pasteNote()) {
                     <span class="status problem" role="status"><app-severity-icon type="info"></app-severity-icon>{{ pasteNote() }}</span>
-                } @else if (firstIssue(); as issue) {
-                    <span class="status problem"><app-severity-icon [type]="issue.type"></app-severity-icon>{{ issue.text }}</span>
                 } @else {
                     <span class="caption">{{ list().length ? 'Same media as the base post' : 'The base post has no media' }}</span>
                 }
@@ -94,13 +91,11 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
         <div class="zone" (dragover)="onCardDragOver($event)" (drop)="onCardDrop($event)">
             @if (list().length === 0) {
                 <!-- Empty: a real drop zone, the block's call to action. -->
-                <div class="dropzone" [class.problem]="status()?.severity">
+                <div class="dropzone">
                     <ap-symbol symbolId="upload" size="md" color="basic-grey"></ap-symbol>
                     <span class="dz-title">{{ profileId() === null ? 'Drag & drop files anywhere' : 'Drag & drop files here' }}</span>
                     <ap-button [config]="{ style: 'primary', color: 'blue' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
-                    @if (status(); as s) {
-                        <span class="status problem"><app-severity-icon [type]="s.severity!"></app-severity-icon>{{ s.text }}</span>
-                    } @else if (limitHint()) {
+                    @if (limitHint()) {
                         <span class="caption">{{ limitHint() }}</span>
                     }
                 </div>
@@ -109,13 +104,11 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                      cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="uploading()"
                      (cdkDropListDropped)="onDropped($event)">
                     @for (item of list(); track item.id) {
-                        @let issue = issuesByMedia().get(item.id);
                         <div class="thumb" role="listitem" tabindex="0" cdkDrag
                              [attr.data-media-id]="item.id"
-                             [attr.aria-label]="thumbLabel(item, $index) + (issue ? '. ' + issue.text : '')"
+                             [attr.aria-label]="thumbLabel(item, $index)"
                              [attr.aria-describedby]="helpId()"
                              [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id"
-                             [class.sev-error]="issue?.type === 'error'" [class.sev-warning]="issue?.type === 'warning'"
                              (cdkDragStarted)="dragged = true" (cdkDragEnded)="endDrag()"
                              (click)="onThumbClick($event, item)"
                              (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
@@ -127,9 +120,6 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                                     <span class="progress">{{ up.progress }}%</span>
                                 </div>
                             } @else {
-                                @if (issue) {
-                                    <span class="mark issue" [apTooltip]="issue.text" apTooltipPosition="top"><app-severity-icon [type]="issue.type"></app-severity-icon></span>
-                                }
                                 @if (item.type === 'image') {
                                     <!-- Alt text: "+ALT" opens the editor on the alt field (X / Bluesky convention). -->
                                     @if (item.alt) {
@@ -158,15 +148,7 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
                     </span>
                 </div>
                 <div class="status-line">
-                    @if (status(); as s) {
-                        <span class="status" [class.problem]="s.severity">
-                            @if (s.severity) { <app-severity-icon [type]="s.severity"></app-severity-icon> }
-                            {{ s.text }}
-                        </span>
-                        @if (s.fixId !== undefined) {
-                            <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="openEditorById(s.fixId)">Fix</ap-button>
-                        }
-                    }
+                    <span class="status">{{ status() }}</span>
                 </div>
                 <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
                 <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
@@ -250,15 +232,12 @@ interface StatusLine { severity?: Severity; text: string; fixId?: number }
             background: var(--ref-color-grey-05); cursor: pointer;
             app-media-view { width: 100%; height: 100%; pointer-events: none; }
             &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--ref-color-grey-20); }
-            &.sev-error::after { box-shadow: inset 0 0 0 2px var(--ref-color-red-100); }
-            &.sev-warning::after { box-shadow: inset 0 0 0 2px var(--ref-color-tag-orange-150); }
             &:hover::after { box-shadow: inset 0 0 0 1px var(--ref-color-electric-blue-100); }
             &:focus-visible, &.grabbed { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
             &.cdk-drag-preview { cursor: grabbing; }
             &.uploading app-media-view { filter: blur(2px); opacity: 0.5; }
         }
         .mark { position: absolute; display: flex; align-items: center; justify-content: center; }
-        .mark.issue { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); border-radius: 50%; background: var(--ref-color-white); }
         .mark.duration {
             right: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
             background: var(--ref-color-white); color: var(--sys-text-color-default);
@@ -356,80 +335,14 @@ export class MediaSectionComponent {
         const pid = this.target();
         return pid ? [pid] : this.state.selectedProfiles().filter(p => !this.state.hasOwnMedia(p.id)).map(p => p.id);
     });
-    /** Every issue with its network label; `items` replaces the media (the editor's drafts). */
-    private issuesOf(items?: MediaItem[]) {
-        return this.judgedProfiles().flatMap(id =>
-            this.state.mediaIssuesFor(id, items).map(issue => ({ ...issue, network: NETWORK_RULES[this.state.profileNetwork(id)].label })));
-    }
-    private issues = computed(() => this.issuesOf());
-
-    /** Thumbnail marks (MEDIA.md §3.1): one entry per media, worst severity + "Network: title" lines. */
-    issuesByMedia = computed(() => this.marksOf(this.issues()));
-    private marksOf(issues: ReturnType<MediaSectionComponent['issuesOf']>) {
-        // One line per message, its networks grouped: "Facebook, LinkedIn: Mixed media aren't allowed".
-        const acc = new Map<number, { type: 'error' | 'warning'; lines: Map<string, Set<string>> }>();
-        for (const issue of issues) {
-            for (const mid of issue.mediaIds) {
-                const e = acc.get(mid) ?? { type: 'warning' as const, lines: new Map<string, Set<string>>() };
-                if (issue.type === 'error') e.type = 'error';
-                e.lines.set(issue.title, (e.lines.get(issue.title) ?? new Set<string>()).add(issue.network));
-                acc.set(mid, e);
-            }
-        }
-        const text = (lines: Map<string, Set<string>>) => [...lines].map(([title, nets]) => `${[...nets].join(', ')}: ${title}`).join(' · ');
-        return new Map([...acc].map(([id, e]) => [id, { type: e.type, text: text(e.lines) }]));
-    }
-
-    /** Inherited row: one severity icon for all thumbnails, errors first. */
-    firstIssue = computed(() => {
-        const all = [...this.issuesByMedia().values()];
-        if (!all.length) return null;
-        return { type: all.some(i => i.type === 'error') ? 'error' as const : 'warning' as const, text: [...new Set(all.map(i => i.text))].join(' · ') };
-    });
-
     /**
-     * One status line, in this order: media required > rules summary > count and limit (upload refusals stack
-     * apart). Ratio problems get a crop sentence and Fix; every other rule keeps its prod title (Q2).
+     * Neutral summary under the thumbnails: count and limit. Rule errors live in the preview column's checks,
+     * not in the Media block (Matthieu, 2026-12-05).
      */
-    status = computed<StatusLine | null>(() => {
-        const issues = this.issues();
-        if (!this.list().length) {
-            return issues.some(i => i.kind === 'MEDIA_REQUIRED') ? { severity: 'error', text: 'An image or a video is required' } : null;
-        }
-        const ratio = (type: 'error' | 'warning') => {
-            const hits = issues.filter(i => i.type === type && (i.kind === 'IMAGE_RATIO_RANGE' || i.kind === 'IMAGE_RECOMMENDED_RATIO'));
-            const ids = [...new Set(hits.flatMap(i => i.mediaIds))];
-            const where = [...new Set(hits.map(i => i.network))].join(', ');
-            return { ids, where };
-        };
-        const n = (count: number) => `${count} image${count > 1 ? 's' : ''}`;
-        /** Non-ratio issues grouped by prod title: "Facebook, LinkedIn: Mixed media aren't allowed". */
-        const others = (type: 'error' | 'warning') => {
-            const byTitle = new Map<string, string[]>();
-            for (const i of issues) {
-                if (i.type !== type || !i.mediaIds.length || i.kind === 'IMAGE_RATIO_RANGE' || i.kind === 'IMAGE_RECOMMENDED_RATIO') continue;
-                byTitle.set(i.title, [...new Set([...(byTitle.get(i.title) ?? []), i.network])]);
-            }
-            return [...byTitle].map(([title, nets]) => ({ title, network: nets.join(', ') }));
-        };
-        const more = (rest: number) => (rest > 0 ? ` (+${rest} more)` : '');
-
-        const crop = ratio('error');
-        const errs = others('error');
-        if (crop.ids.length) {
-            return { severity: 'error', text: `${n(crop.ids.length)} need${crop.ids.length > 1 ? '' : 's'} cropping for ${crop.where}${more(errs.length)}`, fixId: crop.ids[0] };
-        }
-        if (errs.length) return { severity: 'error', text: `${errs[0].network}: ${errs[0].title}${more(errs.length - 1)}` };
-        const soft = ratio('warning');
-        const warns = others('warning');
-        if (soft.ids.length) {
-            return { severity: 'warning', text: `${n(soft.ids.length)} ${soft.ids.length > 1 ? "aren't" : "isn't"} in the recommended ratio for ${soft.where}${more(warns.length)}`, fixId: soft.ids[0] };
-        }
-        if (warns.length) return { severity: 'warning', text: `${warns[0].network}: ${warns[0].title}${more(warns.length - 1)}` };
-
+    status = computed(() => {
         const videos = this.list().filter(m => m.type === 'video').length;
         const count = mediaCountLine(this.networks(), this.list().length - videos, videos);
-        return { text: count ? `${this.summary()} · ${count}` : this.summary() };
+        return count ? `${this.summary()} · ${count}` : this.summary();
     });
 
     thumbLabel(item: MediaItem, index: number): string {
@@ -477,11 +390,6 @@ export class MediaSectionComponent {
         this.openEditor(item);
     }
 
-    openEditorById(id: number): void {
-        const item = this.list().find(m => m.id === id);
-        if (item) this.openEditor(item);
-    }
-
     openEditor(media: MediaItem, focusAlt = false): void {
         if (this.inherited() || this.uploading()) return;
         const target = this.target();
@@ -489,7 +397,6 @@ export class MediaSectionComponent {
             items: this.list(), startId: media.id, networks: this.networks(), focusAlt,
             altMax: this.altMax(), altLimitNote: this.mixedLimits() ? this.minLimitText() : '',
             editLock: this.editLock(), cropLock: this.cropLock(),
-            issuesFor: items => this.marksOf(this.issuesOf(items)),
             ...this.thumbAvailability(),
         };
         ModalComponent.openDialog(this.dialog, { matDialogConfig: {

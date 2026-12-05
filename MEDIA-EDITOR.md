@@ -81,8 +81,9 @@ Scénarios : `one`, `five`, `portrait`, `locked`, `noprofile`, `ai`, `ai2`, `ai3
   - À droite, un rail de 320 px avec, dans l'ordre :
     - les notices ;
     - « Crop ratio » ;
-    - la règle réseau en direct, un message par ligne, ses réseaux groupés ;
     - l'alt text.
+  - Pas d'erreur de règle réseau dans l'éditeur (ni ligne dans le rail, ni pastille sur la pellicule) : elles vivent
+    dans les vérifications de la colonne d'aperçu (décision §7).
 - **Vidéo.** Lecteur à gauche ; à droite la miniature actuelle, « Upload your own » et les images prédéfinies.
 
 ### Le choix du ratio
@@ -137,7 +138,7 @@ la miniature, la rotation et le flip apparaissent dans la vignette du composer e
   avec l'infobulle prod, upload conservé).
 - **Mouvement** : transitions sous `prefers-reduced-motion: no-preference` seulement.
 - **Brouillons** : rien n'est écrit avant Save. « Changé » se mesure sur ce que Save écrirait : choisir un ratio puis
-  revenir à Original ne demande rien. La règle réseau et la pellicule se recalculent sur le brouillon.
+  revenir à Original ne demande rien. La pellicule se recalcule sur le brouillon.
 
 ## 5. Polish et audit
 
@@ -148,8 +149,6 @@ la miniature, la rotation et le flip apparaissent dans la vignette du composer e
     icônes désactivées et les contrôles natifs de la vidéo.
 - Corrigé pendant la passe :
   - pastilles verrouillées qui restaient bleues ;
-  - règle réseau répétée par réseau (« Facebook: … · X: … · LinkedIn: … ») : un message, ses réseaux groupés. Le
-    texte est partagé : la vignette du composer et sa ligne d'alerte le lisent aussi ;
   - ratio d'« Original » tourné affiché « 1.25:1 » au lieu de « 5:4 » ;
   - focus perdu dans la pellicule au clavier, anneau de focus du cadre coupé, Échap sans effet (DS `disableClose`).
 - Ajouté après les décisions :
@@ -188,3 +187,8 @@ Pas d'élévation imbriquée : la modale DS est la seule surface élevée. Le ra
 2. **Filtrage des presets** : on garde seulement les réseaux du post.
 3. **Zoom ×4** relatif à l'ajustement : OK.
 4. **Alt text sous la ligne de flottaison** : on garde le défilement du rail, pas d'onglets.
+5. **Les erreurs de règles réseau n'ont pas leur place dans le bloc Media ni dans l'éditeur** (2026-12-05). Retirés :
+   bordures et pastilles rouges des vignettes, ligne de résumé et son bouton Fix, ligne d'erreur de la rangée
+   héritée, ligne de règle du rail, pastilles de la pellicule. Le bloc garde une ligne neutre (« 4 images, 1 video »)
+   et les erreurs d'upload. Les règles restent dans les vérifications de la colonne d'aperçu.
+   Effet de bord : avec moins de contenu, l'alt text tient maintenant dans le rail à 1440×900.

@@ -11,7 +11,6 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { MediaItem } from '../compose-state';
 import { AI_NOTICES, cropSize, isNoCrop, MediaCrop, MediaThumbnail, NO_CROP } from '../media-rules';
 import { Network } from '../network-rules';
-import { SeverityIconComponent } from '../severity-icon';
 import { AltTextFieldComponent } from './media-editor/alt-text-field';
 import { CropStageFixedComponent } from './media-editor/crop-stage-fixed';
 import { CropToolbarComponent } from './media-editor/crop-toolbar';
@@ -19,7 +18,6 @@ import { FilmstripState, MediaFilmstripComponent } from './media-editor/media-fi
 import { RatioPresetsComponent } from './media-editor/ratio-presets';
 import { VideoCoverPickerComponent } from './media-editor/video-cover-picker';
 
-export type MediaIssueMark = { type: 'error' | 'warning'; text: string };
 
 export interface MediaEditorData {
     items: MediaItem[];
@@ -35,8 +33,6 @@ export interface MediaEditorData {
     cropLock: string;
     /** Open with the alt field focused (the "+ALT" mark). */
     focusAlt?: boolean;
-    /** Network rules on the drafts, per media: the filmstrip and the crop line update as the user crops. */
-    issuesFor?: (items: MediaItem[]) => Map<number, MediaIssueMark>;
     /** Networks among the selected ones with no video thumbnail (Facebook / Instagram Story), by label. */
     thumbUnavailable?: string[];
     /** True when every selected profile is in that list: the picker is locked. */
@@ -61,7 +57,7 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
     selector: 'app-media-editor-modal',
     imports: [
         NgTemplateOutlet, ModalComponent, ButtonComponent, IconButtonComponent, InfoboxComponent, 
-        SeverityIconComponent, AltTextFieldComponent, CropStageFixedComponent, CropToolbarComponent,
+        AltTextFieldComponent, CropStageFixedComponent, CropToolbarComponent,
         MediaFilmstripComponent, RatioPresetsComponent, VideoCoverPickerComponent,
     ],
     template: `
@@ -100,7 +96,6 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
                             <section class="rail-section">
                                 <h3 class="section-title">Crop ratio</h3>
                                 <app-ratio-presets [networks]="data.networks" [item]="m" [crop]="crop()" [disabled]="!canCrop()" (pick)="setRatio($event)"></app-ratio-presets>
-                                <ng-container *ngTemplateOutlet="issueTpl"></ng-container>
                             </section>
                             <hr class="rule" />
                             <ng-container *ngTemplateOutlet="altTpl"></ng-container>
@@ -119,11 +114,6 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
             @if (aiNotice(); as n) { <ap-infobox class="ai-notice" role="status" [type]="n.type">{{ n.text }}</ap-infobox> }
         </ng-template>
 
-        <ng-template #issueTpl>
-            @if (currentIssue(); as issue) {
-                <p class="issue-line" aria-live="polite"><app-severity-icon [type]="issue.type"></app-severity-icon><span>{{ issue.text }}</span></p>
-            }
-        </ng-template>
 
         <ng-template #altTpl>
             <app-alt-text-field fieldId="ed-alt" [rows]="3" [value]="draft().alt ?? ''" [max]="data.altMax" [note]="data.altLimitNote"
@@ -177,10 +167,6 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
         .rule { width: 100%; margin: 0; border: none; border-top: 1px solid var(--ref-color-grey-20); }
 
         .video-wrap { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
-        .issue-line {
-            display: flex; align-items: center; gap: var(--ref-spacing-xxs); margin: 0; color: var(--sys-text-color-default);
-            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
-        }
         .ed-footer { display: flex; justify-content: flex-end; gap: var(--ref-spacing-sm); }
     `],
 })
@@ -198,16 +184,14 @@ export class MediaEditorModalComponent {
     crop = computed<MediaCrop>(() => ({ ...NO_CROP, ...this.draft().crop }));
     canCrop = computed(() => this.current().type === 'image' && !this.data.editLock && !this.data.cropLock);
 
-    /** The media as they would publish with the drafts: filmstrip, live rules, alt preview. */
+    /** The media as they would publish with the drafts: filmstrip, alt preview. */
     liveItems = computed(() => this.data.items.map(m => ({ ...m, ...this.drafts()[m.id] })));
-    private liveIssues = computed(() => this.data.issuesFor?.(this.liveItems()) ?? new Map<number, { type: 'error' | 'warning'; text: string }>());
-    currentIssue = computed(() => this.liveIssues().get(this.current().id) ?? null);
     stripStates = computed(() => {
         const out: Record<number, FilmstripState> = {};
         for (const m of this.data.items) {
             const d = this.drafts()[m.id];
             const edited = (d.alt ?? '') !== (m.alt ?? '') || JSON.stringify(d.crop ?? null) !== JSON.stringify(m.crop ?? null) || d.thumbnail !== m.thumbnail;
-            out[m.id] = { edited, issue: this.liveIssues().get(m.id) };
+            out[m.id] = { edited };
         }
         return out;
     });

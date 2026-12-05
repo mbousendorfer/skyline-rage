@@ -301,6 +301,11 @@ non lisibles côté navigateur.
 
 ---
 
+> **Mise à jour 2026-12-05 (Matthieu).** Les erreurs de règles réseau ne s'affichent plus dans le bloc Media ni
+> dans l'éditeur : plus de marque de règle sur les vignettes, plus de résumé « n image(s) need(s) cropping » ni de
+> Fix. Elles vivent dans les vérifications de la colonne d'aperçu. Ce qui suit sur les marques de règle et le
+> résumé des règles est historique. Voir [MEDIA-EDITOR.md](MEDIA-EDITOR.md) §7.
+
 ## 8. v2 : bande média (2026-12-05)
 
 Prompt : `docs/media/PROMPT-media-uploader-v2.md` (non commité). Objectif : un bloc média **compact** (vide = une

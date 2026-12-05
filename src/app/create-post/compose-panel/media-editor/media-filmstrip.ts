@@ -1,14 +1,11 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
-import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output } from '@angular/core';
 import { MediaItem } from '../../compose-state';
 import { MediaViewComponent } from '../../media-view';
-import { SeverityIconComponent } from '../../severity-icon';
 
 export interface FilmstripState {
     edited: boolean;
-    issue?: { type: 'error' | 'warning'; text: string };
 }
 
 /**
@@ -19,18 +16,17 @@ export interface FilmstripState {
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-filmstrip',
-    imports: [MediaViewComponent, SeverityIconComponent, SymbolComponent, TooltipDirective],
+    imports: [MediaViewComponent, SymbolComponent],
     template: `
         <div class="strip" role="tablist" aria-label="Media of the post" (keydown)="onKey($event)">
             @for (m of items(); track m.id; let i = $index) {
                 @let st = states()[m.id];
                 @let on = m.id === currentId();
                 <button type="button" class="item" role="tab" [attr.aria-selected]="on" [attr.tabindex]="on ? 0 : -1"
-                        [attr.aria-label]="label(m, i, st)" [apTooltip]="st?.issue?.text ?? ''" apTooltipPosition="top"
+                        [attr.aria-label]="label(m, i, st)"
                         (click)="select.emit(m.id)">
                     <app-media-view [item]="m" altText=""></app-media-view>
                     @if (m.type === 'video') { <span class="kind" aria-hidden="true"><ap-symbol symbolId="video" size="xs"></ap-symbol></span> }
-                    @if (st?.issue; as issue) { <span class="issue" aria-hidden="true"><app-severity-icon [type]="issue.type"></app-severity-icon></span> }
                     @if (st?.edited) { <span class="edited" aria-hidden="true"></span> }
                     <span class="index" aria-hidden="true">{{ i + 1 }}</span>
                 </button>
@@ -49,7 +45,6 @@ export interface FilmstripState {
             &[aria-selected="true"]::after { box-shadow: inset 0 0 0 2px var(--ref-color-electric-blue-100); }
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
         }
-        .issue { position: absolute; top: 2px; left: 2px; display: flex; border-radius: 50%; background: var(--ref-color-white); }
         .kind { position: absolute; bottom: 2px; right: 2px; display: flex; padding: 2px; border-radius: var(--sys-border-radius-sm); background: var(--ref-color-white); color: var(--sys-text-color-default); }
         /* Edited: a dot, the convention of unsaved documents. */
         .edited { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ref-color-electric-blue-100); box-shadow: 0 0 0 2px var(--ref-color-white); }
@@ -71,7 +66,6 @@ export class MediaFilmstripComponent {
     label(m: MediaItem, i: number, st?: FilmstripState): string {
         const parts = [`${m.type === 'video' ? 'Video' : 'Image'} ${i + 1} of ${this.items().length}`];
         if (st?.edited) parts.push('edited');
-        if (st?.issue) parts.push(st.issue.text);
         return parts.join(', ');
     }
 
