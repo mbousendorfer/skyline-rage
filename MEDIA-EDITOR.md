@@ -130,12 +130,14 @@ la miniature, la rotation et le flip apparaissent dans la vignette du composer e
   - Flèches pour déplacer le recadrage (Maj = pas de 10 %), `+` et `−` pour zoomer.
   - Presets et pellicule en roving tabindex (flèches, Origine, Fin).
   - PageUp / PageDown changent de média depuis n'importe où.
-  - Échap annule et rend le focus à la vignette d'origine.
+  - Échap, × et Cancel ferment et rendent le focus à la vignette d'origine. Si quelque chose a changé, une
+    confirmation demande d'abord « Discard your changes? » (« Discard changes », même texte que le composer).
   - À l'ouverture, le focus va sur la zone de recadrage, ou sur l'alt text avec `focusAlt`.
 - **États** : chargement, erreur d'image et vidéo illisible (lecteur remplacé par un état, prise d'image désactivée
   avec l'infobulle prod, upload conservé).
 - **Mouvement** : transitions sous `prefers-reduced-motion: no-preference` seulement.
-- **Brouillons** : rien n'est écrit avant Save. La règle réseau et la pellicule se recalculent sur le brouillon.
+- **Brouillons** : rien n'est écrit avant Save. « Changé » se mesure sur ce que Save écrirait : choisir un ratio puis
+  revenir à Original ne demande rien. La règle réseau et la pellicule se recalculent sur le brouillon.
 
 ## 5. Polish et audit
 
@@ -175,13 +177,10 @@ Le flip horizontal utilise `symmetry-vertical` : c'est l'axe de symétrie qui es
 
 Pas d'élévation imbriquée : la modale DS est la seule surface élevée. Le rail et la pellicule sont à plat.
 
-## 7. Questions ouvertes pour Matthieu
+## 7. Décisions de Matthieu
 
-1. **Confirmation « Discard changes »** à la fermeture d'une modale modifiée (interaction-patterns §7). Elle n'est pas
-   faite : Cancel et Échap jettent les brouillons sans demander. On l'ajoute ?
-2. **Filtrage des presets.** La prod montre tous les réseaux ; le proto ne montre que ceux du post. On garde le
-   filtrage ?
-3. **Zoom ×4** relatif à l'ajustement plutôt qu'aux pixels naturels (§3) : OK ?
-
-4. ~~**Alt text sous la ligne de flottaison.**~~ Tranché par Matthieu : on garde le défilement du rail, pas
-   d'onglets.
+1. **Confirmation « Discard changes »** : oui. Fermer une modale modifiée (×, Cancel, Échap) demande d'abord
+   (interaction-patterns §7) ; une modale intacte se ferme directement.
+2. **Filtrage des presets** : on garde seulement les réseaux du post.
+3. **Zoom ×4** relatif à l'ajustement : OK.
+4. **Alt text sous la ligne de flottaison** : on garde le défilement du rail, pas d'onglets.

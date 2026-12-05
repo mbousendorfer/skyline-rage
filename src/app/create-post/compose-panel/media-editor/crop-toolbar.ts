@@ -37,7 +37,8 @@ import { MediaCrop, Rotation, ZOOM_MAX } from '../../media-rules';
     `,
     styles: [`
         :host { display: block; }
-        .bar { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); min-height: 36px; }
+        /* Wraps in a narrow modal (under ~1000px) rather than running under the rail. */
+        .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ref-spacing-xxxs); min-height: 36px; }
         .zoom { display: flex; align-items: center; gap: var(--ref-spacing-xs); }
         .label, .value, .size { color: var(--sys-text-color-default); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); }
         .value, .size { font-variant-numeric: tabular-nums; }

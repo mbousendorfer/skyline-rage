@@ -492,7 +492,11 @@ export class MediaSectionComponent {
             issuesFor: items => this.marksOf(this.issuesOf(items)),
             ...this.thumbAvailability(),
         };
-        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data, maxWidth: '95vw' } }, MediaEditorModalComponent)
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: {
+            data, maxWidth: '95vw',
+            // Every close goes through the editor: unsaved drafts ask "Discard changes" first.
+            closePredicate: (result: unknown, _config: unknown, editor: unknown) => !editor || (editor as MediaEditorModalComponent).canClose(result),
+        } }, MediaEditorModalComponent)
             .afterClosed().subscribe((result: MediaEditorResult | undefined) => {
                 for (const r of result ?? []) this.state.updateMedia(target, r.id, { alt: r.alt, crop: r.crop, thumbnail: r.thumbnail });
                 setTimeout(() => this.thumbEl(media.id)?.focus());

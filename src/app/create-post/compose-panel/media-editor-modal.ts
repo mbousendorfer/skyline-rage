@@ -1,12 +1,13 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { ButtonComponent } from '@agorapulse/ui-components/button';
+import { ConfirmModalComponent } from '@agorapulse/ui-components/confirm-modal';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { InfoboxComponent } from '@agorapulse/ui-components/infobox';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MediaItem } from '../compose-state';
 import { AI_NOTICES, cropSize, isNoCrop, MediaCrop, MediaThumbnail, NO_CROP } from '../media-rules';
 import { Network } from '../network-rules';
@@ -49,7 +50,8 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
 
 /**
  * "Edit media": crop (prod cropper parity), alternative text and video thumbnail for every media of the post, in
- * one DS modal. Edits are drafts: Save writes them all, Cancel drops them.
+ * one DS modal. Edits are drafts: Save writes them all; Cancel, × and Escape drop them, after a
+ * "Discard changes" confirmation when something changed (opener passes `closePredicate: canClose`).
  *
  * Fixed frame: the image moves and zooms under a frame that stays at the published ratio. The rail beside it holds
  * the notices, the ratio presets with the live network rule, and the alt text; the filmstrip moves between media.
@@ -185,6 +187,7 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
 export class MediaEditorModalComponent {
     dialogRef = inject<MatDialogRef<MediaEditorModalComponent, MediaEditorResult>>(MatDialogRef);
     data = inject<MediaEditorData>(MAT_DIALOG_DATA);
+    private dialog = inject(MatDialog);
     readonly isNoCrop = isNoCrop;
 
     currentId = signal(this.data.startId);
@@ -214,7 +217,7 @@ export class MediaEditorModalComponent {
     positionText = computed(() => `${this.index() + 1} of ${this.data.items.length}`);
 
     constructor() {
-        // The DS modal sets disableClose (no backdrop dismissal); Escape still cancels, like the Cancel button.
+        // The DS modal sets disableClose (no backdrop dismissal); Escape still closes, like the Cancel button.
         // A layer inside the editor that handles Escape itself calls preventDefault and keeps the editor open.
         this.dialogRef.keydownEvents().pipe(takeUntilDestroyed()).subscribe(e => {
             if (e.key === 'Escape' && !e.defaultPrevented) this.dialogRef.close();
@@ -248,10 +251,38 @@ export class MediaEditorModalComponent {
     setAlt(alt: string): void { this.patch({ alt: alt || undefined }); }
     setThumbnail(t: MediaThumbnail): void { this.patch({ thumbnail: t }); }
 
-    save(): void {
-        this.dialogRef.close(this.data.items.map(m => {
-            const d = this.drafts()[m.id];
+    /** What Save writes: trimmed alt, no crop object when nothing is cropped. */
+    private result(drafts: Record<number, Draft>): MediaEditorResult {
+        return this.data.items.map(m => {
+            const d = drafts[m.id];
             return { id: m.id, alt: d.alt?.trim() || undefined, crop: isNoCrop(d.crop) ? undefined : d.crop, thumbnail: d.thumbnail };
-        }));
+        });
+    }
+    private readonly initial = JSON.stringify(this.result(this.drafts()));
+    /** Changed in what Save would write: a ratio picked then set back to Original is no change. */
+    dirty = computed(() => JSON.stringify(this.result(this.drafts())) !== this.initial);
+
+    save(): void { this.dialogRef.close(this.result(this.drafts())); }
+
+    private confirming = false;
+    private discarding = false;
+    /** `closePredicate` for every close (×, Cancel, Escape): unsaved changes ask first (interaction-patterns §7). */
+    canClose(result: unknown): boolean {
+        if (result !== undefined || this.discarding || !this.dirty()) return true;
+        if (!this.confirming) {
+            this.confirming = true;
+            ConfirmModalComponent.open(this.dialog, {
+                headerTitle: 'Discard your changes?',
+                contentText: 'Your changes won’t be saved.',
+                footerCancelButtonId: 'cancel', footerCancelButtonLabel: 'Cancel',
+                footerConfirmButtonId: 'confirm', footerConfirmButtonLabel: 'Discard changes',
+            }).afterClosed().subscribe(ok => {
+                this.confirming = false;
+                if (!ok) return;
+                this.discarding = true;
+                this.dialogRef.close();
+            });
+        }
+        return false;
     }
 }
