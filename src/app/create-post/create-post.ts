@@ -202,7 +202,7 @@ import { SchedulingModalComponent, ScheduleDates, formatDay, formatTime } from '
                      (@agorapulse/ngx-daterangepicker-material) this npm build can't install: Publish now stays a separate stroked button. -->
                 @if (state.hasScheduling() && !state.isDraft()) {
                     @let blockers = scheduleBlockers();
-                    <span [apTooltip]="ctaBlockers().join(' ') || 'Close composer after publishing'" apTooltipPosition="top">
+                    <span [apTooltip]="ctaBlockers().join(' ')" [apTooltipDisabled]="ctaBlockers().length === 0" apTooltipPosition="top">
                         <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" [disabled]="ctaBlockers().length > 0" (click)="submit('publish')">Publish now</ap-button>
                     </span>
                     <span [apTooltip]="blockers.join(' ')" [apTooltipDisabled]="blockers.length === 0" apTooltipPosition="top">
@@ -411,14 +411,15 @@ export class CreatePostComponent {
         return more ? `${formatDay(first)} +${more}` : `${formatDay(first)} at ${formatTime(first)}`;
     });
 
-    /** Schedule adds prod's schedulingChecks to the common reasons; Publish now ignores the dates. */
-    scheduleBlockers = computed(() => {
+    /** Schedule adds prod's schedulingChecks to the common reasons; Publish now ignores the dates. A method, not a
+     * computed, so the past-date check reads the clock again on each render and in submit(). */
+    scheduleBlockers(): string[] {
         const reasons = [...this.ctaBlockers()];
         if (this.state.profilesWithoutDates()) reasons.push(`There are ${this.state.profilesWithoutDates()} profile(s) with missing scheduling date`);
         const past = this.state.pastDateProfiles();
         if (past) reasons.push(`There are ${past} profile(s) with scheduling date in the past`);
         return reasons;
-    });
+    }
 
     openScheduling(): void {
         ModalComponent.openDialog(

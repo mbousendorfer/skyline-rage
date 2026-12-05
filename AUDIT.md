@@ -605,5 +605,9 @@ quatre réseaux suivent maintenant une seule anatomie :
   { usePopover: false }` dans `app.config.ts` les remet dans le conteneur d'overlay.
 - Dépendances ajoutées (peers déclarés du DS, requis par `ap-neo-date-picker`) : `dayjs`, `ngxtension@7.2.0`,
   installées avec `--legacy-peer-deps` à cause du conflit existant `ui-animations` / `ui-theme`.
+- « Add another date » et « Show recommended times » sont des `ap-button` ghost bleus (comme « Add option » au lot 7).
+  Exceptions assumées : le déclencheur de jour (`.day`, hauteur `--comp-input-height`) et les créneaux recommandés
+  (`.slot`) restent des boutons locaux aux tokens DS, faute de composant DS équivalent.
+- Contrôles « date passée » : relus au rendu, au clic sur Schedule et au clic sur Apply de la modale.
 - Reporté : le calendrier latéral des posts déjà planifiés, l'avertissement d'heure de l'appareil, les fuseaux non
   définis.

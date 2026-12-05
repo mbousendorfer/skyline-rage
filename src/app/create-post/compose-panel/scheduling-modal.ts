@@ -108,16 +108,14 @@ type Editor = { mode: 'all' | 'add' | 'edit'; profileId?: string; index?: number
                                         }
                                     </div>
                                 } @else {
-                                    <button type="button" class="link" (click)="recommendedOpen.set(p.id + i)">Show recommended times</button>
+                                    <ap-button class="hug" [config]="{ style: 'ghost', color: 'blue' }" (click)="recommendedOpen.set(p.id + i)">Show recommended times</ap-button>
                                 }
                             </div>
                         }
 
                         @if (list.length > 0) {
                             <span class="hug" [apTooltip]="twitterOneDate" [apTooltipDisabled]="!xBlocked" apTooltipPosition="top">
-                                <button type="button" class="link" [disabled]="xBlocked" (click)="openEditor($event, 'add', p.id)">
-                                    <ap-symbol symbolId="calendar--plus" size="sm"></ap-symbol>Add another date
-                                </button>
+                                <ap-button [config]="{ style: 'ghost', color: 'blue' }" symbolId="calendar--plus" symbolPosition="left" [disabled]="xBlocked" (click)="openEditor($event, 'add', p.id)">Add another date</ap-button>
                             </span>
                         }
                     </section>
@@ -132,7 +130,7 @@ type Editor = { mode: 'all' | 'add' | 'edit'; profileId?: string; index?: number
                 <span class="right">
                     <ap-button [config]="{ style: 'ghost', color: 'grey' }" (click)="ref.close()">Cancel</ap-button>
                     <span [apTooltip]="applyBlocker()" [apTooltipDisabled]="!applyBlocker()" apTooltipPosition="top">
-                        <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="!!applyBlocker()" (click)="ref.close(dates())">Apply</ap-button>
+                        <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="!!applyBlocker()" (click)="apply()">Apply</ap-button>
                     </span>
                 </span>
             </div>
@@ -174,17 +172,12 @@ type Editor = { mode: 'all' | 'add' | 'edit'; profileId?: string; index?: number
         .date { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); padding-left: var(--ref-spacing-xl); }
         .date-line { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
         .day {
-            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxs); height: 36px; padding: 0 var(--ref-spacing-xs);
+            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxs); height: var(--comp-input-height); padding: 0 var(--ref-spacing-xs);
             border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-sm); background: var(--ref-color-white); cursor: pointer;
             font-family: var(--ref-font-family); font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-default);
         }
         .day:hover { border-color: var(--ref-color-electric-blue-100); }
         .time { width: 128px; }
-        .link {
-            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); align-self: flex-start; padding: 0; border: none; background: none; cursor: pointer;
-            font-family: var(--ref-font-family); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--ref-color-electric-blue-100);
-        }
-        .link:disabled { cursor: not-allowed; color: var(--sys-text-color-light); }
         .hug { align-self: flex-start; }
         .slots { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
         .slot {
@@ -259,7 +252,7 @@ export class SchedulingModalComponent {
         const e = this.editor();
         if (!e) return;
         this.editor.set(null);
-        e.origin.focus();
+        (e.origin.querySelector('button') ?? e.origin).focus(); // ap-button hosts hold their <button> inside
     }
 
     /** Escape closes the popover only, not the modal under it. */
@@ -297,6 +290,13 @@ export class SchedulingModalComponent {
     remove(profileId: string, index: number): void {
         this.recommendedOpen.set(null);
         this.update(profileId, list => list.filter((_, i) => i !== index));
+    }
+
+    /** Re-reads the clock first: a date may have passed while the modal sat open. */
+    apply(): void {
+        this.now.set(Date.now());
+        if (this.applyBlocker()) return;
+        this.ref.close(this.dates());
     }
 
     clearAll(): void {
