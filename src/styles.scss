@@ -20,6 +20,22 @@
 // Non-DS, deliberate: the social preview cards mimic each network's native chrome.
 @use 'network-chrome';
 
+// Undo snackbar (media tray, Q-H). The store sends snackbarType 0 ("info"), whose DS tokens were removed
+// (`--comp-snackbar-info-*`: Snackbar only ships Success and Error), so the thread draws it with no surface.
+// A neutral surface from existing tokens; padding, radius, shadow and text already come from the component.
+ap-snackbars-thread .thread-container .item.info {
+    background-color: var(--ref-color-white);
+    border: 1px solid var(--ref-color-grey-20);
+}
+
+// Media detail panel (media-section): the CDK pane takes the room left by flexible dimensions,
+// so the panel can scroll inside it instead of covering the thumbnails it belongs to.
+.cdk-overlay-pane.media-panel-pane {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+}
+
 html,
 body {
     height: 100%;

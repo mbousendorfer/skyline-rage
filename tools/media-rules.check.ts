@@ -1,6 +1,6 @@
 // Self-check of the media rules. Run: node --experimental-strip-types tools/media-rules.check.ts
 import assert from 'node:assert/strict';
-import { cropSize, formatRatio, mediaIssues } from '../src/app/create-post/media-rules.ts';
+import { cropSize, formatRatio, mediaCountLine, mediaIssues } from '../src/app/create-post/media-rules.ts';
 
 let id = 0;
 const img = (width: number, height: number, extra = {}) => ({ id: ++id, url: '', type: 'image' as const, width, height, ...extra });
@@ -46,4 +46,9 @@ assert.deepEqual(kinds(mediaIssues('instagram', [img(3000, 1000, { crop: { ratio
 // Instagram requires a media, but not while the first one is still uploading.
 assert.deepEqual(kinds(mediaIssues('instagram', [])), ['MEDIA_REQUIRED']);
 assert.deepEqual(kinds(mediaIssues('instagram', [img(1080, 1350, { upload: { progress: 10 } })])), []);
+// Tray status line: the strictest capped network; nothing for mixed or uncapped media.
+assert.equal(mediaCountLine(['facebook', 'twitter', 'instagram'], 3, 0), '3 of 4 for X (Twitter)');
+assert.equal(mediaCountLine(['instagram', 'linkedin'], 0, 1), '1 of 1 for LinkedIn');
+assert.equal(mediaCountLine(['facebook'], 5, 0), '');
+assert.equal(mediaCountLine(['twitter'], 1, 1), '');
 console.log('media-rules: all checks passed');

@@ -299,3 +299,91 @@ non lisibles côté navigateur.
   côté footer, compose-audit.
 - PDF LinkedIn, miniature vidéo, rotation / flip : toujours hors périmètre (§6).
 
+---
+
+## 8. v2 : bande média (2026-12-05)
+
+Prompt : `docs/media/PROMPT-media-uploader-v2.md` (non commité). Objectif : un bloc média **compact** (vide = une
+ligne, rempli = une rangée de vignettes) et **facile** (chaque geste à un clic ou une touche, au plus près du média).
+
+### Arbitrages de Matthieu (Q-A à Q-H)
+
+| Question | Choix |
+|---|---|
+| Q-A Emplacement | **B** : bande sœur collée sous l'éditeur (8 px), `post-editor.ts` intact. |
+| Q-B Carte « Media » | **En-tête minimal** : « Media » est le libellé en tête de ligne, pas de repli. |
+| Q-C Vignettes | **56 px**. |
+| Q-D Détail | **Popover ancré**, écriture directe ; recadrage fin en modale Cancel / Save. |
+| Q-E Marqueur d'alt | Chip **« +ALT »** (sigle) ; rempli = icône `alt-text` + tooltip. |
+| Q-F Alt par IA | Bouton mermaid **désactivé**, tooltip « Not available in this prototype ». |
+| Q-G Entrée | **Ouvre le détail** ; Espace saisit pour réordonner. |
+| Q-H Snackbar | Traité **dans cette PR** (surface neutre tokenisée). |
+
+### Hauteurs mesurées (`app-media-section`, 1440×900, `getBoundingClientRect().height`)
+
+| Zone | Avant (v1) | Après (v2) | Cible |
+|---|---|---|---|
+| Base, aucun média | 245 px | **36 px** | ≤ 40 |
+| Base, 1 à 7 médias (une rangée à 1440) | 219 px | **96 px** avec un bouton Fix ou « Use base media », 78 px sans | ≤ 96 |
+| Base, 8 médias et plus | — | 142 px : la bande passe à la ligne (8 vignettes + la tuile Ajouter = 568 px pour une colonne de 562 px), jamais de défilement horizontal | ≤ 96 dépassé, assumé |
+| Profil qui hérite | 53 px | **52 px** (36 + padding de la carte) | ≤ 52 |
+| Profil personnalisé, rempli | 282 px | **112 px** (bande 96 + padding 16) | — |
+| Alt text sur 4 images | 4 × (menu au survol → modale → Save) | **4 × (clic sur « +ALT » → taper)**, vérifié au vrai clavier | — |
+
+### Lots
+
+| Lot | Fait | Écart, et pourquoi |
+|---|---|---|
+| V0 | Mesures et captures avant (`docs/media/v2/before-*`). | — |
+| V1 | Bande, vignette 56 px (marques : upload > règle > alt > durée > supprimer), tuile d'ajout, ligne vide, ligne de statut (refus > requis > règles > compte), suppression + undo, spike du panneau (overlay CDK). | Supprimer = **`ap-close-button`** (20 px) et non `ap-icon-button` (36 px : 64 % de la vignette). |
+| V2 | Panneau : alt (compteur, plafond min), « Generate with AI » désactivé, ratios en un clic, verrous (upload, aucun profil, tags IG), vidéo (aperçu muet, Delete video), clavier (Entrée, Suppr / Retour arrière, Échap). | Ratios en **boutons DS qui passent à la ligne** (sélection = stroked blue) : `ap-segmented-control` ne passe pas à la ligne, 8 ratios ne tiennent pas. Panneau en **360 px** (et non 320) pour 2 rangées de ratios. Texte « Character limit is set to the minimum… » en tooltip d'une icône info près du compteur (3 lignes de moins). |
+| V3 | Modale réduite à scène + zoom + presets, une seule image, Save **primary blue** ; onglet Alt et pellicule retirés. À la fermeture, le panneau se rouvre sur la même vignette. | — |
+| V4 | ⌘V de fichiers vers la bande de l'éditeur focalisé ; profil qui hérite : rien n'est ajouté, message 6 s ; bande alignée dans la carte de personnalisation ; liste vide d'un profil personnalisé + « Use base media ». | Sur un profil, l'indice vide n'affiche que la limite : « Drag & drop files anywhere » est faux (seule sa bande prend le dépôt). L'indice tronque sur une ligne, texte complet en tooltip. |
+| V5 | Aperçus non régressés (ordre, `alt` réel, recadrage, badge ALT de X), cette section, `AUDIT.md` 4.1 / 4.3 / 4.4. | — |
+
+### Comportements choisis (à relire)
+
+- **Panneau sans backdrop** : un clic sur une autre vignette y déplace le panneau en un clic (critère alt). Clic dehors,
+  Échap ou Done le ferment ; le focus revient à la vignette.
+- **Le panneau ne couvre jamais la bande** : dimensions flexibles + défilement interne ; s'il manque de place sous la
+  vignette, la colonne remonte d'abord (`scroll-margin-top` 60 px).
+- **Alt text** : écrit à la frappe (Q-D), espaces de bord retirés en quittant le média, **Échap restaure** le texte
+  d'ouverture (règle maison §9 : pas d'enregistrement implicite irréversible).
+- **Refus d'upload** : lignes de statut empilées avec un seul `close`, au-dessus de la ligne de statut ; elles
+  disparaissent au prochain ajout réussi. Remplace l'infobox prod.
+- Résumé des règles : ratio en erreur → « n image(s) need(s) cropping for … » + **Fix** ; ratio conseillé →
+  « … isn't in the recommended ratio for … » + Fix ; autres règles → titre prod verbatim, réseaux groupés
+  (« Facebook, LinkedIn, X (Twitter): Mixed media aren't allowed »), « (+n more) ».
+- Durée vidéo au format existant (`formatDuration` : « 1.9 s », « 3:00 »).
+- **Pendant un upload**, une vignette ne s'ouvre pas (souris comme clavier) : supprimer un média à moitié envoyé puis
+  l'annuler ramènerait un média bloqué en upload.
+- **Coller du texte avec des fichiers** (copie depuis Excel ou Word, qui joint une image des cellules) : l'éditeur prend le
+  texte, la bande n'ajoute rien. Un fichier ou une capture seuls s'ajoutent.
+- **Aucun profil sélectionné** : le panneau s'ouvre, champ alt et ratios verrouillés (« Select a social profile first »),
+  pas de compteur (aucune limite à afficher).
+- **Tags Instagram** : ratios et « Adjust crop » désactivés, infobulle prod « You cannot crop an image while it has tags ».
+- Le ratio actif est annoncé par son nom accessible (« 4:5, selected ») : `ap-button` ne transmet pas `aria-pressed` au
+  bouton interne.
+
+### Wording nouveau, à valider (pas de clé prod)
+
+« +ALT », « Adjust crop », « Fix », « Done », « Ratio », « Generate with AI », « 1 image needs cropping for Instagram »,
+« 1 image isn't in the recommended ratio for Instagram », « 3 of 4 for X (Twitter) », « (+n more) »,
+« Customize media to add files to this profile », « Dismiss upload errors » (aria), « Image details » / « Video details »
+(aria). Décision liée : la ligne de statut remplace l'infobox prod d'erreur d'upload.
+
+### Écarts aux règles maison, à arbitrer
+
+- `interaction-patterns` §9 (édition en ligne = Save explicite) : l'alt s'écrit à la frappe (Q-D) ; Échap restaure.
+- `interaction-patterns` §1 / §2 (suppression = modale de confirmation ; undo « TO ARBITRATE ») : suppression immédiate +
+  undo, décidé en v1 (Q1).
+- Snackbar d'undo : le store envoie le type 0 (« info »), dont les tokens DS n'existent plus ; surface neutre ajoutée dans
+  `styles.scss`. L'icône reste celle du DS pour « info » (`single-chat-bubble`). Passer `offerUndo` en type 1 (succès,
+  vert) serait plus DS mais touche le store hors du bloc média : laissé à compose-audit.
+
+### Suites (hors de ma zone)
+
+- Blocage du CTA pendant l'upload : footer, compose-audit (inchangé).
+- Dépôt de fichiers sur toute la carte d'un profil personnalisé (aujourd'hui sa bande seulement).
+- Vrai traitement d'image (le recadrage reste non destructif), miniature vidéo, PDF LinkedIn : toujours hors périmètre.
+
