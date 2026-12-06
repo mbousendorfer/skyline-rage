@@ -18,8 +18,8 @@ reste lisible dans le commit `f56035d`.
   est sauté.
 - Footer : « Clear all dates » à gauche, Cancel et Apply à droite.
 
-La barre de démo est retirée. Pour les captures, `?scenario=<nom>` ouvre encore la modale sur un jeu de données
-(`scheduling-scenarios.ts`), sans interface et sans écrire dans le composer, comme `?demo=` pour l'éditeur de médias.
+La barre de démo est retirée ; dans `create-post.ts`, seuls les imports changent par rapport à main. Les captures
+ci-dessous ont été prises avec les jeux de données de la phase 1 (commit `1b7882e`), retirés depuis.
 
 ## Avant (D) / après
 
@@ -60,8 +60,9 @@ calendrier latéral façon Semrush pour consulter ce qui est déjà programmé.
 - Les lignes sont aérées (16 px de padding, 24 px entre le profil et ses dates) ; la liste défile.
 - « 1 posts already scheduled » est le wording prod, gardé tel quel.
 - L'étoile des heures recommandées est un choix à moi ; la prod a un lien texte « Show recommended times ».
-- Ajouter une date met le focus sur le jour de la nouvelle date ; supprimer une date le met sur la suivante, sinon sur
-  « Add date ».
+- Ajouter une date met le focus sur le jour de la nouvelle date ; supprimer une date le met sur le jour de la suivante,
+  sinon sur « Add date ».
+- Dans la liste des heures, Tab atteint « Apply to all » (Espace coche), Maj+Tab revient à la recherche.
 
 ## Écarts avec la prod
 
@@ -86,13 +87,15 @@ calendrier latéral façon Semrush pour consulter ce qui est déjà programmé.
 Polish :
 - anneaux de focus sur le champ jour et le lien d'aide, bordure bleue sur le champ jour quand son calendrier est ouvert ;
 - même padding pour les trois popovers ;
-- code mort retiré (le libellé réseau, les entrées réservées à A ou à D).
+- « Apply to all » atteignable au clavier (avant, Tab fermait la liste) ;
+- après suppression d'une date, le focus partait toujours sur « Add date » au lieu de la date suivante : corrigé ;
+- code mort retiré (le libellé réseau, les entrées réservées à A ou à D, les jeux de données des captures).
 
 Audit :
 
 | # | Dimension | Score | Constat |
 |---|---|---|---|
-| 1 | Accessibilité | 3 | Tout se fait au clavier (calendrier aux flèches, Escape ferme la couche interne et rend le focus), libellés et rôles en place. Le bleu DS (#178dfe) en texte ne fait que 3,3:1 sur blanc : c'est le token du DS, à remonter à l'équipe DS. |
+| 1 | Accessibilité | 3 | Tout se fait au clavier (calendrier aux flèches, « Apply to all » compris, Escape ferme la couche interne et rend le focus), libellés et rôles en place. Le bleu DS (#178dfe) en texte ne fait que 3,3:1 sur blanc : c'est le token du DS, à remonter à l'équipe DS. |
 | 2 | Performance | 4 | Signaux et OnPush, pas d'animation coûteuse. |
 | 3 | Theming | 4 | Tokens DS partout ; quelques tailles fixes de mise en page (colonne profil 208 px, heure 152 px). |
 | 4 | Responsive | 2 | Propre à 1280×720 et 1440×900. **En dessous d'environ 1100 px de large, le volet gauche est rogné** (300 + 780 px dépassent la largeur max de `ap-modal`). Non corrigé : hors des tailles demandées, et le composer lui-même est pensé desktop. |
@@ -105,11 +108,17 @@ heures recommandées verrouillées par le plan.
 
 ## Vérifié
 
-- Navigateur intégré à 1440×900 et 1280×720, console sans erreur ; captures Chrome headless ci-dessus.
-- Clavier : Tab jusqu'au jour, Entrée ouvre le calendrier sur le jour sélectionné, → puis Entrée change le jour
-  (« Dec 7 » → « Dec 8 »), le focus revient au champ ; la modale reste ouverte.
-- Add date to all profiles saute le X déjà daté ; « Apply to all » passe toutes les dates à la même heure en gardant
-  leur jour ; heures recommandées depuis l'étoile.
+Dans le navigateur intégré à 1440×900, depuis le bouton Date & time du composer, après le passage à B seul. Le focus
+de départ est posé par script, puis tout se fait au clavier :
+- Add date : le focus va sur le jour de la nouvelle date. Supprimer la première de deux dates : focus sur la suivante
+  (« Dec 7 ») ; supprimer la dernière : focus sur « Add date ».
+- Jour : Entrée ouvre le calendrier sur le jour sélectionné, → puis Entrée change le jour (« Dec 7 » → « Dec 8 »),
+  le focus revient au champ, la modale reste ouverte.
+- Add date to all profiles, X déjà daté : Escape ferme le popover seul et rend le focus au bouton ; → puis Entrée,
+  Apply : les trois autres profils reçoivent la date, le X garde la sienne, le focus revient au bouton.
+- Apply to all : Entrée ouvre la liste, Tab, Espace, Maj+Tab, « 9:30 pm », ↓, Entrée : les 4 dates passent à 9:30 PM.
+- Aller-retour : Apply affiche « Dec 6, 2026 at 9:30 PM » dans le footer du composer ; la réouverture montre les 4 dates.
+- 1280×720 (profil sans date) et 1024 px (rognage noté dans l'audit) ; console sans erreur.
 - `ng build` propre ; `tools/scheduling-rules.check.ts` : « scheduling rules: ok ».
 
 ## Checklist de parité (cœur)

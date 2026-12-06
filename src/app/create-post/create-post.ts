@@ -14,8 +14,7 @@ import { ComposeStateService } from './compose-state';
 import { ActivityService } from './activity/activity.service';
 import { ActivityTabsComponent } from './activity/activity-tabs';
 import { SchedulingModalComponent } from './compose-panel/scheduling/scheduling-modal';
-import { ScheduleDates, SchedulingData, formatDay, formatTime } from './compose-panel/scheduling/scheduling-rules';
-import { urlScenario } from './compose-panel/scheduling/scheduling-scenarios';
+import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling/scheduling-rules';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -196,14 +195,13 @@ export class CreatePostComponent {
         return reasons;
     }
 
-    /** `scenario`: a capture fixture replaces the composer's data, and its result is dropped. */
-    openScheduling(scenario: SchedulingData | null = null): void {
+    openScheduling(): void {
         ModalComponent.openDialog(
             this.dialog,
-            { matDialogConfig: { data: scenario ?? { profiles: this.state.selectedProfiles(), dates: this.state.scheduleDates() } } },
+            { matDialogConfig: { data: { profiles: this.state.selectedProfiles(), dates: this.state.scheduleDates() } } },
             SchedulingModalComponent,
         ).afterClosed().subscribe((result?: ScheduleDates) => {
-            if (result && !scenario) this.state.scheduleDates.update(all => ({ ...all, ...result }));
+            if (result) this.state.scheduleDates.update(all => ({ ...all, ...result }));
         });
     }
 
@@ -216,11 +214,7 @@ export class CreatePostComponent {
     ]);
 
     constructor() {
-        afterNextRender(() => {
-            this.initialSnapshot = this.snapshot();
-            const scenario = urlScenario();
-            if (scenario) this.openScheduling(scenario);
-        });
+        afterNextRender(() => (this.initialSnapshot = this.snapshot()));
     }
 
     /** Prod closes the composer after the action; the proto confirms with a snackbar (invented wording) and stays. */

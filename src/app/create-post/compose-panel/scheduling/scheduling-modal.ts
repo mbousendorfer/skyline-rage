@@ -124,7 +124,7 @@ export class SchedulingModalComponent {
     removeDate(id: string, i: number): void {
         this.dates.update(d => ({ ...d, [id]: d[id].filter((_, j) => j !== i) }));
         // Focus stays in the row: the next date's day field, else the row's Add date.
-        setTimeout(() => (this.dayAt(id, Math.min(i, this.dates()[id].length - 1))?.focus() ?? this.rowAdd(id)?.focus()));
+        setTimeout(() => (this.dayAt(id, Math.min(i, this.dates()[id].length - 1)) ?? this.rowAdd(id))?.focus());
     }
     addDate(p: Profile): void {
         this.now.set(Date.now());

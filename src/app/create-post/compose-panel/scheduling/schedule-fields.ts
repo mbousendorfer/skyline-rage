@@ -199,7 +199,7 @@ export function parseTime(term: string): string | null {
             @if (applyToAll()) {
                 <!-- Prod's timepicker "Apply to all": the next time picked goes to every date, each keeping its day. -->
                 <ng-template ng-footer-tmp>
-                    <span class="apply-all" apTooltip="Apply this time to all dates in this group of posts" apTooltipPosition="right">
+                    <span class="apply-all" apTooltip="Apply this time to all dates in this group of posts" apTooltipPosition="right" (keydown)="onFooterKey($event)">
                         <ap-checkbox name="apply-time-to-all" [checked]="allChecked()" (change)="allChecked.set($event)">Apply to all</ap-checkbox>
                     </span>
                 </ng-template>
@@ -241,10 +241,27 @@ export class ScheduleTimeComponent {
             this.applyAll.emit(time);
         } else this.valueChange.emit(at(this.value(), time));
     }
+    /** In "Apply to all": Shift+Tab goes back to the search, Escape closes the list. */
+    onFooterKey(event: KeyboardEvent): void {
+        if (event.key === 'Tab' && event.shiftKey) {
+            event.preventDefault();
+            this.panel()?.querySelector<HTMLInputElement>('ap-dropdown-search-form input')?.focus();
+        } else if (event.key === 'Escape') {
+            event.stopPropagation();
+            this.select().close();
+        }
+    }
+    private panel = () => document.getElementById(this.select().dropdownId);
     /** Runs before ng-select's own handling: an open list closes on Escape without the event reaching the modal. */
     readonly onKey = (event: KeyboardEvent): boolean => {
         const select = this.select();
         if (event.key === 'Escape' && select.isOpen()) event.stopPropagation();
+        // Tab from the search reaches "Apply to all" instead of closing the list (ng-select closes on Tab).
+        if (event.key === 'Tab' && !event.shiftKey && select.isOpen() && this.applyToAll()) {
+            event.preventDefault();
+            this.panel()?.querySelector<HTMLInputElement>('.apply-all input')?.focus();
+            return false;
+        }
         // Enter on a typed time that matches no step uses it, as "Use" does.
         if (event.key === 'Enter' && select.isOpen() && select.itemsList.filteredItems.length === 0 && parseTime(select.searchTerm)) {
             event.preventDefault();
