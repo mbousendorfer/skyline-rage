@@ -1,0 +1,171 @@
+[
+ {
+  "file": "docs/destination/off-cold-1280.jpg",
+  "url": "http://localhost:4292/",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/off-cold-1440.jpg",
+  "url": "http://localhost:4292/",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/destination/on-cold-1280.jpg",
+  "url": "http://localhost:4292/?flags=no-default-profile",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/on-cold-1440.jpg",
+  "url": "http://localhost:4292/?flags=no-default-profile",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/destination/off-inbox-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-inbox",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/off-inbox-1440.jpg",
+  "url": "http://localhost:4292/?demo=dest-inbox",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/destination/on-inbox-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-inbox&flags=no-default-profile",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/on-inbox-1440.jpg",
+  "url": "http://localhost:4292/?demo=dest-inbox&flags=no-default-profile",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/destination/off-five-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-five",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/on-five-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-five&flags=customization-visible",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/off-three-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-three",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/off-three-1440.jpg",
+  "url": "http://localhost:4292/?demo=dest-three",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/destination/on-three-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-three&flags=customization-visible",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/on-three-1440.jpg",
+  "url": "http://localhost:4292/?demo=dest-three&flags=customization-visible",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/destination/off-three-edit-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-three",
+  "width": 1280,
+  "height": 720,
+  "js": "const w=ms=>new Promise(r=>setTimeout(r,ms)); ng.getComponent(document.querySelector('app-compose-panel')).state.baseText.update(t=>t.replace('Quite nice !','Quite nice!')); await w(400);"
+ },
+ {
+  "file": "docs/destination/on-three-edit-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-three&flags=customization-visible",
+  "width": 1280,
+  "height": 720,
+  "js": "const w=ms=>new Promise(r=>setTimeout(r,ms)); ng.getComponent(document.querySelector('app-compose-panel')).state.baseText.update(t=>t.replace('Quite nice !','Quite nice!')); await w(400);"
+ },
+ {
+  "file": "docs/destination/on-three-edit-1440.jpg",
+  "url": "http://localhost:4292/?demo=dest-three&flags=customization-visible",
+  "width": 1440,
+  "height": 900,
+  "js": "const w=ms=>new Promise(r=>setTimeout(r,ms)); ng.getComponent(document.querySelector('app-compose-panel')).state.baseText.update(t=>t.replace('Quite nice !','Quite nice!')); await w(400);"
+ },
+ {
+  "file": "docs/destination/on-apply-preview-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-three&flags=customization-visible",
+  "width": 1280,
+  "height": 720,
+  "js": "const w=ms=>new Promise(r=>setTimeout(r,ms)); ng.getComponent(document.querySelector('app-compose-panel')).state.baseText.update(t=>t.replace('Quite nice !','Quite nice!')); await w(400); document.querySelector('app-customization-reminder .actions button').click(); await w(900);"
+ },
+ {
+  "file": "docs/destination/on-apply-preview-1440.jpg",
+  "url": "http://localhost:4292/?demo=dest-three&flags=customization-visible",
+  "width": 1440,
+  "height": 900,
+  "js": "const w=ms=>new Promise(r=>setTimeout(r,ms)); ng.getComponent(document.querySelector('app-compose-panel')).state.baseText.update(t=>t.replace('Quite nice !','Quite nice!')); await w(400); document.querySelector('app-customization-reminder .actions button').click(); await w(900);"
+ },
+ {
+  "file": "docs/destination/on-apply-done-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-three&flags=customization-visible",
+  "width": 1280,
+  "height": 720,
+  "js": "const w=ms=>new Promise(r=>setTimeout(r,ms)); ng.getComponent(document.querySelector('app-compose-panel')).state.baseText.update(t=>t.replace('Quite nice !','Quite nice!')); await w(400); document.querySelector('app-customization-reminder .actions button').click(); await w(900); [...document.querySelectorAll('mat-dialog-container button')].find(b=>/Apply to \\d/.test(b.textContent)).click(); await w(600);"
+ },
+ {
+  "file": "docs/destination/off-all-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-all",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/off-all-1440.jpg",
+  "url": "http://localhost:4292/?demo=dest-all",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/destination/on-all-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-all&flags=customization-visible",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/destination/on-all-1440.jpg",
+  "url": "http://localhost:4292/?demo=dest-all&flags=customization-visible",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/destination/on-all-edit-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-all&flags=customization-visible",
+  "width": 1280,
+  "height": 720,
+  "js": "const w=ms=>new Promise(r=>setTimeout(r,ms)); ng.getComponent(document.querySelector('app-compose-panel')).state.baseText.update(t=>t.replace('Quite nice !','Quite nice!')); await w(400);"
+ },
+ {
+  "file": "docs/destination/on-kbd-reminder-1280.jpg",
+  "url": "http://localhost:4292/?demo=dest-three&flags=customization-visible",
+  "width": 1280,
+  "height": 720,
+  "js": "const w=ms=>new Promise(r=>setTimeout(r,ms)); ng.getComponent(document.querySelector('app-compose-panel')).state.baseText.update(t=>t.replace('Quite nice !','Quite nice!')); await w(400); [...document.querySelectorAll('app-customized-profile button')].at(-1).focus(); await w(200);",
+  "keys": [
+   "Tab",
+   "Enter",
+   "Tab"
+  ]
+ }
+]
