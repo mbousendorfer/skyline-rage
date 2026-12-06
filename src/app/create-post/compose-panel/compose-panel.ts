@@ -8,11 +8,15 @@ import { NetworkOptionsCardComponent } from './network-options-card';
 import { PostEditorComponent } from './post-editor';
 import { SplitOptionComponent } from './split-option';
 import { LabelsSelectComponent } from '../labels/labels-select';
+import { FlagService } from '../../dev-flags/flags';
+import { CUSTOMIZATION_VISIBLE } from '../destination/destination.service';
+import { CustomizationReminderComponent } from '../destination/customization-reminder';
+import { EditNoticeComponent } from '../destination/edit-notice';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-compose-panel',
-    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent],
+    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent, CustomizationReminderComponent, EditNoticeComponent],
     template: `
         <main class="compose-panel">
             <!-- The one structural divergence from prod: customizations get their own tab. -->
@@ -38,6 +42,9 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             @if (subtitle(); as sub) {
                 <p class="compose-subtitle">{{ sub }}</p>
             }
+            @if (reminderOn() && activeTab() === 'base') {
+                <app-customization-reminder class="reminder"></app-customization-reminder>
+            }
             <!-- Both tabs stay mounted (hidden), so collapsed cards stay collapsed across a tab switch. -->
             <div [hidden]="activeTab() !== 'base'">
                 <app-post-editor
@@ -45,6 +52,9 @@ import { LabelsSelectComponent } from '../labels/labels-select';
                     [networks]="state.selectedNetworks()"
                     (textChange)="state.baseText.set($event)">
                 </app-post-editor>
+                @if (reminderOn()) {
+                    <app-edit-notice></app-edit-notice>
+                }
 
                 <app-media-section class="block"></app-media-section>
 
@@ -91,6 +101,7 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             margin: 0; font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight);
             line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default);
         }
+        .reminder { margin-top: var(--ref-spacing-sm); }
         .compose-subtitle { margin: var(--ref-spacing-xxxs) auto 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
         /* Prod rhythm: 16 under the title, 24 before Media, 16 between cards. */
         app-post-editor { display: block; margin-top: var(--ref-spacing-sm); }
@@ -106,8 +117,13 @@ export class ComposePanelComponent {
     activeTab = signal<'base' | 'customized'>('base');
     flashingId = signal<string | null>(null);
 
+    private flags = inject(FlagService);
+    /** customization-visible: the reminder replaces prod's fixed subtitle on the base post. */
+    reminderOn = computed(() => this.flags.isOn(CUSTOMIZATION_VISIBLE));
+
     subtitle = computed(() => {
         const n = this.state.activeCustomizations().length;
+        if (this.activeTab() === 'base' && this.reminderOn()) return null;
         if (this.activeTab() === 'base') return n > 0 ? 'Changes made below will only be applied to non customized posts' : null;
         return n === 0 ? 'Click Customize on a preview to write a different post for that profile.' : 'Each post below replaces the base post for its profile.';
     });
