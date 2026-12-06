@@ -4,14 +4,34 @@
     {
       "name": "compose",
       "runtimeExecutable": "/opt/homebrew/opt/node@22/bin/node",
-      "runtimeArgs": ["node_modules/.bin/ng", "serve"],
+      "runtimeArgs": [
+        "node_modules/.bin/ng",
+        "serve"
+      ],
       "port": 4200
     },
     {
       "name": "compose-static",
       "runtimeExecutable": "/opt/homebrew/bin/python3",
-      "runtimeArgs": ["-m", "http.server", "8231", "--directory", "dist/compose-claude/browser"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8231",
+        "--directory",
+        "dist/compose-claude/browser"
+      ],
       "port": 8231
+    },
+    {
+      "name": "compose-4280",
+      "runtimeExecutable": "/opt/homebrew/opt/node@22/bin/node",
+      "runtimeArgs": [
+        "node_modules/.bin/ng",
+        "serve",
+        "--port",
+        "4280"
+      ],
+      "port": 4280
     }
   ]
 }

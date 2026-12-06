@@ -1,123 +1,151 @@
-# Planification : refonte UX/UI (direction D, livrée)
+# Planification : les lignes sont les profils (variante B, livrée)
 
-Les directions A (date commune + exceptions), B (créneaux) et C (tableau) ont été jugées trop compliquées ; elles restent
-lisibles dans le commit `02d2f89`. D repart de ce que font les autres outils. Matthieu a choisi de garder les dates par
-profil dans la modale : D remplace donc l'ancienne modale dans le composer, et la barre de démo des scénarios est
-retirée.
+D (une liste de dates, chaque date portant ses profils) est abandonnée. On revient au modèle de prod : **une ligne par
+profil**, chaque profil porte ses propres dates. Deux variantes ont été jouées en phase 1 (A : chips + éditeur dans le
+volet gauche ; B : champs dans la ligne). **Matthieu a choisi B.** A, D et la barre de démo sont retirés ; la phase 1
+reste lisible dans le commit `f56035d`.
+
+## La modale
+
+- **Volet gauche** : un calendrier où les jours qui ont déjà des posts portent une pastille, puis les posts du jour
+  affiché (« Today », « n posts already scheduled », « No scheduled posts yet », « View your already scheduled posts by
+  selecting a date above »). Le jour affiché suit la date qu'on édite.
+- **Volet droit** : « Selected Profiles (n) », « Add date to all profiles », puis une ligne par profil : avatar, nom,
+  fuseau, ses dates, « Add date ». Un profil sans date affiche « No scheduled dates ».
+- **Une date** = une ligne de champs DS : jour (popover calendrier), heure (select DS, « Apply to all » en pied),
+  étoile pour les heures recommandées (popover), corbeille. Les erreurs prod s'affichent sous la date.
+- **Add date to all profiles** ouvre un popover ancré au bouton : calendrier, heure, Cancel / Apply. Un X déjà daté
+  est sauté.
+- Footer : « Clear all dates » à gauche, Cancel et Apply à droite.
+
+La barre de démo est retirée ; dans `create-post.ts`, seuls les imports changent par rapport à main. Les captures
+ci-dessous ont été prises avec les jeux de données de la phase 1 (commit `1b7882e`), retirés depuis.
+
+## Avant (D) / après
+
+| Scénario | Avant (D) | Après |
+|---|---|---|
+| 1 profil, 1 date | ![](docs/scheduling/d-one.jpg) | ![](docs/scheduling/after-one.jpg) |
+| 4 profils, même date | ![](docs/scheduling/d-four.jpg) | ![](docs/scheduling/after-four.jpg) |
+| 14 profils, plusieurs dates | ![](docs/scheduling/d-many.jpg) | ![](docs/scheduling/after-many.jpg) |
+| X déjà daté | ![](docs/scheduling/d-x.jpg) | ![](docs/scheduling/after-x.jpg) |
+| Date passée + doublon | ![](docs/scheduling/d-errors.jpg) | ![](docs/scheduling/after-errors.jpg) |
+| Zéro date | ![](docs/scheduling/d-zero.jpg) | ![](docs/scheduling/after-zero.jpg) |
+
+| Autres états | |
+|---|---|
+| Profil sans date | ![](docs/scheduling/after-missing.jpg) |
+| 14 profils, 1280×720 | ![](docs/scheduling/after-many-720.jpg) |
+| Erreurs, 1280×720 | ![](docs/scheduling/after-errors-720.jpg) |
+| Add date to all profiles | ![](docs/scheduling/after-add-all.jpg) |
+| Heures recommandées | ![](docs/scheduling/after-recommended.jpg) |
+| Clavier : Add date to all, Entrée, →, Entrée | ![](docs/scheduling/after-kbd.jpg) |
+| Depuis le bouton Date & time du composer | ![](docs/scheduling/after-composer.jpg) |
+
+La modale actuelle de prod reste en `docs/scheduling/current-*.jpg`.
 
 ## Ce que font les autres outils
 
-| Outil | Modèle |
+| Outil | Où vit l'édition d'une date |
 |---|---|
-| Sprout Social | Une ligne `Date | Heure | Use Optimal Times ▾ | 🗑`, puis « Add more scheduled times ». Les heures optimales sont un menu derrière un lien. |
-| Semrush Social | `Date | Time`, puis « + Add time ». |
-| Hootsuite | Un popover : date, heure, lien « See recommended times ». |
-| Buffer | Un popover : calendrier, « Posting slots » (3 heures), heure, fuseau en clair. |
-| Later, X, Threads, Reddit, Podia | Une seule date + heure, rien d'autre. |
+| Semrush Social | Un calendrier fixe sur le côté de la liste. |
+| Eventbrite, Circle, 7shifts | Des champs date + heure directement dans la ligne. |
+| Threads, Circle, Wix, YouTube | Un popover ancré au champ. |
 
-Constat : **personne ne montre de matrice profils × dates.** C'est une liste de dates, une ligne par date, et les
-heures recommandées sont cachées derrière un lien. Aucun écran vu ne règle des dates différentes par profil. Ça existe pourtant :
-Buffer règle l'heure par canal et Emplifi des dates par plateforme, mais dans la personnalisation du post, pas dans le
-sélecteur de date (d'après leurs pages d'aide ; celle de Buffer n'a pas pu être lue, erreur 429).
+B prend les champs dans la ligne (comme la prod), avec des popovers pour le jour et les heures recommandées, et le
+calendrier latéral façon Semrush pour consulter ce qui est déjà programmé.
 
-## Direction D : une liste de dates
+## Choix assumés
 
-```
-┌ Select date & time ──────────────────────────────────────────────────────────┐
-│ Choose when to publish this content on each of the selected profiles          │
-│                                                                               │
-│ [📅 Dec 6, 2026] [🕒 11:00 AM ▾] [All profiles ▾]  Recommended times ▾    🗑 │
-│ [📅 Dec 7, 2026] [🕒 3:00 PM  ▾] [10 profiles  ▾]  Recommended times ▾    🗑 │
-│ ⛔ This post cannot be published because its publication date has passed      │
-│                                                                               │
-│ 📅+ Add another date                                         🗑 Clear all dates│
-├───────────────────────────────────────────────────────────────────────────────┤
-│                                                           Cancel   [Apply]    │
-└───────────────────────────────────────────────────────────────────────────────┘
-```
+- Les lignes sont aérées (16 px de padding, 24 px entre le profil et ses dates) ; la liste défile.
+- « 1 posts already scheduled » est le wording prod, gardé tel quel.
+- L'étoile des heures recommandées est un choix à moi ; la prod a un lien texte « Show recommended times ».
+- Ajouter une date met le focus sur le jour de la nouvelle date ; supprimer une date le met sur le jour de la suivante,
+  sinon sur « Add date ».
+- Dans la liste des heures, Tab atteint « Apply to all » (Espace coche), Maj+Tab revient à la recherche.
 
-- **Une ligne = une date** : jour, heure, profils, heures recommandées, corbeille. Les erreurs prod s'affichent sous la
-  ligne concernée.
-- **Profils** : par défaut « All profiles ». Le bouton ouvre le sélecteur multiple du DS (`ap-selection-dropdown`) :
-  recherche, la ville du fuseau en badge sur chaque profil, X grisé avec l'infobulle ToS quand il a déjà sa date. Avec
-  un seul profil, le bouton laisse place au libellé de fuseau complet (« (GMT+01:00) Paris »). Une ligne décochée
-  entièrement affiche « 0 profiles » et ne publie nulle part : elle disparaît à l'Apply.
-- **Ajouter une date** va à tous les profils, sauf un X déjà daté. Si le X est le seul profil possible, le bouton est
-  désactivé avec l'infobulle ToS.
-- **Heures recommandées** : un menu DS (`ap-action-dropdown`), 3 heures par réseau présent sur la ligne, la première
-  badgée « Most active hour », les heures passées désactivées avec « This time is in the past ».
-- **Profil sans date** : il n'a pas de ligne pour porter l'erreur, donc une seule alerte sous la liste, wording prod
-  suivi des noms (« You need to select at least one date for each account: Events Instagram »).
-- **Retiré** par rapport à A/B/C : la vue d'ensemble des erreurs, la phrase « Times are each profile's local time », la
-  barre d'outils, les grilles de cases, les sections, les accordéons.
+## Écarts avec la prod
 
-## Captures (phase 1, avant les derniers correctifs ; Chrome headless, 1440×900)
+- Le calendrier est **à gauche** (demande du brief) ; en prod, l'aside est à droite.
+- Les erreurs sont un `ap-form-message` compact sous la date ; la prod utilise une infobox.
+- « Clear all dates » est à gauche du footer : exception assumée à la règle « actions à droite » (action destructive,
+  position prod).
 
-| Scénario | Current | D |
-|---|---|---|
-| 1 profil, 1 date | ![](docs/scheduling/current-one.jpg) | ![](docs/scheduling/d-one.jpg) |
-| 4 profils, même date | ![](docs/scheduling/current-four.jpg) | ![](docs/scheduling/d-four.jpg) |
-| 14 profils, plusieurs dates | ![](docs/scheduling/current-many.jpg) | ![](docs/scheduling/d-many.jpg) |
-| X déjà daté | ![](docs/scheduling/current-x.jpg) | ![](docs/scheduling/d-x.jpg) |
-| Date passée + doublon | ![](docs/scheduling/current-errors.jpg) | ![](docs/scheduling/d-errors.jpg) |
-| Zéro date | ![](docs/scheduling/current-zero.jpg) | ![](docs/scheduling/d-zero.jpg) |
+## Exceptions DS
 
-## Décision
+- **Déclencheur du jour** : bouton fait main à l'allure de champ (le DS n'a pas de champ date fermé).
+- **Jours du calendrier** : `ap-neo-date-picker` donne la grille, mais ses jours sont redessinés via `dayTemplate`
+  (boutons, flèches, pastilles), parce que ses propres jours ne sont pas atteignables au clavier et que les styles d'un
+  `dayTemplate` restent scopés au composant DS.
+- **Mois affiché** : `ap-neo-date-picker` s'ouvre toujours sur le mois courant ; on pilote ses champs publics
+  (`currentYear`, `currentMonth`…). Fragile si le DS change ; un input `month` côté DS le remplacerait.
+- Le reste est DS : `ap-modal` (volet latéral), `ap-radio`, `ap-checkbox`, `ap-badge`, `ap-form-message`, `ap-avatar`,
+  `ap-button`, `ap-icon-button`, `ap-tooltip`, le select DS pour l'heure.
 
-Les dates par profil restent dans cette modale (choix de Matthieu). Les sortir vers la personnalisation du post reste
-une option, non construite.
+## Polish et audit (/impeccable)
 
-## DS
+Polish :
+- anneaux de focus sur le champ jour et le lien d'aide, bordure bleue sur le champ jour quand son calendrier est ouvert ;
+- même padding pour les trois popovers ;
+- « Apply to all » atteignable au clavier (avant, Tab fermait la liste) ;
+- après suppression d'une date, le focus partait toujours sur « Add date » au lieu de la date suivante : corrigé ;
+- code mort retiré (le libellé réseau, les entrées réservées à A ou à D, les jeux de données des captures).
 
-Tout est en composants DS : `ap-selection-dropdown`, `ap-action-dropdown`, `ap-button`, `ap-infobox`, le select DS pour
-l'heure, `ap-neo-date-picker` pour le jour. Seule exception : le déclencheur du jour est un bouton fait main à l'allure
-de champ (le DS n'a pas de champ date fermé).
+Audit :
 
-Libellés inventés (le reste est prod) : « All profiles », « n profiles », « Recommended times ». Le badge de fuseau
-ne montre que la ville (« Paris ») : avec l'offset, il passe sur deux lignes (« New York » aussi).
+| # | Dimension | Score | Constat |
+|---|---|---|---|
+| 1 | Accessibilité | 3 | Tout se fait au clavier (calendrier aux flèches, « Apply to all » compris, Escape ferme la couche interne et rend le focus), libellés et rôles en place. Le bleu DS (#178dfe) en texte ne fait que 3,3:1 sur blanc : c'est le token du DS, à remonter à l'équipe DS. |
+| 2 | Performance | 4 | Signaux et OnPush, pas d'animation coûteuse. |
+| 3 | Theming | 4 | Tokens DS partout ; quelques tailles fixes de mise en page (colonne profil 208 px, heure 152 px). |
+| 4 | Responsive | 2 | Propre à 1280×720 et 1440×900. **En dessous d'environ 1100 px de large, le volet gauche est rogné** (300 + 780 px dépassent la largeur max de `ap-modal`). Non corrigé : hors des tailles demandées, et le composer lui-même est pensé desktop. |
+| 5 | Intégrité | 4 | Détecteur : aucun constat dans le code de la modale ; les constats sur la page rendue viennent du DS (bleu, initiales d'avatar, états désactivés). |
 
-Limites constatées : les jours de `ap-neo-date-picker` ne sont pas atteignables au clavier ; `ap-modal` ne se ferme pas
-sur Escape (déjà vrai dans l'ancienne modale). Le sélecteur DS n'a pas de raccourci « un seul profil » (celui vu dans le DOM
-appartient au panneau de profils du composer) : donner une date à un seul profil sur 14 demande de décocher les 13
-autres. C'est le coût principal de garder les dates par profil dans la modale. Au
-clavier, le menu des heures recommandées passe aussi par les heures désactivées (Entrée n'y fait rien). Les colonnes ne s'alignent pas d'une ligne à l'autre, le bouton profils
-ayant la largeur de son texte.
+## Options non construites (états limites de la prod)
+
+Passage en plan inférieur (downgrade), freemium, « Define timezone », boost et Advocacy, dates de story en échec,
+heures recommandées verrouillées par le plan.
 
 ## Vérifié
 
-Dans le navigateur (localhost:4230), avec les scénarios avant le retrait de la démo, puis depuis le bouton Date & time :
-- 14 profils en 3 lignes ; heure recommandée choisie à la souris et au clavier ; « This time is in the past » au survol
-  d'une heure passée.
-- Sélecteur de profils : ouverture au clavier (Entrée, focus dans la recherche), recherche « insta » puis Espace sur le
-  résultat (libellé « 2 profiles »), décocher à la souris (« 3 profiles », alerte prod), ligne réduite à un profil qui
-  affiche son nom ; infobulle ToS au survol du X grisé.
-- Escape ferme le sélecteur ou le menu des heures sans fermer la modale, et rend le focus au bouton.
-- Jour changé qui fait passer la ligne en dernier : le focus suit la ligne (« Dec 8, 2026 », 2ᵉ position).
-- Aller-retour : deux dates, la seconde sur Facebook seul, Apply, réouverture identique ; depuis le composer, Add date
-  puis Apply affiche « Dec 5, 2026 at 1:00 PM » dans le footer.
-- Depuis le composer : un seul profil affiche « (GMT+01:00) Paris » sur la ligne ; X seul et daté, « Add another date »
-  désactivé avec l'infobulle ToS ; heure changée au clavier dans le select (1:15 PM) ; corbeille puis Apply à zéro date,
-  le footer revient à « Date & time | Publish now » ; Clear all dates vide la liste ; tous les profils décochés sur la
-  seule ligne, « 0 profiles », pas d'alerte, Apply actif ; Cancel ne change rien.
-- Console : aucune nouvelle erreur (lecture non filtrée). `ng build` propre, `tools/scheduling-rules.check.ts` ok.
+Dans le navigateur intégré à 1440×900, depuis le bouton Date & time du composer, après le passage à B seul. Le focus
+de départ est posé par script, puis tout se fait au clavier :
+- Add date : le focus va sur le jour de la nouvelle date. Supprimer la première de deux dates : focus sur la suivante
+  (« Dec 7 ») ; supprimer la dernière : focus sur « Add date ».
+- Jour : Entrée ouvre le calendrier sur le jour sélectionné, → puis Entrée change le jour (« Dec 7 » → « Dec 8 »),
+  le focus revient au champ, la modale reste ouverte.
+- Add date to all profiles, X déjà daté : Escape ferme le popover seul et rend le focus au bouton ; → puis Entrée,
+  Apply : les trois autres profils reçoivent la date, le X garde la sienne, le focus revient au bouton.
+- Apply to all : Entrée ouvre la liste, Tab, Espace, Maj+Tab, « 9:30 pm », ↓, Entrée : les 4 dates passent à 9:30 PM.
+- Aller-retour : Apply affiche « Dec 6, 2026 at 9:30 PM » dans le footer du composer ; la réouverture montre les 4 dates.
+- 1280×720 (profil sans date) et 1024 px (rognage noté dans l'audit) ; console sans erreur.
+- `ng build` propre ; `tools/scheduling-rules.check.ts` : « scheduling rules: ok ».
 
-## Checklist de parité
+## Checklist de parité (cœur)
 
-- [x] 0 à n dates par profil, triées ; date par défaut à maintenant + 2 h, à l'heure pile.
-- [x] Ajouter une date à tous (X daté sauté), à un profil (sélecteur de la ligne), ajouter une autre date.
-- [x] X : une seule date, tooltip ToS.
-- [x] Modifier le jour (pas de jour passé), l'heure, supprimer une date, Clear all dates, Cancel.
-- [x] 3 heures recommandées par réseau, la première « Most active hour », les passées désactivées avec tooltip.
-- [x] Libellé de fuseau par profil (mocké, sans conversion) : ville en badge dans le sélecteur, libellé complet avec un
-  seul profil.
-- [x] Erreurs par date (date passée, doublon), wording prod.
-- [x] Blockers d'Apply dans l'ordre prod ; Apply possible avec zéro date ; horloge relue à l'Apply.
-- [ ] Escape ferme seulement la couche interne ; focus rendu au déclencheur ; tout au clavier. Escape et focus : oui.
-  Tout au clavier : non, les jours de `ap-neo-date-picker` ne sont pas atteignables au clavier (limite DS).
+- [x] 0 à n dates par profil, triées ; date par défaut à maintenant + 2 h, à l'heure pile ; nouvelle date au lendemain si
+  le créneau est pris.
+- [x] « Add date to all profiles » en une fois, X déjà daté sauté ; « Add date » par profil.
+- [x] X : une seule date, bouton désactivé avec l'infobulle ToS.
+- [x] Modifier le jour (pas de jour passé), l'heure, supprimer une date (« Clear date »), Clear all dates, Cancel.
+- [x] « Apply to all » : l'heure s'applique à toutes les dates de tous les profils, chacune garde son jour.
+- [x] 3 heures recommandées par réseau, « Most active hour », les passées désactivées avec « This time is in the past »,
+  lien « How are recommended times calculated? ».
+- [x] Calendrier avec les jours qui ont des posts, les posts du jour choisi et les états vides prod.
+- [x] Libellé de fuseau par profil (mocké, sans conversion).
+- [x] Erreurs par date (passée, doublon) et profil sans date, wording prod ; blockers d'Apply dans l'ordre prod ;
+  Apply possible à zéro date ; horloge relue à l'Apply.
+- [x] Escape ferme la couche interne seulement ; focus rendu au déclencheur ; tout au clavier.
 
 ## Sources
 
-- Mobbin : [Sprout Social, brouillon](https://mobbin.com/screens/bb542f9c-1071-4ee5-b124-1858727de5b8), [Sprout Social, optimal times](https://mobbin.com/screens/1e48009b-1b52-4527-be10-f7452f2ee8cc), [Semrush](https://mobbin.com/screens/24408927-c8a8-4e7a-b16b-28750b3d5ee7), [Hootsuite](https://mobbin.com/screens/8ae23d32-73ec-4d96-bdc7-d8df6bf70e68), [Buffer](https://mobbin.com/screens/63299fa6-69cd-429e-9ad8-6295d05f888b), [Later](https://mobbin.com/screens/de954daa-41b7-41db-ad09-e4f629f3d241), [X](https://mobbin.com/screens/1300a253-62d2-48a2-a85e-32ee470a4c7d)
-- [Sprout : message scheduler enhancements](https://sproutsocial.com/insights/message-scheduler-enhancements)
-- [Emplifi : schedule posts across multiple profiles](https://docs.emplifi.io/platform/latest/home/publish-and-schedule-content-multiple-profiles)
-- [Buffer : multiple channels at the same time](https://support.buffer.com/en-us/articles/how-do-i-schedule-posts-for-multiple-social-channels-at-the-same-time-XNPoSegb1W) (non lue : 429)
+Mobbin : [Semrush](https://mobbin.com/screens/24408927-c8a8-4e7a-b16b-28750b3d5ee7),
+[Eventbrite](https://mobbin.com/screens/98453d05-a567-4c42-8a42-53ec825e37f6),
+[Circle (ligne)](https://mobbin.com/screens/b360aa69-e3f5-4404-af95-8021ce320f4b),
+[7shifts](https://mobbin.com/screens/df5c7aa6-4f7b-4685-aaa5-168e0cb4856f),
+[Threads](https://mobbin.com/screens/a213e175-dcb8-4d1b-94dd-475af771a9f0),
+[Circle (popover)](https://mobbin.com/screens/aea4d9f4-f3ea-46df-a304-e46b9f80d222),
+[Wix](https://mobbin.com/screens/9f6f53a1-e062-4279-9023-6f1ebb76f2e6),
+[YouTube](https://mobbin.com/screens/c70ebd68-62cc-4373-b2ff-188cf3e8b49f).
+
+Prod : `~/code/platform` (origin/master), modale de planification du composer.

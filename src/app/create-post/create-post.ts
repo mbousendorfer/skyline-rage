@@ -13,7 +13,7 @@ import { PreviewPanelComponent } from './preview-panel/preview-panel';
 import { ComposeStateService } from './compose-state';
 import { ActivityService } from './activity/activity.service';
 import { ActivityTabsComponent } from './activity/activity-tabs';
-import { SchedulingListComponent } from './compose-panel/scheduling/scheduling-list';
+import { SchedulingModalComponent } from './compose-panel/scheduling/scheduling-modal';
 import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling/scheduling-rules';
 
 @Component({
@@ -199,7 +199,7 @@ export class CreatePostComponent {
         ModalComponent.openDialog(
             this.dialog,
             { matDialogConfig: { data: { profiles: this.state.selectedProfiles(), dates: this.state.scheduleDates() } } },
-            SchedulingListComponent,
+            SchedulingModalComponent,
         ).afterClosed().subscribe((result?: ScheduleDates) => {
             if (result) this.state.scheduleDates.update(all => ({ ...all, ...result }));
         });
