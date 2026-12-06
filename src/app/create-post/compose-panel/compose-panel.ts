@@ -11,11 +11,12 @@ import { LabelsSelectComponent } from '../labels/labels-select';
 import { FlagService } from '../../dev-flags/flags';
 import { CUSTOMIZATION_VISIBLE } from '../destination/destination.service';
 import { CustomizationReminderComponent } from '../destination/customization-reminder';
+import { EditNoticeComponent } from '../destination/edit-notice';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-compose-panel',
-    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent, CustomizationReminderComponent],
+    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent, CustomizationReminderComponent, EditNoticeComponent],
     template: `
         <main class="compose-panel">
             <!-- The one structural divergence from prod: customizations get their own tab. -->
@@ -51,6 +52,9 @@ import { CustomizationReminderComponent } from '../destination/customization-rem
                     [networks]="state.selectedNetworks()"
                     (textChange)="state.baseText.set($event)">
                 </app-post-editor>
+                @if (reminderOn()) {
+                    <app-edit-notice></app-edit-notice>
+                }
 
                 <app-media-section class="block"></app-media-section>
 

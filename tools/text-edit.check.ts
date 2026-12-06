@@ -20,7 +20,7 @@ const e2 = editBetween(b2, n2)!;
 assert.equal(e2.before, 'the');
 const r2 = replayEdit(e2, 'Look: the cat and the dog!', b2);
 assert.equal(r2.text, 'Look: the cat and a dog!');
-assert.equal(r2.removed, 'and the dog'); // widened with the base's neighbours until unique
+assert.deepEqual([r2.removed, r2.added, r2.at], ['the', 'a', 18]); // anchored on the base's neighbours, which stay context
 
 // Pure insertion at a space is anchored on the word before it.
 const e3 = editBetween('Buy now today', 'Buy it now today')!;
@@ -29,4 +29,11 @@ assert.equal(replayEdit(e3, 'Please Buy now today', 'Buy now today').text, 'Plea
 const e4 = editBetween('a very big deal', 'a big deal')!;
 assert.equal(replayEdit(e4, 'It is a very big deal.', 'a very big deal').text, 'It is a big deal.');
 assert.equal(editBetween('same', 'same'), null);
+// Anchors: the left neighbour alone when the right one changed in the customized post.
+assert.equal(replayEdit(edit, 'Quite nice !\n\nTell us more.', base).text, 'Quite nice!\n\nTell us more.');
+// A short passage never matches without a neighbour: an unrelated "very" elsewhere is left alone.
+assert.equal(replayEdit(e4, 'Not very likely, a truly huge deal.', 'a very big deal').status, 'missing');
+// "Already" needs a neighbour too: a rewritten post that merely contains "big" is not called fixed.
+assert.equal(replayEdit(e4, 'Something big happened.', 'a very big deal').status, 'missing');
+assert.equal(replayEdit(e4, 'It was a big deal.', 'a very big deal').status, 'already');
 console.log('text-edit: ok');

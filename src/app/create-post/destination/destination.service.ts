@@ -105,6 +105,12 @@ export class DestinationService {
         });
     });
 
+    /** Customized posts the pending edit can be applied to, and the ones that no longer hold the passage. */
+    applicable = computed(() => this.replays().filter(r => r.status === 'applied'));
+    rewritten = computed(() => this.replays().filter(r => r.status === 'missing').map(r => r.profile));
+    /** Customized posts the pending edit missed (already-fixed ones excluded). */
+    missed = computed(() => this.applicable().length + this.rewritten().length);
+
     /** "Keep them as they are": the edit stays on the base only. */
     keepAsIs(): void {
         this.syncedBase.set(this.state.baseText());

@@ -8,7 +8,7 @@ export type ReplayStatus = 'applied' | 'already' | 'missing';
 export interface Replay {
     status: ReplayStatus;
     text: string;
-    /** Where the new passage starts in `text` (-1 when missing), and the passage as replaced, for the preview. */
+    /** Where the new passage starts in `text` (-1 when missing), and the passage as replaced, without its anchors, for the preview. */
     at: number;
     removed: string;
     added: string;
@@ -36,29 +36,34 @@ export function editBetween(oldText: string, newText: string): TextEdit | null {
 
 const count = (text: string, part: string) => (part ? text.split(part).length - 1 : 0);
 
+/** A passage this long is specific enough to be found, or recognised as already fixed, without its neighbours. */
+const SPECIFIC = 12;
+
 /**
- * Applies the edit where the customized text holds its old passage once. Several matches are told apart by
- * widening both sides with the base's neighbouring words, so a short word like "the" lands on the right spot.
+ * Applies the edit where the customized text holds the old passage exactly once, anchored on the base's neighbouring
+ * words (both, then the left one, then the right one), so a short word like "the" never lands on an unrelated match.
+ * A passage of SPECIFIC characters or more may also match on its own. "Already" follows the same rule, so a deletion
+ * that leaves "big" doesn't call a rewritten post fixed.
  * ponytail: one edit at a time, measured from the last sync. Two far-apart edits make one long passage that a
- * customized text rarely holds whole. `base` is the base text the edit was measured from: the preview then says "missing" and the fix stays manual.
+ * customized text rarely holds whole: the preview then says "missing" and the fix stays manual.
+ * `base` is the base text the edit was measured from.
  */
 export function replayEdit(edit: TextEdit, custom: string, base: string): Replay {
-    let { before, after, at } = edit;
-    while (count(custom, before) > 1) {
-        const left = base.slice(0, at).match(/\S+\s*$/)?.[0] ?? '';
-        const right = base.slice(at + before.length).match(/^\s*\S+/)?.[0] ?? '';
-        if (!left && !right) break;
-        before = left + before + right;
-        after = left + after + right;
-        at -= left.length;
+    const { before, after, at } = edit;
+    const left = base.slice(0, at).match(/\S+\s*$/)?.[0] ?? '';
+    const right = base.slice(at + before.length).match(/^\s*\S+/)?.[0] ?? '';
+    const anchors: [string, string][] = [[left, right], [left, ''], ['', right]];
+    if (before.trim().length >= SPECIFIC) anchors.push(['', '']);
+    for (const [l, r] of anchors) {
+        const old = l + before + r;
+        if (count(custom, old) === 1) {
+            const i = custom.indexOf(old);
+            return { status: 'applied', text: custom.slice(0, i) + l + after + r + custom.slice(i + old.length), at: i + l.length, removed: before, added: after };
+        }
     }
-    const n = count(custom, before);
-    if (n === 1) {
-        const i = custom.indexOf(before);
-        return { status: 'applied', text: custom.slice(0, i) + after + custom.slice(i + before.length), at: i, removed: before, added: after };
+    for (const [l, r] of after.trim().length >= SPECIFIC ? [...anchors, ['', ''] as [string, string]] : anchors) {
+        const i = custom.indexOf(l + after + r);
+        if ((l || r || after.trim().length >= SPECIFIC) && i >= 0) return { status: 'already', text: custom, at: i + l.length, removed: '', added: after };
     }
-    const i = custom.indexOf(edit.after);
-    return n === 0 && i >= 0
-        ? { status: 'already', text: custom, at: i, removed: '', added: edit.after }
-        : { status: 'missing', text: custom, at: -1, removed: '', added: '' };
+    return { status: 'missing', text: custom, at: -1, removed: '', added: '' };
 }
