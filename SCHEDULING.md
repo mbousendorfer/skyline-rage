@@ -1,14 +1,48 @@
-# Planification : les lignes sont les profils (phase 1, deux variantes)
+# Planification : les lignes sont les profils (variante B, livrée)
 
 D (une liste de dates, chaque date portant ses profils) est abandonnée. On revient au modèle de prod : **une ligne par
-profil**, chaque profil porte ses propres dates. La modale a deux volets : à gauche le calendrier et les posts déjà
-programmés du jour choisi, à droite « Selected Profiles (n) », « Add date to all profiles » et les lignes de profils.
+profil**, chaque profil porte ses propres dates. Deux variantes ont été jouées en phase 1 (A : chips + éditeur dans le
+volet gauche ; B : champs dans la ligne). **Matthieu a choisi B.** A, D et la barre de démo sont retirés ; la phase 1
+reste lisible dans le commit `f56035d`.
 
-Deux variantes jouables, qui ne diffèrent que par **la façon d'éditer une date**. La barre « Scheduling demo » en bas à
-gauche du composer permet de choisir la variante (A, B, ou D pour mémoire) et un scénario ; l'URL garde les deux
-(`?sched=b&scenario=many` ouvre la modale au chargement).
+## La modale
 
-**Choix attendu de Matthieu : A ou B.** Rien n'est mergé ni déployé.
+- **Volet gauche** : un calendrier où les jours qui ont déjà des posts portent une pastille, puis les posts du jour
+  affiché (« Today », « n posts already scheduled », « No scheduled posts yet », « View your already scheduled posts by
+  selecting a date above »). Le jour affiché suit la date qu'on édite.
+- **Volet droit** : « Selected Profiles (n) », « Add date to all profiles », puis une ligne par profil : avatar, nom,
+  fuseau, ses dates, « Add date ». Un profil sans date affiche « No scheduled dates ».
+- **Une date** = une ligne de champs DS : jour (popover calendrier), heure (select DS, « Apply to all » en pied),
+  étoile pour les heures recommandées (popover), corbeille. Les erreurs prod s'affichent sous la date.
+- **Add date to all profiles** ouvre un popover ancré au bouton : calendrier, heure, Cancel / Apply. Un X déjà daté
+  est sauté.
+- Footer : « Clear all dates » à gauche, Cancel et Apply à droite.
+
+La barre de démo est retirée. Pour les captures, `?scenario=<nom>` ouvre encore la modale sur un jeu de données
+(`scheduling-scenarios.ts`), sans interface et sans écrire dans le composer, comme `?demo=` pour l'éditeur de médias.
+
+## Avant (D) / après
+
+| Scénario | Avant (D) | Après |
+|---|---|---|
+| 1 profil, 1 date | ![](docs/scheduling/d-one.jpg) | ![](docs/scheduling/after-one.jpg) |
+| 4 profils, même date | ![](docs/scheduling/d-four.jpg) | ![](docs/scheduling/after-four.jpg) |
+| 14 profils, plusieurs dates | ![](docs/scheduling/d-many.jpg) | ![](docs/scheduling/after-many.jpg) |
+| X déjà daté | ![](docs/scheduling/d-x.jpg) | ![](docs/scheduling/after-x.jpg) |
+| Date passée + doublon | ![](docs/scheduling/d-errors.jpg) | ![](docs/scheduling/after-errors.jpg) |
+| Zéro date | ![](docs/scheduling/d-zero.jpg) | ![](docs/scheduling/after-zero.jpg) |
+
+| Autres états | |
+|---|---|
+| Profil sans date | ![](docs/scheduling/after-missing.jpg) |
+| 14 profils, 1280×720 | ![](docs/scheduling/after-many-720.jpg) |
+| Erreurs, 1280×720 | ![](docs/scheduling/after-errors-720.jpg) |
+| Add date to all profiles | ![](docs/scheduling/after-add-all.jpg) |
+| Heures recommandées | ![](docs/scheduling/after-recommended.jpg) |
+| Clavier : Add date to all, Entrée, →, Entrée | ![](docs/scheduling/after-kbd.jpg) |
+| Depuis le bouton Date & time du composer | ![](docs/scheduling/after-composer.jpg) |
+
+La modale actuelle de prod reste en `docs/scheduling/current-*.jpg`.
 
 ## Ce que font les autres outils
 
@@ -18,75 +52,16 @@ gauche du composer permet de choisir la variante (A, B, ou D pour mémoire) et u
 | Eventbrite, Circle, 7shifts | Des champs date + heure directement dans la ligne. |
 | Threads, Circle, Wix, YouTube | Un popover ancré au champ. |
 
-Constat : deux familles. **Éditer à côté** (Semrush) garde la liste compacte ; **éditer dans la ligne** (Eventbrite,
-7shifts) rend tout visible et direct, mais la ligne grossit à chaque date. A prend la première, B la seconde (avec des
-popovers pour le jour et les heures recommandées).
+B prend les champs dans la ligne (comme la prod), avec des popovers pour le jour et les heures recommandées, et le
+calendrier latéral façon Semrush pour consulter ce qui est déjà programmé.
 
-## Variante A : chips + éditeur à gauche
+## Choix assumés
 
-- Chaque date est une **chip** (« Dec 6, 11:00 AM » + ×) dans la ligne du profil. Deux chips tiennent sur une ligne ;
-  la troisième passe à la ligne suivante.
-- Cliquer une chip remplace le volet gauche par l'**éditeur** : avatar et nom du profil, jour complet, calendrier (le
-  jour en cours y est sélectionné), « Time » avec la case « Apply to all », heures recommandées en radios, « Clear
-  date » et « Done ». Escape ou Done referme l'éditeur et rend le focus à la chip.
-- « Add date to all profiles » remplace aussi le volet gauche : calendrier, heure, Cancel / Apply.
-- Erreurs : la chip passe en rouge, le message prod s'affiche sous les chips, dans la ligne du profil, précédé de la
-  date.
-
-| Scénario | 1440×900 | 1280×720 |
-|---|---|---|
-| 1 profil, 1 date | ![](docs/scheduling/a-one.jpg) | |
-| 4 profils, même date | ![](docs/scheduling/a-four.jpg) | |
-| 14 profils, plusieurs dates | ![](docs/scheduling/a-many.jpg) | ![](docs/scheduling/a-many-720.jpg) |
-| X déjà daté | ![](docs/scheduling/a-x.jpg) | |
-| Date passée + doublon | ![](docs/scheduling/a-errors.jpg) | ![](docs/scheduling/a-errors-720.jpg) |
-| Profil sans date | ![](docs/scheduling/a-missing.jpg) | |
-| Zéro date | ![](docs/scheduling/a-zero.jpg) | |
-| Éditeur ouvert | ![](docs/scheduling/a-edit.jpg) | ![](docs/scheduling/a-edit-720.jpg) |
-| Add date to all profiles | ![](docs/scheduling/a-add-all.jpg) | |
-| Clavier : chip, Entrée, →, Entrée | ![](docs/scheduling/a-kbd.jpg) | |
-| Clavier : Escape rend le focus à la chip | ![](docs/scheduling/a-kbd-escape.jpg) | |
-
-## Variante B : champs dans la ligne
-
-- Chaque date est une ligne de champs DS : jour (popover calendrier), heure (select DS avec « Apply to all » en pied),
-  étoile pour les heures recommandées (popover), corbeille. C'est le plus proche de la prod.
-- Le volet gauche reste un calendrier de consultation : le focus dans une date y affiche son jour et ses posts.
-- « Add date to all profiles » ouvre un popover ancré au bouton : calendrier, heure, Cancel / Apply.
-- Erreurs : le message prod s'affiche sous la date concernée, dans la ligne.
-
-| Scénario | 1440×900 | 1280×720 |
-|---|---|---|
-| 1 profil, 1 date | ![](docs/scheduling/b-one.jpg) | |
-| 4 profils, même date | ![](docs/scheduling/b-four.jpg) | |
-| 14 profils, plusieurs dates | ![](docs/scheduling/b-many.jpg) | ![](docs/scheduling/b-many-720.jpg) |
-| X déjà daté | ![](docs/scheduling/b-x.jpg) | |
-| Date passée + doublon | ![](docs/scheduling/b-errors.jpg) | ![](docs/scheduling/b-errors-720.jpg) |
-| Profil sans date | ![](docs/scheduling/b-missing.jpg) | |
-| Zéro date | ![](docs/scheduling/b-zero.jpg) | |
-| Heures recommandées | ![](docs/scheduling/b-recommended.jpg) | |
-| Add date to all profiles | ![](docs/scheduling/b-add-all.jpg) | |
-| Clavier : Add date to all, Entrée, →, Entrée | ![](docs/scheduling/b-kbd.jpg) | |
-
-Les captures « avant » (modale actuelle et D) restent dans `docs/scheduling/current-*.jpg` et `d-*.jpg`.
-
-## Compromis
-
-| | A · chips + éditeur à gauche | B · champs dans la ligne |
-|---|---|---|
-| Lecture de 14 profils | Une ligne pour 1 ou 2 dates, une de plus toutes les 2 dates | Une ligne de plus par date |
-| Éditer une date | Un clic de plus (chip puis éditeur), mais tout est réuni : jour, heure, heures recommandées | Direct, champ par champ, comme en prod |
-| Heures recommandées | Visibles d'office dans l'éditeur, en radios | Derrière l'étoile (popover) |
-| Le volet gauche | Change de rôle (posts du jour / éditeur / ajout à tous) | Reste un calendrier de consultation |
-| Stabilité | La hauteur de la modale saute quand l'éditeur s'ouvre ; à gauche, calendrier, éditeur et posts du jour s'empilent et le volet défile | Stable |
-| Proximité avec la prod | Nouvelle interaction à apprendre | Même interaction que la prod |
-
-Choix assumés, à valider :
-- Les lignes ont été aérées après le retour « trop dense » : 16 px de padding, 24 px entre le profil et ses dates. La
-  liste défile, c'est voulu.
+- Les lignes sont aérées (16 px de padding, 24 px entre le profil et ses dates) ; la liste défile.
 - « 1 posts already scheduled » est le wording prod, gardé tel quel.
-- L'étoile pour les heures recommandées (B) est un choix à moi ; la prod a un lien texte « Show recommended times ».
-- A simplifie la prod : pas de paire « Manually set time / Use recommended times », les radios suffisent.
+- L'étoile des heures recommandées est un choix à moi ; la prod a un lien texte « Show recommended times ».
+- Ajouter une date met le focus sur le jour de la nouvelle date ; supprimer une date le met sur la suivante, sinon sur
+  « Add date ».
 
 ## Écarts avec la prod
 
@@ -97,29 +72,44 @@ Choix assumés, à valider :
 
 ## Exceptions DS
 
-- **Chip de date (A)** : faite main. Le DS n'a pas de chip à deux actions (éditer + supprimer) avec état d'erreur.
-- **Jours du calendrier** : `ap-neo-date-picker` est utilisé pour la grille, mais ses jours sont redessinés via
-  `dayTemplate` (boutons, navigation aux flèches, pastilles « posts déjà programmés »), parce que ses propres jours ne
-  sont pas atteignables au clavier et que les styles d'un `dayTemplate` restent scopés au composant DS.
+- **Déclencheur du jour** : bouton fait main à l'allure de champ (le DS n'a pas de champ date fermé).
+- **Jours du calendrier** : `ap-neo-date-picker` donne la grille, mais ses jours sont redessinés via `dayTemplate`
+  (boutons, flèches, pastilles), parce que ses propres jours ne sont pas atteignables au clavier et que les styles d'un
+  `dayTemplate` restent scopés au composant DS.
 - **Mois affiché** : `ap-neo-date-picker` s'ouvre toujours sur le mois courant ; on pilote ses champs publics
-  (`currentYear`, `currentMonth`…) pour l'ouvrir sur le mois de la date éditée. Fragile si le DS change.
+  (`currentYear`, `currentMonth`…). Fragile si le DS change ; un input `month` côté DS le remplacerait.
 - Le reste est DS : `ap-modal` (volet latéral), `ap-radio`, `ap-checkbox`, `ap-badge`, `ap-form-message`, `ap-avatar`,
   `ap-button`, `ap-icon-button`, `ap-tooltip`, le select DS pour l'heure.
 
+## Polish et audit (/impeccable)
+
+Polish :
+- anneaux de focus sur le champ jour et le lien d'aide, bordure bleue sur le champ jour quand son calendrier est ouvert ;
+- même padding pour les trois popovers ;
+- code mort retiré (le libellé réseau, les entrées réservées à A ou à D).
+
+Audit :
+
+| # | Dimension | Score | Constat |
+|---|---|---|---|
+| 1 | Accessibilité | 3 | Tout se fait au clavier (calendrier aux flèches, Escape ferme la couche interne et rend le focus), libellés et rôles en place. Le bleu DS (#178dfe) en texte ne fait que 3,3:1 sur blanc : c'est le token du DS, à remonter à l'équipe DS. |
+| 2 | Performance | 4 | Signaux et OnPush, pas d'animation coûteuse. |
+| 3 | Theming | 4 | Tokens DS partout ; quelques tailles fixes de mise en page (colonne profil 208 px, heure 152 px). |
+| 4 | Responsive | 2 | Propre à 1280×720 et 1440×900. **En dessous d'environ 1100 px de large, le volet gauche est rogné** (300 + 780 px dépassent la largeur max de `ap-modal`). Non corrigé : hors des tailles demandées, et le composer lui-même est pensé desktop. |
+| 5 | Intégrité | 4 | Détecteur : aucun constat dans le code de la modale ; les constats sur la page rendue viennent du DS (bleu, initiales d'avatar, états désactivés). |
+
 ## Options non construites (états limites de la prod)
 
-À trancher pour la phase 2 ou plus tard : passage en plan inférieur (downgrade), freemium, « Define timezone », boost et
-Advocacy, dates de story en échec, heures recommandées verrouillées par le plan.
+Passage en plan inférieur (downgrade), freemium, « Define timezone », boost et Advocacy, dates de story en échec,
+heures recommandées verrouillées par le plan.
 
 ## Vérifié
 
-- Navigateur intégré et Chrome headless : chaque scénario en A et en B à 1440×900 ; 14 profils, erreurs et éditeur
-  aussi à 1280×720. Console sans erreur.
-- A : chip → éditeur, une date de janvier ouvre le calendrier sur janvier avec le focus sur le jour ; Escape ferme
-  l'éditeur sans fermer la modale et rend le focus à la chip.
-- B : Add date to all profiles saute le X déjà daté ; « Apply to all » passe toutes les dates à 10:30 PM en gardant
-  leur jour ; popover des heures recommandées.
-- Clavier : flèches dans le calendrier, Entrée pour choisir, Escape pour revenir (captures ci-dessus).
+- Navigateur intégré à 1440×900 et 1280×720, console sans erreur ; captures Chrome headless ci-dessus.
+- Clavier : Tab jusqu'au jour, Entrée ouvre le calendrier sur le jour sélectionné, → puis Entrée change le jour
+  (« Dec 7 » → « Dec 8 »), le focus revient au champ ; la modale reste ouverte.
+- Add date to all profiles saute le X déjà daté ; « Apply to all » passe toutes les dates à la même heure en gardant
+  leur jour ; heures recommandées depuis l'étoile.
 - `ng build` propre ; `tools/scheduling-rules.check.ts` : « scheduling rules: ok ».
 
 ## Checklist de parité (cœur)
@@ -137,13 +127,6 @@ Advocacy, dates de story en échec, heures recommandées verrouillées par le pl
 - [x] Erreurs par date (passée, doublon) et profil sans date, wording prod ; blockers d'Apply dans l'ordre prod ;
   Apply possible à zéro date ; horloge relue à l'Apply.
 - [x] Escape ferme la couche interne seulement ; focus rendu au déclencheur ; tout au clavier.
-
-## Recommandation
-
-**A.** Avec plusieurs profils et plusieurs dates, sa liste reste la plus compacte (deux dates par ligne contre une),
-et chaque date se lit d'un coup d'œil ; l'éditeur à gauche réunit jour, heure et heures recommandées au même endroit, à côté des posts déjà
-programmés ce jour-là, ce qui est l'intérêt du calendrier. Le coût : un clic de plus pour éditer et une interaction
-nouvelle. B est le choix sûr si l'on veut rester au plus près de la prod, au prix d'une ligne de plus par date.
 
 ## Sources
 
