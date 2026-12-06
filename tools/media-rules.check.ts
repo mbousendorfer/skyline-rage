@@ -115,6 +115,8 @@ assert.deepEqual(rows[0].fix, { kind: 'compress', maxBytes: 5 * MB });
 assert.equal(rows[0].detail, '12 MB, limit is 5 MB');
 assert.equal(mediaFixLabel(rows[0].fix!), 'Compress under 5 MB');
 assert.deepEqual(mediaFileIssues([], [{ network: 'instagram', issues: mediaIssues('instagram', []) }]), []);
+const mix = [img(800, 800), vid(1920, 1080, 10) as never];
+assert.deepEqual(mediaFileIssues(mix, [{ network: 'linkedin', issues: mediaIssues('linkedin', mix) }]), []); // mixed media: post-level
 // Errors before warnings for one file, files in tray order.
 const landscape = img(1920, 1080);
 const order = mediaFileIssues([landscape, wide], [{ network: 'instagram', issues: mediaIssues('instagram', [landscape, wide]) }]);

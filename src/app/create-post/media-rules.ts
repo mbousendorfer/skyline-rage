@@ -73,8 +73,8 @@ export interface MediaIssue {
 }
 
 /**
- * A correction for a media issue. Crop is real (MediaCrop, non-destructive). Resize and compress need transcoding:
- * the proto simulates them (dimensions and weight updated, nothing re-encoded).
+ * A correction for a media issue. An image crop is real (MediaCrop, non-destructive, as the editor's). A video crop,
+ * resize and compress need transcoding: the proto simulates them (crop, dimensions and weight updated, nothing re-encoded).
  */
 export type MediaFix =
     | { kind: 'crop'; ratio: number }
@@ -429,6 +429,8 @@ export interface MediaFileIssue {
     fix?: MediaFix;
 }
 
+const SET_LEVEL = new Set(['MULTI_MEDIA_TYPE']);
+
 /** Stricter of two fixes of the same kind (resize, compress); a crop keeps the first network's ratio. */
 function stricter(a: MediaFix | undefined, b: MediaFix | undefined): boolean {
     if (!a || !b || a.kind !== b.kind) return false;
@@ -445,6 +447,8 @@ export function mediaFileIssues(items: MediaItem[], judged: { network: Network; 
     const rows = new Map<string, MediaFileIssue>();
     for (const { network, issues } of judged) {
         for (const issue of issues) {
+            // Mixed media flags every file: no file is the culprit, so it stays a post-level issue (preview column).
+            if (SET_LEVEL.has(issue.kind)) continue;
             for (const id of issue.mediaIds) {
                 const index = items.findIndex(m => m.id === id);
                 if (index < 0) continue;

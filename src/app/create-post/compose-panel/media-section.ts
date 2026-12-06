@@ -168,11 +168,11 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                         @for (row of fileIssues(); track row.media.id + row.kind) {
                             <app-media-issue-row [issue]="row" [lock]="row.fix?.kind === 'crop' ? cropLock() : editLock()" (fixed)="fix(row)"></app-media-issue-row>
                         }
-                        @if (networks().length > 1 && hasFix()) {
-                            <!-- Said before the click: crop, size and weight belong to the file every network publishes. -->
-                            <span class="caption fix-note">A fix changes the file on every network that publishes it</span>
-                        }
                     </div>
+                    @if (networks().length > 1 && hasFix()) {
+                        <!-- Said before the click: crop, size and weight belong to the file every network publishes. -->
+                        <span class="caption fix-note">A fix changes the file on every network that publishes it</span>
+                    }
                 }
                 <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove.{{ replaceOn() ? ' Tab to the Replace button to swap the file in place.' : '' }} To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
                 <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
@@ -267,7 +267,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         .thumb.has-warning::after { box-shadow: inset 0 0 0 2px var(--ref-color-tag-orange-100); }
         .mark.severity { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); width: 20px; height: 20px; border-radius: 50%; background: var(--ref-color-white); }
         .file-issues { display: flex; flex-direction: column; }
-        .fix-note { padding-top: var(--ref-spacing-xxs); border-top: 1px solid var(--ref-color-grey-20); }
+        .fix-note { margin-top: calc(-1 * var(--ref-spacing-xxs)); padding-top: var(--ref-spacing-xxs); border-top: 1px solid var(--ref-color-grey-20); }
         /* Flag media-replace-reorder: Replace sits left of Delete and shows with it. */
         .mark.replace { top: var(--ref-spacing-xxxs); right: 32px; border-radius: 50%; background: var(--ref-color-white); opacity: 0; transition: opacity 0.15s; }
         .thumb:hover .mark.replace, .thumb:focus-within .mark.replace, .thumb:focus .mark.replace { opacity: 1; }
