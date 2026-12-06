@@ -142,6 +142,7 @@ export class ScheduleDayPostsComponent {
         ap-badge { margin-left: var(--ref-spacing-xxs); }
         .help { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); color: var(--ref-color-electric-blue-100); text-decoration: none; }
         .help:hover { text-decoration: underline; }
+        .help:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; border-radius: var(--ref-border-radius-sm); }
     `],
 })
 export class RecommendedTimesComponent {

@@ -14,14 +14,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import { FormsModule } from '@angular/forms';
 import { NgFooterTemplateDirective, NgHeaderTemplateDirective, NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent } from '@ng-select/ng-select';
 import dayjs from 'dayjs';
-import type { Network } from '../../network-rules';
 import { at, ERROR_DUPLICATE, ERROR_PAST, formatDay, hhmm, timeLabel } from './scheduling-rules';
 
 const POSITIONS: ConnectedPosition[] = [
     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
 ];
-export const NETWORK_LABEL: Record<Network, string> = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn', twitter: 'X' };
 
 const DAY = 86_400_000;
 export const startOfDay = (t: number) => dayjs(t).startOf('day').valueOf();
@@ -130,8 +128,9 @@ export class ScheduleCalendarComponent {
             border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-sm); background: var(--ref-color-white); cursor: pointer;
             font-family: var(--ref-font-family); font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-default); white-space: nowrap;
         }
-        .field:hover { border-color: var(--ref-color-electric-blue-100); }
-        .popover { padding: var(--ref-spacing-xs); background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md); box-shadow: var(--comp-action-dropdown-box-shadow); }
+        .field:hover, .field[aria-expanded="true"] { border-color: var(--ref-color-electric-blue-100); }
+        .field:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
+        .popover { padding: var(--ref-spacing-sm); background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md); box-shadow: var(--comp-action-dropdown-box-shadow); }
     `],
 })
 export class ScheduleDayComponent {
@@ -256,7 +255,7 @@ export class ScheduleTimeComponent {
     };
 }
 
-/** Header of every scheduling modal (prod's title and subtitle). */
+/** Header: prod's title and subtitle. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-schedule-header',
