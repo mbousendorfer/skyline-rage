@@ -113,13 +113,15 @@ export class DestinationService {
     /** Writes the edit into the chosen customized posts; Undo puts their text back (same pattern as Reset). */
     apply(profileIds: string[]): void {
         const chosen = this.replays().filter(r => r.status === 'applied' && profileIds.includes(r.profile.id));
+        const synced = this.syncedBase();
         for (const r of chosen) this.state.updateCustomizationText(r.profile.id, r.text);
         this.keepAsIs();
         if (!chosen.length) return;
         const n = chosen.length;
         this.snackbars.add({
             i18n: { message: `Edit applied to ${n} customized post${n === 1 ? '' : 's'}`, action: 'Undo' }, snackbarType: 0,
-            callback: () => { for (const r of chosen) this.state.updateCustomizationText(r.profile.id, r.before); },
+            // Undo brings the warning back too: the edit is pending again.
+            callback: () => { for (const r of chosen) this.state.updateCustomizationText(r.profile.id, r.before); this.syncedBase.set(synced); },
         }, 8000);
     }
 }

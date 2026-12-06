@@ -2,7 +2,7 @@
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { InfoboxComponent } from '@agorapulse/ui-components/infobox';
 import { ModalComponent } from '@agorapulse/ui-components/modal';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ComposeStateService } from '../compose-state';
 import { ApplyEditModalComponent } from './apply-edit-modal';
@@ -21,7 +21,7 @@ import { DestinationService } from './destination.service';
     imports: [InfoboxComponent, ButtonComponent, CustomizedProfileComponent],
     template: `
         @if (customized().length) {
-            <div aria-live="polite">
+            <div #box class="box" aria-live="polite" tabindex="-1">
                 <ap-infobox [type]="dest.allCustomized() || dest.pendingEdit() ? 'warning' : 'info'"
                     [i18n]="{ title: title() }">
                     <p class="message">{{ message() }}</p>
@@ -34,7 +34,7 @@ import { DestinationService } from './destination.service';
                         <!-- Both choices side by side: the infobox's own action slot takes one button only. -->
                         <div class="actions">
                             <ap-button [config]="{ style: 'stroked-transparent', color: 'grey' }" (click)="openApply()">Apply to customized posts</ap-button>
-                            <ap-button [config]="{ style: 'ghost', color: 'grey' }" (click)="dest.keepAsIs()">Keep them as they are</ap-button>
+                            <ap-button [config]="{ style: 'ghost', color: 'grey' }" (click)="keep()">Keep them as they are</ap-button>
                         </div>
                     }
                 </ap-infobox>
@@ -43,6 +43,7 @@ import { DestinationService } from './destination.service';
     `,
     styles: [`
         :host { display: block; }
+        .box:focus { outline: none; }
         .message { margin: 0; }
         .profiles { list-style: none; margin: var(--ref-spacing-xxs) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs) var(--ref-spacing-sm); }
         .actions { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xs); margin-top: var(--ref-spacing-xs); }
@@ -73,7 +74,23 @@ export class CustomizationReminderComponent {
             : 'Edits here don’t change their text or options. Open one to edit it:';
     });
 
+    private readonly box = viewChild<ElementRef<HTMLElement>>('box');
+
     openApply(): void {
-        ModalComponent.openDialog(this.dialog, { matDialogConfig: { width: '640px' } }, ApplyEditModalComponent);
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: { width: '640px', restoreFocus: false } }, ApplyEditModalComponent)
+            .afterClosed().subscribe(() => this.refocus());
+    }
+
+    keep(): void {
+        this.dest.keepAsIs();
+        this.refocus();
+    }
+
+    /** The buttons go away with the warning: keep keyboard focus on the reminder instead of dropping it to the page. */
+    private refocus(): void {
+        setTimeout(() => {
+            const target = this.dest.pendingEdit() ? this.box()?.nativeElement.querySelector<HTMLElement>('.actions button') : this.box()?.nativeElement;
+            target?.focus();
+        });
     }
 }

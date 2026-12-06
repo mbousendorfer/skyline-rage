@@ -33,11 +33,12 @@ import { ComposeStateService, Profile } from '../compose-state';
             font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight);
             line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default);
         }
-        /* A link: electric blue is the interactive colour. */
+        /* A link. DS exception: on the infobox tints electric blue text fails AA (blue-100 2.96:1, blue-150 3.80:1 on
+           the info tint), so the name keeps the ink and the blue goes on its underline; it turns blue on hover. */
         .link {
             padding: 0; border: none; background: none; cursor: pointer; font-family: var(--ref-font-family); border-radius: var(--sys-border-radius-sm);
-            .name { color: var(--ref-color-electric-blue-100); }
-            &:hover .name { text-decoration: underline; }
+            .name { text-decoration: underline; text-decoration-color: var(--ref-color-electric-blue-100); text-underline-offset: 3px; }
+            &:hover .name { color: var(--ref-color-electric-blue-150); }
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
         }
     `],
