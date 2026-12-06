@@ -1,182 +1,89 @@
 [
-{
-"file": "docs/scheduling/a-one.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=one",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/a-four.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=four",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/a-many.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=many",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/a-x.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=x",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/a-errors.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=errors",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/a-missing.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=missing",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/a-zero.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=zero",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/a-many-720.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=many",
-"width": 1280,
-"height": 720
-},
-{
-"file": "docs/scheduling/a-errors-720.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=errors",
-"width": 1280,
-"height": 720
-},
-{
-"file": "docs/scheduling/b-one.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=one",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/b-four.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=four",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/b-many.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=many",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/b-x.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=x",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/b-errors.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=errors",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/b-missing.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=missing",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/b-zero.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=zero",
-"width": 1440,
-"height": 900
-},
-{
-"file": "docs/scheduling/b-many-720.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=many",
-"width": 1280,
-"height": 720
-},
-{
-"file": "docs/scheduling/b-errors-720.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=errors",
-"width": 1280,
-"height": 720
-},
-{
-"file": "docs/scheduling/a-edit.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=four",
-"width": 1440,
-"height": 900,
-"js": "document.querySelectorAll('app-schedule-chip .main')[1].click();"
-},
-{
-"file": "docs/scheduling/a-edit-720.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=many",
-"width": 1280,
-"height": 720,
-"js": "document.querySelectorAll('app-schedule-chip .main')[1].click();"
-},
-{
-"file": "docs/scheduling/a-add-all.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=four",
-"width": 1440,
-"height": 900,
-"js": "document.querySelector('.add-all button').click();"
-},
-{
-"file": "docs/scheduling/b-add-all.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=four",
-"width": 1440,
-"height": 900,
-"js": "document.querySelector('.add-all button').click();"
-},
-{
-"file": "docs/scheduling/b-recommended.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=four",
-"width": 1440,
-"height": 900,
-"js": "document.querySelector('app-recommended-trigger button').click();"
-},
-{
-"file": "docs/scheduling/a-kbd.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=four",
-"width": 1440,
-"height": 900,
-"js": "document.querySelector('app-schedule-chip .main').focus();",
-"keys": [
-"Enter",
-"ArrowRight",
-"Enter"
-]
-},
-{
-"file": "docs/scheduling/a-kbd-escape.jpg",
-"url": "http://localhost:4280/?sched=a&scenario=four",
-"width": 1440,
-"height": 900,
-"js": "document.querySelector('app-schedule-chip .main').focus();",
-"keys": [
-"Enter",
-"ArrowRight",
-"Enter",
-"Escape"
-]
-},
-{
-"file": "docs/scheduling/b-kbd.jpg",
-"url": "http://localhost:4280/?sched=b&scenario=four",
-"width": 1440,
-"height": 900,
-"js": "document.querySelector('.add-all button').focus();",
-"keys": [
-"Enter",
-"ArrowRight",
-"Enter"
-]
-}
+  {
+    "file": "docs/scheduling/after-one.jpg",
+    "url": "http://localhost:4280/?scenario=one",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "docs/scheduling/after-four.jpg",
+    "url": "http://localhost:4280/?scenario=four",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "docs/scheduling/after-many.jpg",
+    "url": "http://localhost:4280/?scenario=many",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "docs/scheduling/after-x.jpg",
+    "url": "http://localhost:4280/?scenario=x",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "docs/scheduling/after-errors.jpg",
+    "url": "http://localhost:4280/?scenario=errors",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "docs/scheduling/after-missing.jpg",
+    "url": "http://localhost:4280/?scenario=missing",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "docs/scheduling/after-zero.jpg",
+    "url": "http://localhost:4280/?scenario=zero",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "docs/scheduling/after-many-720.jpg",
+    "url": "http://localhost:4280/?scenario=many",
+    "width": 1280,
+    "height": 720
+  },
+  {
+    "file": "docs/scheduling/after-errors-720.jpg",
+    "url": "http://localhost:4280/?scenario=errors",
+    "width": 1280,
+    "height": 720
+  },
+  {
+    "file": "docs/scheduling/after-add-all.jpg",
+    "url": "http://localhost:4280/?scenario=four",
+    "width": 1440,
+    "height": 900,
+    "js": "document.querySelector('.add-all button').click();"
+  },
+  {
+    "file": "docs/scheduling/after-recommended.jpg",
+    "url": "http://localhost:4280/?scenario=four",
+    "width": 1440,
+    "height": 900,
+    "js": "document.querySelector('app-recommended-trigger button').click();"
+  },
+  {
+    "file": "docs/scheduling/after-kbd.jpg",
+    "url": "http://localhost:4280/?scenario=four",
+    "width": 1440,
+    "height": 900,
+    "js": "document.querySelector('.add-all button').focus();",
+    "keys": [
+      "Enter",
+      "ArrowRight",
+      "Enter"
+    ]
+  },
+  {
+    "file": "docs/scheduling/after-composer.jpg",
+    "url": "http://localhost:4280/",
+    "width": 1440,
+    "height": 900,
+    "js": "[...document.querySelectorAll('ap-button')].find(b=>b.textContent.includes('Date & time'))?.querySelector('button')?.click();"
+  }
 ]

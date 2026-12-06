@@ -280,7 +280,7 @@ export class ScheduleHeaderComponent {}
     template: `
         <div class="line">
             <app-schedule-day [value]="value()" [counts]="counts()" (valueChange)="valueChange.emit($event)"></app-schedule-day>
-            <app-schedule-time [value]="value()" [applyToAll]="applyToAll()" [ariaLabel]="'Time, ' + day()" (valueChange)="valueChange.emit($event)" (applyAll)="applyAll.emit($event)"></app-schedule-time>
+            <app-schedule-time [value]="value()" [applyToAll]="true" [ariaLabel]="'Time, ' + day()" (valueChange)="valueChange.emit($event)" (applyAll)="applyAll.emit($event)"></app-schedule-time>
             <ng-content></ng-content>
             <ap-icon-button class="remove" type="flat" color="none" symbolId="trash" [ariaLabel]="'Clear date, ' + day()" (onClick)="remove.emit()"></ap-icon-button>
         </div>
@@ -297,7 +297,6 @@ export class ScheduleDateComponent {
     value = input.required<number>();
     past = input(false);
     duplicate = input(false);
-    applyToAll = input(false);
     counts = input<Map<number, number>>(new Map());
     valueChange = output<number>();
     applyAll = output<string>();
@@ -307,16 +306,14 @@ export class ScheduleDateComponent {
     day = computed(() => formatDay(this.value()));
 }
 
-/** Footer of every scheduling modal: Cancel, Apply (disabled with the first blocker as its reason). */
+/** Footer: Clear all dates on the left, Cancel and Apply (disabled with the first blocker as its reason) on the right. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-schedule-footer',
     imports: [ButtonComponent, TooltipDirective],
     template: `
-        @if (clearable()) {
-            <!-- Left on purpose (prod's place): destructive, held away from Apply. -->
-            <ap-button class="clear" [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="trash" symbolPosition="left" [disabled]="!canClear()" (click)="clearAll.emit()">Clear all dates</ap-button>
-        }
+        <!-- Left on purpose (prod's place): destructive, held away from Apply. -->
+        <ap-button class="clear" [config]="{ style: 'stroked-transparent', color: 'grey' }" symbolId="trash" symbolPosition="left" [disabled]="!canClear()" (click)="clearAll.emit()">Clear all dates</ap-button>
         <ap-button [config]="{ style: 'ghost', color: 'grey' }" (click)="cancel.emit()">Cancel</ap-button>
         <span [apTooltip]="blocker()" [apTooltipDisabled]="!blocker()" apTooltipPosition="top">
             <ap-button [config]="{ style: 'primary', color: 'orange' }" [disabled]="!!blocker()" (click)="apply.emit()">Apply</ap-button>
@@ -329,7 +326,6 @@ export class ScheduleDateComponent {
 })
 export class ScheduleFooterComponent {
     blocker = input('');
-    clearable = input(false);
     canClear = input(false);
     clearAll = output<void>();
     cancel = output<void>();

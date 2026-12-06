@@ -1,6 +1,6 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
-// The blocks of the profile-rows scheduling modal, each built once: profile row, date chip, calendar, day posts,
-// recommended times, date editor, add-to-all form, recommended-times trigger.
+// The blocks of the profile-rows scheduling modal, each built once: profile row, day posts, recommended times and
+// their trigger, add-to-all form.
 import { AvatarComponent } from '@agorapulse/ui-components/avatar';
 import { BadgeComponent } from '@agorapulse/ui-components/badge';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
@@ -11,18 +11,15 @@ import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import dayjs from 'dayjs';
 import type { Profile } from '../../compose-state';
 import type { Network } from '../../network-rules';
 import { ScheduleCalendarComponent, ScheduleTimeComponent, startOfDay } from './schedule-fields';
-export { startOfDay } from './schedule-fields';
 import type { ScheduledPost } from './scheduled-posts';
 import { at, defaultSlot, formatTime, hhmm, recommendedSlots, TIME_IN_PAST, timeLabel, TWITTER_ONE_DATE, zoneOf } from './scheduling-rules';
 
-/** "Dec 6, 1:00 PM": a date as a chip or a heading reads it. */
-export const shortDate = (t: number) => dayjs(t).format('MMM D, h:mm A');
 const HELP_URL = 'https://support.agorapulse.com/en/articles/8769280-how-to-create-and-schedule-a-post-in-agorapulse#h_91898f6b11';
 
 /** One profile: avatar, name, zone, its dates (projected), "Add date". A profile without date says so on its own line. */
@@ -71,41 +68,6 @@ export class ScheduleProfileComponent {
     readonly noDates = 'No scheduled dates';
     readonly twitterOneDate = TWITTER_ONE_DATE;
     zone = computed(() => zoneOf(this.profile()));
-}
-
-/** Variant A: one date as a chip. Clicking selects it (its editor opens in the left pane); × or Delete removes it. */
-@Component({
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    selector: 'app-schedule-chip',
-    imports: [SymbolComponent],
-    template: `
-        <button #main type="button" class="main" [attr.aria-pressed]="selected()" [attr.aria-label]="label() + (error() ? ', has an error' : '') + ', edit'"
-            (click)="pick.emit()" (keydown.delete)="remove.emit()" (keydown.backspace)="remove.emit()">
-            <ap-symbol [symbolId]="error() ? 'error' : 'calendar'" size="sm"></ap-symbol>{{ label() }}
-        </button>
-        <button type="button" class="clear" [attr.aria-label]="'Clear date, ' + label()" (click)="remove.emit()"><ap-symbol symbolId="close" size="sm"></ap-symbol></button>
-    `,
-    styles: [`
-        :host { display: inline-flex; align-items: stretch; height: 32px; border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-sm); background: var(--ref-color-white); box-sizing: border-box; }
-        :host(.selected) { border-color: var(--ref-color-electric-blue-100); background: var(--ref-color-electric-blue-05); }
-        :host(.error) { border-color: var(--ref-color-red-100); }
-        :host(:hover) { border-color: var(--ref-color-electric-blue-100); }
-        button { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); border: 0; background: none; cursor: pointer; font-family: var(--ref-font-family); font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-default); white-space: nowrap; border-radius: var(--ref-border-radius-sm); }
-        .main { padding: 0 var(--ref-spacing-xxxs) 0 var(--ref-spacing-xxs); }
-        :host(.error) .main ap-symbol { color: var(--ref-color-red-100); }
-        .clear { padding: 0 var(--ref-spacing-xxs) 0 var(--ref-spacing-xxxs); color: var(--sys-text-color-light); }
-        .clear:hover { color: var(--sys-text-color-default); }
-        button:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
-    `],
-    host: { '[class.selected]': 'selected()', '[class.error]': 'error()' },
-})
-export class ScheduleChipComponent {
-    value = input.required<number>();
-    selected = input(false);
-    error = input(false);
-    pick = output<void>();
-    remove = output<void>();
-    label = computed(() => shortDate(this.value()));
 }
 
 /** Under the calendar: the posts already scheduled on the selected day, with prod's empty states. */
@@ -195,7 +157,7 @@ export class RecommendedTimesComponent {
     label = timeLabel;
 }
 
-/** Variant B: the recommended times of one date, behind an icon button, in one floating panel. */
+/** The recommended times of one date, behind an icon button, in one floating panel. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-recommended-trigger',
@@ -241,56 +203,12 @@ export class RecommendedTriggerComponent {
     }
 }
 
-/** Variant A, left pane: the selected date of one profile (time, recommended times, Clear date, Done). Edits apply live. */
-@Component({
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    selector: 'app-schedule-editor',
-    imports: [AvatarComponent, ButtonComponent, FormMessageComponent, ScheduleTimeComponent, RecommendedTimesComponent],
-    template: `
-        <div class="head">
-            <ap-avatar [username]="profile().name" [network]="profile().network" [size]="24" [showInitials]="true" [alt]="''"></ap-avatar>
-            <span class="who"><span class="name">{{ profile().name }}</span><span class="when">{{ day() }}</span></span>
-        </div>
-        @for (e of errors(); track e) { <ap-form-message messageType="error" [message]="e"></ap-form-message> }
-        <div class="field">
-            <span class="label">Time</span>
-            <app-schedule-time [value]="value()" [applyToAll]="true" [ariaLabel]="'Time, ' + day()" (valueChange)="valueChange.emit($event)" (applyAll)="applyAll.emit($event)"></app-schedule-time>
-        </div>
-        <app-recommended-times [network]="profile().network" [value]="value()" name="editor-best" (pick)="valueChange.emit($event)"></app-recommended-times>
-        <div class="actions">
-            <ap-button [config]="{ style: 'ghost', color: 'grey' }" symbolId="trash" symbolPosition="left" (click)="remove.emit()">Clear date</ap-button>
-            <ap-button [config]="{ style: 'secondary', color: 'blue' }" (click)="done.emit()">Done</ap-button>
-        </div>
-    `,
-    styles: [`
-        :host { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
-        .head { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
-        .who { display: flex; flex-direction: column; min-width: 0; }
-        .name { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .when { font-size: var(--sys-text-style-caption-size); color: var(--sys-text-color-light); }
-        .field { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
-        .label { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
-        .actions { display: flex; justify-content: flex-end; gap: var(--ref-spacing-xxs); }
-    `],
-})
-export class ScheduleEditorComponent {
-    profile = input.required<Profile>();
-    value = input.required<number>();
-    errors = input<string[]>([]);
-    valueChange = output<number>();
-    applyAll = output<string>();
-    remove = output<void>();
-    done = output<void>();
-    day = computed(() => dayjs(this.value()).format('dddd, MMMM D, YYYY'));
-}
-
 /** "Add date to all profiles": a day, a time, Apply. One write; afterwards each profile holds its own date. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-schedule-add-all',
     imports: [ButtonComponent, ScheduleCalendarComponent, ScheduleTimeComponent],
     template: `
-        @if (title()) { <h3 class="title">Add date to all profiles</h3> }
         <app-schedule-calendar [selected]="dayOf()" [counts]="counts()" (pick)="draft.set(at($event, hhmm(draft())))"></app-schedule-calendar>
         <div class="field">
             <span class="label">Select time</span>
@@ -303,7 +221,6 @@ export class ScheduleEditorComponent {
     `,
     styles: [`
         :host { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
-        .title { margin: 0; font-size: var(--sys-text-style-h4-size); font-weight: var(--sys-text-style-h4-weight); line-height: var(--sys-text-style-h4-line-height); color: var(--sys-text-color-default); }
         .field { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
         .label { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
         .actions { display: flex; justify-content: flex-end; gap: var(--ref-spacing-xxs); }
@@ -311,8 +228,6 @@ export class ScheduleEditorComponent {
 })
 export class ScheduleAddAllComponent {
     counts = input<Map<number, number>>(new Map());
-    /** Shows the heading (left pane); the popover is labelled by its trigger instead. */
-    title = input(false);
     apply = output<number>();
     cancel = output<void>();
     draft = signal(defaultSlot());
