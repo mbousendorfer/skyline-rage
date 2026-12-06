@@ -1,6 +1,6 @@
 // Self-check of the media rules. Run: node --experimental-strip-types tools/media-rules.check.ts
 import assert from 'node:assert/strict';
-import { cropFromRect, cropRect, cropSize, cropStyle, formatRatio, isNoCrop, mediaCountLine, mediaIssues, ratioOf, moveCrop, zoomCrop } from '../src/app/create-post/media-rules.ts';
+import { applyMediaFix, mediaFileIssues, mediaFixLabel, cropFromRect, cropRect, cropSize, cropStyle, formatRatio, isNoCrop, mediaCountLine, mediaIssues, ratioOf, moveCrop, zoomCrop } from '../src/app/create-post/media-rules.ts';
 
 let id = 0;
 const img = (width: number, height: number, extra = {}) => ({ id: ++id, url: '', type: 'image' as const, width, height, ...extra });
@@ -83,4 +83,40 @@ assert.equal(Math.round(moveCrop(2000, 1000, { ratio: 1, x: 50, y: 50, zoom: 1 }
 assert.ok(isNoCrop({ ratio: null, x: 50, y: 50, zoom: 1 }));
 assert.ok(!isNoCrop({ ratio: null, x: 50, y: 50, zoom: 1, rotate: 90 }));
 assert.ok(!isNoCrop({ ratio: null, x: 50, y: 50, zoom: 1, flipX: true }));
+
+// ── Per-file issues and fixes (flag media-issue-per-file) ──
+const MB = 1024 * 1024;
+const fixOf = (network: Parameters<typeof mediaIssues>[0], m: ReturnType<typeof img>, ctx = {}) => mediaIssues(network, [m], ctx)[0];
+const fixed = (network: Parameters<typeof mediaIssues>[0], m: ReturnType<typeof img>, ctx = {}) => {
+    const issue = fixOf(network, m, ctx);
+    return kinds(mediaIssues(network, [{ ...m, ...applyMediaFix(m, issue.fix!) }], ctx));
+};
+// The fix leaves nothing behind: a 3:1 crop goes straight to 4:5 (not 1.91:1, which would raise the warning).
+const wide = img(3000, 1000);
+assert.deepEqual(fixOf('instagram', wide).fix, { kind: 'crop', ratio: 4 / 5 });
+assert.deepEqual(fixed('instagram', wide), []);
+assert.deepEqual(fixed('instagram', img(1920, 1080)), []); // the warning
+assert.deepEqual(fixed('instagram', vid(1920, 1080, 20) as never, { postType: 'reel' }), []);
+assert.deepEqual(fixed('linkedin', img(8000, 6000)), []); // resize (simulated)
+assert.deepEqual(fixed('instagram', img(1080, 1350, { sizeBytes: 12 * MB })), []); // compress (simulated)
+assert.deepEqual(fixed('instagram', { ...vid(1280, 720, 16), sizeBytes: 180 * MB } as never), []);
+assert.deepEqual(fixed('instagram', vid(2560, 1440, 20) as never), []); // video wider than 1920
+// Existing output unchanged: detail still the first offender's; details per file.
+const two = [img(1080, 1350, { sizeBytes: 9 * MB }), img(1080, 1350, { sizeBytes: 20 * MB })];
+const big = mediaIssues('instagram', two).find(i => i.kind === 'IMAGE_MAX_SIZE')!;
+assert.equal(big.detail, '9 MB, limit is 8 MB');
+assert.equal(big.details![two[1].id], '20 MB, limit is 8 MB');
+// Rows: one per (file, rule), networks named, strictest fix; post-level issues have no row.
+const heavy = img(1080, 1350, { sizeBytes: 12 * MB, mime: 'image/jpeg' });
+const rows = mediaFileIssues([heavy], (['instagram', 'linkedin', 'twitter', 'facebook'] as const).map(network => ({ network, issues: mediaIssues(network, [heavy]) })));
+assert.equal(rows.length, 1);
+assert.deepEqual(rows[0].networks, ['instagram', 'linkedin', 'twitter']);
+assert.deepEqual(rows[0].fix, { kind: 'compress', maxBytes: 5 * MB });
+assert.equal(rows[0].detail, '12 MB, limit is 5 MB');
+assert.equal(mediaFixLabel(rows[0].fix!), 'Compress under 5 MB');
+assert.deepEqual(mediaFileIssues([], [{ network: 'instagram', issues: mediaIssues('instagram', []) }]), []);
+// Errors before warnings for one file, files in tray order.
+const landscape = img(1920, 1080);
+const order = mediaFileIssues([landscape, wide], [{ network: 'instagram', issues: mediaIssues('instagram', [landscape, wide]) }]);
+assert.deepEqual(order.map(r => r.position), [1, 2]);
 console.log('media-rules: all checks passed');
