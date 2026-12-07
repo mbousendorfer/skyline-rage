@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from
 import { ActivityService } from './activity.service';
 import { CommentComposerComponent } from './comment-composer';
 import { CommentThreadComponent } from './comment-thread';
-import { HistoryListComponent } from './history-list';
+import { HistoryListComponent, HistorySortComponent } from './history-list';
 
 /**
  * Direction A: the preview column gets prod's published-post tabs (Preview, Conversation, History). No fourth column:
@@ -14,7 +14,7 @@ import { HistoryListComponent } from './history-list';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-activity-tabs',
-    imports: [TabsComponent, TabComponent, CommentComposerComponent, CommentThreadComponent, HistoryListComponent],
+    imports: [TabsComponent, TabComponent, CommentComposerComponent, CommentThreadComponent, HistoryListComponent, HistorySortComponent],
     host: { '[class.open]': 'activity.view() !== null', '(document:keydown.escape)': 'onEscape($event)' },
     template: `
         @if (!activity.isNew()) {
@@ -33,7 +33,10 @@ import { HistoryListComponent } from './history-list';
                 }
                 @case ('history') {
                     <div class="view" role="tabpanel" aria-labelledby="activity-title">
-                        <h2 class="title" id="activity-title">Post history</h2>
+                        <div class="title-row">
+                            <h2 class="title" id="activity-title">Post history</h2>
+                            @if (activity.history().length) { <app-history-sort></app-history-sort> }
+                        </div>
                         <app-history-list class="scroll history"></app-history-list>
                     </div>
                 }
@@ -52,6 +55,9 @@ import { HistoryListComponent } from './history-list';
             flex-shrink: 0; margin: 0; padding: var(--ref-spacing-md) var(--ref-spacing-md) var(--ref-spacing-sm);
             font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight); line-height: var(--ref-spacing-md); color: var(--sys-text-color-default);
         }
+        /* Compact header: the sort shares the title's line instead of its own row. */
+        .title-row { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-md) var(--ref-spacing-md) var(--ref-spacing-sm); }
+        .title-row .title { flex: 1; min-width: 0; padding: 0; }
         .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--ref-spacing-md) var(--ref-spacing-md); }
         /* The thread runs under a fade to the conversation's grey, then the composer card: no divider. */
         .composer { position: relative; padding: 0 var(--ref-spacing-md) var(--ref-spacing-md); }
