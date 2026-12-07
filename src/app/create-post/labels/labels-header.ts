@@ -1,0 +1,103 @@
+import { OverflowListComponent } from '@agorapulse/ui-components/overflow-list';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, Injector, signal, viewChild } from '@angular/core';
+import { FlagService } from '../../dev-flags/flags';
+import { ComposeStateService, LabelRule } from '../compose-state';
+import { LabelsSelectComponent } from './labels-select';
+
+export type LabelsHeaderVariant = 'dropdowns' | 'chips' | null;
+
+/** The one place the two flags are made exclusive (A wins). Call in an injection context; read the result reactively. */
+export function labelsHeaderVariant(): () => LabelsHeaderVariant {
+    const flags = inject(FlagService);
+    return () => flags.isOn('labels-header-dropdowns') ? 'dropdowns' : flags.isOn('labels-header-chips') ? 'chips' : null;
+}
+
+/** Phase 1 (LABELS-HEADER.md): `?demo=labels-*` seeds the rules and the applied labels. Works with every flag off too. */
+const DEMOS: Record<string, (s: ComposeStateService) => void> = {
+    'labels-none': s => s.labelRules.set([]),
+    'labels-empty': () => undefined,
+    'labels-partial': s => s.postLabelIds.set(['black-friday-2026']),
+    'labels-full': s => s.postLabelIds.set(['black-friday-2026', 'product-launch', 'educational', 'customer-story', 'employer-brand', 'behind-the-scenes']),
+    'labels-draft': s => { s.isDraft.set(true); s.postLabelIds.set(['customer-story']); },
+    'labels-many': s => {
+        s.labels.update(l => [...l, ...['Q4 retail push', 'Dealer network North America', 'RV lifestyle', 'Spring open house'].map(name => ({ id: name, name }))]);
+        s.postLabelIds.set(['black-friday-2026', 'product-launch', 'spring-webinar', 'educational', 'customer-story', 'employer-brand', 'Q4 retail push', 'Dealer network North America', 'RV lifestyle', 'Spring open house']);
+    },
+};
+
+/**
+ * Labels in the modal header, between the title and the close button (flags `labels-header-*`).
+ * A: one dropdown per mandatory rule, then « Labels (n) » for the rest. B: applied labels as removable chips,
+ * one dropdown per unmet rule, then « Add label ». Every trigger is the same `app-labels-select`.
+ */
+@Component({
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    selector: 'app-labels-header',
+    imports: [LabelsSelectComponent, OverflowListComponent],
+    template: `
+        @switch (variant()) {
+            @case ('dropdowns') {
+                @for (rule of state.labelRules(); track rule.id) {
+                    <app-labels-select trigger="button" [rule]="rule"></app-labels-select>
+                }
+                <app-labels-select trigger="button" scope="others"></app-labels-select>
+            }
+            @case ('chips') {
+                @if (chips().length) {
+                    <ap-overflow-list class="chips" mode="tooltip" removable [items]="chips()" [trackBy]="trackChip" (remove)="remove($event)" />
+                }
+                @for (rule of shownRules(); track rule.id) {
+                    <app-labels-select trigger="button" [rule]="rule" (opened)="hold(rule.id, true)" (closed)="hold(rule.id, false)"></app-labels-select>
+                }
+                <app-labels-select #add trigger="button"></app-labels-select>
+            }
+        }
+    `,
+    styles: [`
+        :host { display: flex; align-items: center; justify-content: flex-end; gap: var(--ref-spacing-xs); flex: 1; min-width: 0; margin: 0 var(--ref-spacing-sm); }
+        :host:empty { display: none; }
+        /* The list measures its chips against the room it is given and folds the rest behind its own « +N »:
+           it takes all the free width, and its row sits on the right so the chips stay next to the triggers. */
+        .chips { flex: 1 1 0; min-width: 0; }
+        .chips ::ng-deep .overflow-row { justify-content: flex-end; }
+    `],
+})
+export class LabelsHeaderComponent {
+    protected readonly state = inject(ComposeStateService);
+    protected readonly variant = labelsHeaderVariant();
+    private readonly injector = inject(Injector);
+    private readonly add = viewChild<LabelsSelectComponent>('add');
+
+    /** B: a rule's dropdown stays mounted while it is open, even once a pick satisfies the rule. */
+    private held = signal<string[]>([]);
+    shownRules = computed<LabelRule[]>(() => {
+        const unmet = new Set(this.state.unsatisfiedLabelRules().map(r => r.id));
+        return this.state.labelRules().filter(r => unmet.has(r.id) || this.held().includes(r.id));
+    });
+
+    chips = computed(() => {
+        const byId = new Map(this.state.labels().map(l => [l.id, l.name]));
+        return this.state.postLabelIds().map(id => ({ id, text: byId.get(id) ?? id }));
+    });
+    trackChip = (chip: { id: string }) => chip.id;
+
+    constructor() {
+        const name = new URLSearchParams(location.search).get('demo') ?? '';
+        DEMOS[name]?.(this.state);
+    }
+
+    hold(ruleId: string, open: boolean): void {
+        this.held.update(ids => open ? [...ids, ruleId] : ids.filter(id => id !== ruleId));
+        if (!open && !this.state.unsatisfiedLabelRules().some(r => r.id === ruleId)) this.refocus();
+    }
+
+    remove(chip: { id: string }): void {
+        this.state.postLabelIds.update(ids => ids.filter(id => id !== chip.id));
+        this.refocus();
+    }
+
+    /** The trigger or chip that had focus is gone: « Add label » takes it, so the keyboard never falls back to the page. */
+    private refocus(): void {
+        afterNextRender(() => this.add()?.focus(), { injector: this.injector });
+    }
+}
