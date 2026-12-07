@@ -75,11 +75,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
                     }
                 </div>
 
-            </div>
-        </ng-template>
-
-        <!-- The DS modal's side pane (as in the scheduling modal), set on the right: grey-05, one section per tool. -->
-        <ng-template #sideTemplate>
+                <!-- Tools column: grey-05, flush to the modal's right edge, one section per tool, scrolls on its own. -->
                 <aside class="xe-side" aria-label="Text tools">
                     <section class="xe-section" aria-labelledby="xe-assist-title" aria-live="polite">
                         <div class="xe-head-row">
@@ -171,6 +167,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
                         </div>
                     </section>
                 </aside>
+            </div>
         </ng-template>
 
         <ng-template #footerTemplate>
@@ -180,7 +177,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
             </div>
         </ng-template>
 
-        <ap-modal [closable]="false" [sidePaneTemplate]="sideTemplate" [sidePaneStyle]="sidePaneStyle" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"></ap-modal>
+        <ap-modal [closable]="false" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"></ap-modal>
     `,
     styles: [`
         :host { display: block; }
@@ -189,16 +186,21 @@ const WORKING_LABEL: Record<AssistAction, string> = {
             margin: 0; color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height);
         }
-        .xe-body { width: min(840px, calc(95vw - 400px - 48px)); height: clamp(420px, calc(90vh - 170px), 820px); display: flex; }
-        .xe-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+        /* Full-bleed body (cancels the modal content's 24px side padding): a hairline under the header, the tools column flush right. */
+        .xe-body {
+            width: min(1288px, 95vw); height: clamp(420px, calc(90vh - 170px), 820px); margin: 0 calc(-1 * var(--ref-spacing-md)) calc(-1 * var(--ref-spacing-md));
+            display: grid; grid-template-columns: minmax(0, 1fr) 360px; border-top: 1px solid var(--ref-color-grey-20);
+        }
+        .xe-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--ref-spacing-md); }
         .xe-editor { flex: 1; min-height: 0; }
         /* Customized post: the column scrolls; the editor keeps most of the first screen, media and options follow. */
-        .xe-main.custom { overflow-y: auto; padding-right: var(--ref-spacing-xxs); }
-        .xe-main.custom .xe-editor { flex: 0 0 clamp(320px, 70%, 560px); }
+        .xe-main.custom { overflow-y: auto; }
+        /* The text sizes the editor (200px floor, then it scrolls inside) so media and options show on the first screen. */
+        .xe-main.custom .xe-editor { flex: 0 0 auto; height: auto; min-height: 200px; max-height: clamp(200px, 40vh, 420px); }
         .xe-main.custom { gap: var(--ref-spacing-md); }
         .xe-card { display: block; border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg); }
         /* Side pane: sections split by full-width grey-20 hairlines, the structure of a settings pane. */
-        .xe-side { display: flex; flex-direction: column; }
+        .xe-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--ref-color-grey-05); border-left: 1px solid var(--ref-color-grey-20); }
         .xe-section {
             display: flex; flex-direction: column; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-md);
             & + .xe-section { border-top: 1px solid var(--ref-color-grey-20); }
@@ -295,11 +297,6 @@ export class ExpandedEditorModalComponent {
     suggestionOver = computed(() => this.data.networks().filter(n => captionLength(this.suggestion(), n) > NETWORK_RULES[n].captionMax).map(n => NETWORK_RULES[n].label));
     private timer: ReturnType<typeof setTimeout> | undefined;
 
-    /** Right of the editor (order), full modal height, scrolls on its own; sections bring their own padding. */
-    readonly sidePaneStyle = {
-        order: '2', width: '400px', 'box-sizing': 'border-box', padding: '0', 'overflow-y': 'auto',
-        background: 'var(--ref-color-grey-05)', 'border-left': '1px solid var(--ref-color-grey-20)',
-    };
     private host = inject<ElementRef<HTMLElement>>(ElementRef);
     empty = computed(() => !this.data.text().trim());
 
