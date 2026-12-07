@@ -2,7 +2,7 @@ import { SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thre
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { captionLength, Network, NETWORK_RULES, NETWORKS } from './network-rules';
 import type { TaggedUser } from './compose-panel/tag-modal.component';
-import { AiMetadata, MediaCrop, mediaIssues, MediaThumbnail } from './media-rules';
+import { AiMetadata, MediaCrop, MediaFileIssue, mediaFileIssues, mediaIssues, MediaThumbnail, NO_CROP } from './media-rules';
 
 /** features-by-service: facebook.videoTitleMaxLength. */
 export const FACEBOOK_VIDEO_TITLE_MAX = 200;
@@ -372,6 +372,41 @@ export class ComposeStateService {
 
     updateMedia(target: string | null, id: number, patch: Partial<MediaItem>): void {
         this.setMediaOf(target, this.mediaOf(target).map(m => (m.id === id ? { ...m, ...patch } : m)));
+    }
+
+    // ── Per-file issues, fix and replace (flags media-issue-per-file, media-replace-reorder) ──
+    /** One row per (file, rule) of a tray, over every profile it publishes to: the base reaches every profile without its own media. */
+    mediaFileIssuesOf(target: string | null): MediaFileIssue[] {
+        const ids = target ? [target] : this.selectedProfiles().filter(p => !this.hasOwnMedia(p.id)).map(p => p.id);
+        return mediaFileIssues(this.mediaOf(target), ids.map(id => ({ network: this.profileNetwork(id), issues: this.mediaIssuesFor(id) })));
+    }
+
+    /** Applies a fix to one file, with an Undo that restores it as it was. */
+    fixMedia(target: string | null, id: number, patch: Partial<MediaItem>, message: string): void {
+        const before = this.mediaOf(target).find(m => m.id === id);
+        if (!before) return;
+        this.updateMedia(target, id, patch);
+        this.offerUndo(message, () => this.setMediaOf(target, this.mediaOf(target).map(m => (m.id === id ? before : m))));
+    }
+
+    /**
+     * Swaps one file for another at the same place. Same kind of media: the alt text and the crop ratio carry over
+     * (framing, rotation and flips belonged to the old picture). A video thumbnail never does.
+     */
+    replaceMedia(target: string | null, id: number, next: MediaItem): void {
+        const list = this.mediaOf(target);
+        const index = list.findIndex(m => m.id === id);
+        if (index < 0) return;
+        const old = list[index];
+        const same = old.type === next.type;
+        const kept: MediaItem = {
+            ...next,
+            alt: next.alt ?? (same ? old.alt : undefined),
+            crop: same && old.crop?.ratio != null ? { ...NO_CROP, ratio: old.crop.ratio } : next.crop,
+        };
+        this.setMediaOf(target, list.map(m => (m.id === id ? kept : m)));
+        this.offerUndo(`${old.name ?? (old.type === 'video' ? 'Video' : 'Image')} replaced`, () =>
+            this.setMediaOf(target, this.mediaOf(target).map(m => (m.id === kept.id ? old : m))));
     }
 
     /** Q1 of MEDIA.md: immediate, with an Undo that puts it back at its place (alt text and crop included). */
