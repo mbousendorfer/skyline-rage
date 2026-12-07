@@ -1,7 +1,7 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { DropdownItemSingleOneLineComponent, SelectLabelSingleComponent, SelectSingleDirective } from '@agorapulse/ui-components/select';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgLabelTemplateDirective, NgOptionTemplateDirective, NgSelectComponent } from '@ng-select/ng-select';
 import { ActivityService } from './activity.service';
@@ -12,28 +12,14 @@ type Sort = 'latest' | 'oldest';
 const SORT_LABEL: Record<Sort, string> = { latest: 'Latest first', oldest: 'Oldest first' };
 
 /**
- * Prod's redesigned post history: a sort, then one white card per day (Today, Yesterday, then the date),
+ * Prod's redesigned post history: one white card per day (Today, Yesterday, then the date),
  * each line showing its time only. Empty state as prod, though a new post shows no History tab at all.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-history-list',
-    imports: [HistoryRowComponent, SymbolComponent, FormsModule, NgSelectComponent, NgOptionTemplateDirective, NgLabelTemplateDirective,
-        SelectSingleDirective, SelectLabelSingleComponent, DropdownItemSingleOneLineComponent],
+    imports: [HistoryRowComponent, SymbolComponent],
     template: `
-        @if (days().length) {
-            <div class="toolbar">
-                <ng-select apSelectSingle class="sort" aria-label="Sort history" [items]="sorts" [clearable]="false" [searchable]="false"
-                    [ngModel]="sort()" (ngModelChange)="sort.set($event)">
-                    <ng-template let-item="item" let-item$="item$" ng-option-tmp>
-                        <ap-dropdown-item-single-one-line [text]="label(item)" [selected]="item$.selected"></ap-dropdown-item-single-one-line>
-                    </ng-template>
-                    <ng-template let-item="item" ng-label-tmp>
-                        <ap-select-label-single displayType="text" [text]="label(item)"></ap-select-label-single>
-                    </ng-template>
-                </ng-select>
-            </div>
-        }
         @for (day of days(); track day.label) {
             <section class="day" [attr.aria-label]="day.label">
                 <h4 class="day-header">{{ day.label }}</h4>
@@ -53,8 +39,6 @@ const SORT_LABEL: Record<Sort, string> = { latest: 'Latest first', oldest: 'Olde
     `,
     styles: [`
         :host { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); color: var(--ref-color-grey-100); }
-        .toolbar { display: flex; justify-content: flex-end; }
-        .sort { width: auto; min-width: 160px; }
         .day { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
         /* Sticky so the day stays named while its card scrolls (proto addition). */
         .day-header {
@@ -83,12 +67,8 @@ const SORT_LABEL: Record<Sort, string> = { latest: 'Latest first', oldest: 'Olde
 })
 export class HistoryListComponent {
     private activity = inject(ActivityService);
-    readonly sorts: Sort[] = ['latest', 'oldest'];
-    sort = signal<Sort>('latest');
-    label = (sort: Sort) => SORT_LABEL[sort];
-
     days = computed(() => {
-        const events = this.sort() === 'latest' ? this.activity.history() : [...this.activity.history()].reverse();
+        const events = this.activity.historySort() === 'latest' ? this.activity.history() : [...this.activity.history()].reverse();
         const days: { label: string; events: HistoryEvent[] }[] = [];
         for (const event of events) {
             const label = historyDayLabel(event.daysAgo);
@@ -97,4 +77,29 @@ export class HistoryListComponent {
         }
         return days;
     });
+}
+
+/** The history sort, in the History header row next to the title (compact header). */
+@Component({
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    selector: 'app-history-sort',
+    imports: [FormsModule, NgSelectComponent, NgOptionTemplateDirective, NgLabelTemplateDirective,
+        SelectSingleDirective, SelectLabelSingleComponent, DropdownItemSingleOneLineComponent],
+    template: `
+        <ng-select apSelectSingle class="sort" aria-label="Sort history" [items]="sorts" [clearable]="false" [searchable]="false"
+            [ngModel]="activity.historySort()" (ngModelChange)="activity.historySort.set($event)">
+            <ng-template let-item="item" let-item$="item$" ng-option-tmp>
+                <ap-dropdown-item-single-one-line [text]="label(item)" [selected]="item$.selected"></ap-dropdown-item-single-one-line>
+            </ng-template>
+            <ng-template let-item="item" ng-label-tmp>
+                <ap-select-label-single displayType="text" [text]="label(item)"></ap-select-label-single>
+            </ng-template>
+        </ng-select>
+    `,
+    styles: [`.sort { width: auto; min-width: 160px; }`],
+})
+export class HistorySortComponent {
+    protected activity = inject(ActivityService);
+    readonly sorts: Sort[] = ['latest', 'oldest'];
+    label = (sort: Sort) => SORT_LABEL[sort];
 }
