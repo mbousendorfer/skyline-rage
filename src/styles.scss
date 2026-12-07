@@ -10,6 +10,15 @@
 // Non-DS, deliberate: the social preview cards mimic each network's native chrome.
 @use 'network-chrome';
 
+// UI 2026 flag (dev panel › Interface): an unboxed restyle, every rule scoped on :root[data-ui='2026'].
+@use 'styles/ui-2026/tokens';
+@use 'styles/ui-2026/controls';
+@use 'styles/ui-2026/shell';
+@use 'styles/ui-2026/editor';
+@use 'styles/ui-2026/preview';
+@use 'styles/ui-2026/overlays';
+@use 'styles/ui-2026/modals';
+
 // Undo snackbar (media tray, Q-H). The store sends snackbarType 0 ("info"), whose DS tokens were removed
 // (`--comp-snackbar-info-*`: Snackbar only ships Success and Error), so the thread draws it with no surface.
 // A neutral surface from existing tokens; padding, radius, shadow and text already come from the component.

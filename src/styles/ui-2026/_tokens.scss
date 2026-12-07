@@ -1,0 +1,41 @@
+// UI 2026 — tokens. Only --ref-* values are used; every --sys-/--comp- token below is re-mapped under the scope.
+// Elevation follows what floats: anchored panels carry no shadow, cards/menus/modals carry the layered one.
+:root[data-ui='2026'] {
+    --ui26-ink: var(--ref-color-grey-150);
+    --ui26-canvas: var(--ref-color-grey-05);
+    --ui26-sheet: var(--ref-color-white);
+    --ui26-hover: var(--ref-color-grey-05);
+    --ui26-selected: var(--ref-color-grey-10);
+    --ui26-hairline: var(--ref-color-grey-10);
+    // Field boundary: grey-60 is the first step that clears 3:1 on white (WCAG 1.4.11).
+    --ui26-field-edge: var(--ref-color-grey-60);
+    --ui26-radius-control: var(--ref-border-radius-sm);
+    --ui26-radius-card: calc(var(--ref-border-radius-md) * 1.5);
+    --ui26-radius-modal: calc(var(--ref-border-radius-md) * 2);
+    // Layered shadow (Comeau): offset and blur double per layer, tinted with the ink, low alpha.
+    --ui26-shadow-card:
+        0 1px 1px color-mix(in srgb, var(--ui26-ink) 4%, transparent),
+        0 2px 4px color-mix(in srgb, var(--ui26-ink) 4%, transparent),
+        0 4px 8px color-mix(in srgb, var(--ui26-ink) 4%, transparent);
+    --ui26-shadow-float:
+        0 1px 1px color-mix(in srgb, var(--ui26-ink) 5%, transparent),
+        0 2px 4px color-mix(in srgb, var(--ui26-ink) 5%, transparent),
+        0 4px 8px color-mix(in srgb, var(--ui26-ink) 5%, transparent),
+        0 8px 16px color-mix(in srgb, var(--ui26-ink) 5%, transparent),
+        0 16px 32px color-mix(in srgb, var(--ui26-ink) 6%, transparent);
+
+    --sys-border-color-default: var(--ui26-hairline);
+    --sys-elevation-floating: var(--ui26-shadow-float);
+    --comp-action-dropdown-box-shadow: var(--ui26-shadow-float);
+
+    // Fields: a quiet fill with a 3:1 underline instead of a grey frame.
+    --comp-input-fill-color: var(--ui26-canvas);
+    --comp-input-border-default-color: transparent;
+    --comp-input-border-hover-color: transparent;
+
+    // Tabs: the indicator is ink, not blue: blue stays for what you can click.
+    --comp-tabs-tab-active-indicator-color: var(--ui26-ink);
+
+    ::selection { background: var(--ref-color-electric-blue-10); }
+    caret-color: var(--ref-color-electric-blue-100);
+}

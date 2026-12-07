@@ -1,0 +1,40 @@
+// UI 2026 — editor column: the text is a writing surface, sections are type + space, not accordion cards.
+:root[data-ui='2026'] {
+    app-post-editor .text-editor {
+        border: 0; border-radius: var(--ui26-radius-card) var(--ui26-radius-card) 0 0; background: transparent;
+        transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+        &:hover:not(.focused) { background: color-mix(in srgb, var(--ui26-canvas) 50%, transparent); }
+        &.focused { background: transparent; }
+    }
+    app-post-editor .post-textarea {
+        padding: var(--ref-spacing-xxs) 0; font-size: var(--ref-font-size-md); line-height: 1.6; color: var(--ui26-ink); min-height: 200px;
+    }
+    app-post-editor .editor-toolbar { padding: 0 0 var(--ref-spacing-xxs); margin-left: calc(-1 * var(--ref-spacing-xxs)); }
+    app-post-editor .editor-footer {
+        border: 0; border-top: 1px solid var(--ui26-hairline); border-radius: 0; background: transparent;
+        padding: var(--ref-spacing-xs) 0 0; gap: var(--ref-spacing-xs);
+    }
+    app-post-editor .text-editor.expanded { border-radius: 0; }
+
+    // Accordion sections (Media, network options): a heading on the sheet, a hairline above, no frame.
+    app-compose-panel .ap-accordion {
+        border: 0; border-radius: 0; background: transparent;
+        border-top: 1px solid var(--ui26-hairline); padding-top: var(--ref-spacing-xs);
+    }
+    app-compose-panel .ap-accordion.highlight { border: 0; outline: 1px dashed var(--ref-color-electric-blue-100); outline-offset: var(--ref-spacing-xxs); }
+    // The network is named by its icon and title: no tinted band.
+    app-compose-panel .ap-accordion-header { border-bottom: 0; padding: var(--ref-spacing-xxs) 0; background: transparent; }
+    app-customization-card .group-body { background: transparent; }
+    app-customization-card app-post-editor { padding: var(--ref-spacing-xs) 0 0; }
+    app-customization-card .block { border-top-color: var(--ui26-hairline); }
+    app-compose-panel .ap-accordion-title { font-size: var(--ref-font-size-md); color: var(--ui26-ink); }
+    app-compose-panel .ap-accordion-content { padding: var(--ref-spacing-xs) 0 0; }
+    app-media-section .body, app-media-section .flat { padding: var(--ref-spacing-xs) 0 0; background: transparent; }
+    app-media-section .dropzone { border-color: var(--ref-color-grey-40); background: transparent; }
+    app-media-section .add-tile { border-color: var(--ref-color-grey-40); background: transparent; &:hover:not(:disabled) { background: var(--ui26-hover); } }
+    app-media-section .thumb { border-radius: var(--ui26-radius-control); &::after { box-shadow: none; } }
+    app-media-section .crop-list { border: 0; }
+    app-media-section .crop-offer { border-top-color: var(--ui26-hairline); }
+    app-media-section .crop-row + .crop-row { border-top-color: var(--ui26-hairline); }
+    app-network-options-card .option { border-top-color: var(--ui26-hairline); }
+}

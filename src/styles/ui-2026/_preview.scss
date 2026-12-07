@@ -1,0 +1,20 @@
+// UI 2026 — preview column: the posts float on the canvas as the only cards; issues read as a quiet list.
+:root[data-ui='2026'] {
+    app-preview-panel .title { font-size: var(--ref-font-size-xl); font-weight: var(--ref-font-weight-bold); letter-spacing: -0.02em; color: var(--ui26-ink); }
+    app-preview-panel .title-row { padding-top: var(--ref-spacing-lg); }
+
+    app-preview-panel .issue-panel {
+        border: 0; border-radius: var(--ui26-radius-card); background: var(--ui26-sheet); box-shadow: var(--ui26-shadow-card);
+    }
+    // Severity lives in the icons and the count line, not in a coloured band.
+    app-preview-panel .issue-panel .panel-header,
+    app-preview-panel .issue-panel[data-severity] .panel-header { background: transparent; padding: var(--ref-spacing-sm) var(--ref-spacing-sm) var(--ref-spacing-xxs); }
+    app-preview-panel .issue-panel .panel-header:hover { background: var(--ui26-hover); }
+    app-preview-panel .issue-row + .issue-row { border-top-color: var(--ui26-hairline); }
+    app-preview-panel .issue-row { padding: var(--ref-spacing-xs) var(--ref-spacing-sm); }
+
+    app-preview-panel .service { margin-bottom: var(--ref-spacing-lg); }
+    app-post-preview :is(.fb-card, .x-card, .ig-card, .li-card) {
+        border: 0; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-card);
+    }
+}

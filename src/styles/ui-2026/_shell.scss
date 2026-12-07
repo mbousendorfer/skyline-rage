@@ -1,0 +1,50 @@
+// UI 2026 — shell: header, three columns, footer. Columns part by tone, never by a rule.
+:root[data-ui='2026'] {
+    body { background: var(--ui26-canvas); }
+
+    app-create-post .compose-shell { background: var(--ui26-canvas); }
+
+    app-create-post .modal-header {
+        height: 72px; padding: 0 var(--ref-spacing-md) 0 var(--ref-spacing-lg);
+        border-bottom: 0; background: var(--ui26-canvas);
+    }
+    app-create-post .modal-header.draft { background: var(--ref-color-grey-10); }
+    app-create-post .modal-title {
+        font-size: var(--ref-font-size-xl); font-weight: var(--ref-font-weight-bold); letter-spacing: -0.02em;
+        color: var(--ui26-ink);
+    }
+
+    app-create-post .modal-footer {
+        height: 72px; padding: 0 var(--ref-spacing-lg); gap: var(--ref-spacing-xs);
+        border-top: 0; background: var(--ui26-canvas);
+    }
+    app-create-post .separator { background: transparent; width: var(--ref-spacing-xxs); }
+    app-create-post .section-label { color: var(--ref-color-grey-80); font-size: var(--ref-font-size-xs); }
+
+    // Profiles: the quietest column, on the canvas, selection shown by fill + weight.
+    app-profiles-panel ap-nav-selector > nav[class]:not(.embedded) { border-right-color: transparent; background: var(--ui26-canvas); }
+    app-profiles-panel ap-nav-selector .nav-selector__header { border-bottom: 0; background: transparent; }
+    app-profiles-panel ap-nav-selector .entry.folder { border-bottom: 0; }
+
+    // Editor column: the one white sheet, rounded where it meets the canvas, no outer rule.
+    app-compose-panel .compose-panel {
+        background: var(--ui26-sheet); border-right: 0;
+        border-radius: var(--ui26-radius-card) var(--ui26-radius-card) 0 0;
+    }
+    app-compose-panel .compose-tab-bar { border-bottom: 0; padding: var(--ref-spacing-xxs) var(--ref-spacing-lg) 0; }
+    app-compose-panel .compose-tab-nav .ap-tabs__nav { border-bottom: 0; }
+    app-compose-panel .compose-content {
+        padding: var(--ref-spacing-lg) var(--ref-spacing-lg) var(--ref-spacing-xxxl);
+    }
+    app-compose-panel .compose-title {
+        font-size: var(--ref-font-size-xl); font-weight: var(--ref-font-weight-bold); letter-spacing: -0.02em; color: var(--ui26-ink);
+    }
+    app-compose-panel .compose-subtitle { font-size: var(--ref-font-size-xs); color: var(--ref-color-grey-80); margin-top: var(--ref-spacing-xxxs); }
+    app-compose-panel app-post-editor { margin-top: var(--ref-spacing-md); }
+    app-compose-panel .block, app-compose-panel .custom-block { margin-top: var(--ref-spacing-lg); }
+
+    // Preview column: back on the canvas, tabs without a rule.
+    app-create-post .preview-col app-activity-tabs { background: transparent; }
+    app-activity-tabs ap-tabs.tabs, app-activity-tabs .ap-tabs__nav { border-bottom: 0; }
+    app-preview-panel .preview-panel { background: var(--ui26-canvas); }
+}

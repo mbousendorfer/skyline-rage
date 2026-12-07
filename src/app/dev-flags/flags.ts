@@ -3,6 +3,7 @@ import { DESTINATION_FLAGS } from './flags-destination';
 import { LABELS_FLAGS } from './flags-labels';
 import { MEDIA_FLAGS } from './flags-media';
 import { EDITOR_FLAGS } from './flags-editor';
+import { UI_FLAGS } from './flags-ui';
 
 /** A prototype feature switched on from the dev panel (Shift+D). Every flag is off by default: all off = main. */
 export interface FeatureFlag {
@@ -18,6 +19,7 @@ export interface FlagGroup {
 
 /** Each priority owns its own registry file, so parallel branches never edit the same lines. */
 export const FLAG_GROUPS: readonly FlagGroup[] = [
+    { title: 'Interface', flags: UI_FLAGS },
     { title: 'What goes out, and where', flags: DESTINATION_FLAGS },
     { title: 'Labels', flags: LABELS_FLAGS },
     { title: 'Media', flags: MEDIA_FLAGS },

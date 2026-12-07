@@ -92,7 +92,7 @@ export class SchedulingModalComponent {
     readonly data = inject<SchedulingData>(MAT_DIALOG_DATA);
     /** Both panes share one fixed height, so the modal never grows with the day's posts. */
     readonly height = 'min(760px, 90vh)';
-    readonly sidePaneStyle = { width: '300px', height: this.height, 'box-sizing': 'border-box', background: 'var(--ref-color-grey-05)', 'border-right': '1px solid var(--ref-color-grey-20)', 'overflow-y': 'auto', display: 'flex', 'flex-direction': 'column' };
+    readonly sidePaneStyle = { width: '300px', height: this.height, 'box-sizing': 'border-box', background: 'var(--ui26-pane-bg, var(--ref-color-grey-05))', 'border-right': 'var(--ui26-pane-edge, 1px solid var(--ref-color-grey-20))', 'overflow-y': 'auto', display: 'flex', 'flex-direction': 'column' };
     readonly twitterOnly = TWITTER_ONE_DATE;
     readonly day = startOfDay;
     readonly positions: ConnectedPosition[] = [{ originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 }];

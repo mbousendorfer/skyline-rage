@@ -1,0 +1,32 @@
+// UI 2026 — DS controls. Button and nav-selector read --ref-* directly, so they are overridden by class.
+// One filled primary per zone; every stroked button becomes a ghost with a tinted hover.
+:root[data-ui='2026'] {
+    ap-button button.stroked, ap-button button.stroked-transparent {
+        border-color: transparent; background: transparent;
+        &:hover:not(:disabled) { border-color: transparent; background: var(--ui26-hover); }
+        &:active:not(:disabled) { border-color: transparent; background: var(--ui26-selected); }
+        &:focus:not(:disabled):not(:active) { border-color: transparent; }
+        &:disabled { border-color: transparent; background: transparent; }
+    }
+    ap-button button { border-radius: var(--ui26-radius-control); }
+    ap-button button.primary { border-radius: var(--ref-border-radius-md); }
+
+    // Fields: quiet fill + 3:1 underline.
+    .ap-input-group {
+        border-color: transparent; background: var(--ui26-canvas);
+        box-shadow: inset 0 -1px 0 var(--ui26-field-edge);
+        border-radius: var(--ui26-radius-control) var(--ui26-radius-control) 0 0;
+        input.ap-input { background: transparent; }
+        &:focus-within { box-shadow: inset 0 -2px 0 var(--ref-color-electric-blue-100); }
+    }
+
+    // Segmented control: one tinted track, the selected segment lifts.
+    .ap-segmented-control { background: var(--ui26-selected); border-radius: var(--ref-border-radius-md); padding: 2px; }
+    .ap-segmented-control .ap-segmented-control__segment {
+        border-color: transparent; background: transparent; border-radius: calc(var(--ref-border-radius-md) - 2px);
+        color: var(--ref-color-grey-80);
+    }
+    .ap-segmented-control .ap-segmented-control__segment.ap-segmented-control__segment--selected {
+        border-color: transparent; background: var(--ui26-sheet); box-shadow: var(--ui26-shadow-card); color: var(--ui26-ink);
+    }
+}
