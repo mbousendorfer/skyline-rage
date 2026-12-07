@@ -14,7 +14,7 @@ import { SeverityIconComponent } from '../severity-icon';
 import { CustomizeConfirmModalComponent, CustomizeConfirmResult } from './customize-confirm-modal';
 import { PostPreviewComponent } from './post-preview';
 import { FlagService } from '../../dev-flags/flags';
-import { NO_DEFAULT_PROFILE } from '../destination/destination.service';
+import { CUSTOMIZATION_VISIBLE, NO_DEFAULT_PROFILE } from '../destination/destination.service';
 import { NoProfileStateComponent } from '../destination/no-profile-state';
 
 /** Prod labels the card with the capitalised service name, not the brand label. */
@@ -44,7 +44,13 @@ interface IssueGroup {
             <div class="title-row">
                 <h2 class="title">Social Media Preview</h2>
                 @if (state.activeCustomizations().length > 0) {
-                    <span class="customized-count"><span class="sep">|</span>{{ state.activeCustomizations().length }} customized post(s)</span>
+                    @if (flags.isOn(customizationFlag)) {
+                        @let n = state.activeCustomizations().length;
+                        <!-- Same status as each card's, with the count named; the posts are reached from the reminder above the editor. -->
+                        <ap-status color="blue" [dot]="true">{{ n }} customized post{{ n === 1 ? '' : 's' }}</ap-status>
+                    } @else {
+                        <span class="customized-count"><span class="sep">|</span>{{ state.activeCustomizations().length }} customized post(s)</span>
+                    }
                 }
             </div>
 
@@ -186,6 +192,7 @@ export class PreviewPanelComponent {
     state = inject(ComposeStateService);
     protected readonly flags = inject(FlagService);
     protected readonly noDefaultFlag = NO_DEFAULT_PROFILE;
+    protected readonly customizationFlag = CUSTOMIZATION_VISIBLE;
     private el = inject(ElementRef);
     private dialog = inject(MatDialog);
 
