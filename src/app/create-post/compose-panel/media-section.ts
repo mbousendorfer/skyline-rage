@@ -121,14 +121,15 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                 </div>
                             } @else {
                                 @if (item.type === 'image') {
-                                    <!-- Alt text: "+ALT" opens the editor on the alt field (X / Bluesky convention). -->
+                                    <!-- Alt text: "+ALT" (X / Bluesky convention) and the ALT mark open the "Alternative text" modal. -->
                                     @if (item.alt) {
-                                        <span class="mark alt done" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom">
+                                        <button type="button" class="mark alt done" aria-label="Edit alternative text" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom"
+                                                (click)="$event.stopPropagation(); openEditor(item, 'alt')">
                                             <ap-symbol symbolId="alt-text" size="xs" color="basic-grey"></ap-symbol>
-                                        </span>
+                                        </button>
                                     } @else {
                                         <button type="button" class="mark alt add" aria-label="Add alternative text"
-                                                (click)="$event.stopPropagation(); openEditor(item, true)">+ALT</button>
+                                                (click)="$event.stopPropagation(); openEditor(item, 'alt')">+ALT</button>
                                     }
                                 }
                                 @if (item.type === 'video' && item.durationSec !== undefined) {
@@ -251,7 +252,11 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 
         /* "+ALT" is an acronym chip (X / Bluesky convention), not a styled uppercase label (house rule). */
         .mark.alt { left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); height: 20px; border-radius: var(--sys-border-radius-sm); background: var(--ref-color-white); }
-        .mark.alt.done { width: 20px; }
+        .mark.alt.done {
+            width: 20px; padding: 0; border: none; cursor: pointer;
+            &:hover { background: var(--ref-color-electric-blue-10); }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
+        }
         .mark.alt.add {
             border: none; padding: 0 var(--ref-spacing-xxs); cursor: pointer; color: var(--ref-color-electric-blue-100);
             font-family: inherit; font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: 20px;
@@ -324,7 +329,7 @@ export class MediaSectionComponent {
         afterNextRender(() => {
             if (this.profileId() !== null) return;
             const demo = demoScenario(this.state);
-            if (demo) setTimeout(() => this.openEditor(demo.item, demo.focusAlt), 300);
+            if (demo) setTimeout(() => this.openEditor(demo.item, demo.focusAlt ? 'alt' : 'crop'), 300);
         });
     }
 
@@ -375,7 +380,7 @@ export class MediaSectionComponent {
         return `Character limit is set to the minimum supported across selected networks (${NETWORK_RULES[n].label}: ${this.altMax()}). You can customize per profile in Previews.`;
     });
 
-    // ── Editor: one DS modal for crop, alt text and ratio, on every media of this block ──
+    // ── Editor: "Crop image" / "Video thumbnail" on a thumb click, "Alternative text" on the ALT mark ──
     /** A drag can end on a click (same mouseup): skip that one, then forget the drag. */
     dragged = false;
     endDrag(): void {
@@ -386,15 +391,15 @@ export class MediaSectionComponent {
         if (this.dragged) { this.dragged = false; return; }
         // No editing while an upload runs (deleting a half-uploaded item would let Undo bring it back stuck).
         if (this.uploading()) return;
-        if ((e.target as Element).closest('ap-close-button, .mark.alt.add')) return;
+        if ((e.target as Element).closest('ap-close-button, .mark.alt')) return;
         this.openEditor(item);
     }
 
-    openEditor(media: MediaItem, focusAlt = false): void {
+    openEditor(media: MediaItem, mode: 'crop' | 'alt' = 'crop'): void {
         if (this.inherited() || this.uploading()) return;
         const target = this.target();
         const data: MediaEditorData = {
-            items: this.list(), startId: media.id, networks: this.networks(), focusAlt,
+            items: this.list(), startId: media.id, networks: this.networks(), mode,
             altMax: this.altMax(), altLimitNote: this.mixedLimits() ? this.minLimitText() : '',
             editLock: this.editLock(), cropLock: this.cropLock(),
             ...this.thumbAvailability(),

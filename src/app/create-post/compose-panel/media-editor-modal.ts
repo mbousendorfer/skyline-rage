@@ -15,6 +15,7 @@ import { AltTextFieldComponent } from './media-editor/alt-text-field';
 import { CropStageFixedComponent } from './media-editor/crop-stage-fixed';
 import { CropToolbarComponent } from './media-editor/crop-toolbar';
 import { FilmstripState, MediaFilmstripComponent } from './media-editor/media-filmstrip';
+import { MediaViewComponent } from '../media-view';
 import { RatioPresetsComponent } from './media-editor/ratio-presets';
 import { VideoCoverPickerComponent } from './media-editor/video-cover-picker';
 
@@ -31,8 +32,8 @@ export interface MediaEditorData {
     editLock: string;
     /** Reason the crop alone is locked (Instagram tags). */
     cropLock: string;
-    /** Open with the alt field focused (the "+ALT" mark). */
-    focusAlt?: boolean;
+    /** One task per modal: 'crop' (thumb click; a video opens its thumbnail picker), 'alt' (the ALT mark, images only). */
+    mode: 'crop' | 'alt';
     /** Networks among the selected ones with no video thumbnail (Facebook / Instagram Story), by label. */
     thumbUnavailable?: string[];
     /** True when every selected profile is in that list: the picker is locked. */
@@ -45,12 +46,12 @@ export type MediaEditorResult = { id: number; alt: string | undefined; crop: Med
 type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: MediaThumbnail | undefined };
 
 /**
- * "Edit media": crop (prod cropper parity), alternative text and video thumbnail for every media of the post, in
- * one DS modal. Edits are drafts: Save writes them all; Cancel, × and Escape drop them, after a
- * "Discard changes" confirmation when something changed (opener passes `closePredicate: canClose`).
- *
- * Fixed frame: the image moves and zooms under a frame that stays at the published ratio. The rail beside it holds
- * the notices, the ratio presets with the live network rule, and the alt text; the filmstrip moves between media.
+ * The media editor, one task per modal (`data.mode`):
+ * - "Crop image" (thumb click): fixed frame, the image moves and zooms under a frame at the published ratio; the rail
+ *   holds the notices and the ratio presets. On a video the same modal is "Video thumbnail" (cover picker).
+ * - "Alternative text" (the ALT mark): the image as it will publish and the field; steps through images only.
+ * Edits are drafts: Save writes them all; Cancel, × and Escape drop them, after a "Discard changes" confirmation when
+ * something changed (opener passes `closePredicate: canClose`). The filmstrip moves between media.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,17 +59,17 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
     imports: [
         NgTemplateOutlet, ModalComponent, ButtonComponent, IconButtonComponent, InfoboxComponent, 
         AltTextFieldComponent, CropStageFixedComponent, CropToolbarComponent,
-        MediaFilmstripComponent, RatioPresetsComponent, VideoCoverPickerComponent,
+        MediaFilmstripComponent, MediaViewComponent, RatioPresetsComponent, VideoCoverPickerComponent,
     ],
     template: `
         <ng-template #headerTemplate>
             <div class="ed-head">
-                <h2 class="ed-title">Edit media</h2>
-                @if (data.items.length > 1) {
+                <h2 class="ed-title">{{ title() }}</h2>
+                @if (navItems().length > 1) {
                     <div class="ed-nav">
                         <ap-icon-button type="flat" symbolId="chevron-left" ariaLabel="Previous media" [disabled]="index() === 0" (onClick)="step(-1)"></ap-icon-button>
                         <span class="ed-pos" aria-live="polite">{{ positionText() }}</span>
-                        <ap-icon-button type="flat" symbolId="chevron-right" ariaLabel="Next media" [disabled]="index() === data.items.length - 1" (onClick)="step(1)"></ap-icon-button>
+                        <ap-icon-button type="flat" symbolId="chevron-right" ariaLabel="Next media" [disabled]="index() === navItems().length - 1" (onClick)="step(1)"></ap-icon-button>
                     </div>
                 }
             </div>
@@ -76,11 +77,20 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
 
         <ng-template #mainTemplate>
             @let m = current();
-            <div class="ed-body" (keydown)="onBodyKey($event)">
-                @if (m.type === 'video') {
+            <div class="ed-body" [class.alt-mode]="data.mode === 'alt'" (keydown)="onBodyKey($event)">
+                @if (data.mode === 'alt') {
+                    @if (data.editLock) { <ap-infobox type="info">{{ data.editLock }}</ap-infobox> }
+                    @if (aiNotice(); as n) { <ap-infobox class="ai-notice" role="status" [type]="n.type">{{ n.text }}</ap-infobox> }
+                    <!-- The image as it will publish (draft crop applied); decorative: the field below describes it. -->
+                    <app-media-view class="alt-preview" fit="contain" altText="" [item]="liveCurrent()"></app-media-view>
+                    <ng-container *ngTemplateOutlet="altTpl"></ng-container>
+                    @if (navItems().length > 1) {
+                        <app-media-filmstrip [items]="liveNav()" [currentId]="m.id" [states]="stripStates()" (select)="go($event)"></app-media-filmstrip>
+                    }
+                } @else if (m.type === 'video') {
                     <ng-container *ngTemplateOutlet="videoTpl"></ng-container>
                     @if (data.items.length > 1) {
-                        <app-media-filmstrip [items]="liveItems()" [currentId]="m.id" [states]="stripStates()" (select)="go($event)"></app-media-filmstrip>
+                        <app-media-filmstrip [items]="liveNav()" [currentId]="m.id" [states]="stripStates()" (select)="go($event)"></app-media-filmstrip>
                     }
                 } @else {
                     <div class="grid">
@@ -91,14 +101,12 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
                                 <app-media-filmstrip [items]="liveItems()" [currentId]="m.id" [states]="stripStates()" (select)="go($event)"></app-media-filmstrip>
                             }
                         </div>
-                        <aside class="rail" aria-label="Crop ratio and alternative text">
+                        <aside class="rail" aria-label="Crop ratio">
                             <ng-container *ngTemplateOutlet="noticesTpl"></ng-container>
                             <section class="rail-section">
                                 <h3 class="section-title">Crop ratio</h3>
                                 <app-ratio-presets [networks]="data.networks" [item]="m" [crop]="crop()" [disabled]="!canCrop()" (pick)="setRatio($event)"></app-ratio-presets>
                             </section>
-                            <hr class="rule" />
-                            <ng-container *ngTemplateOutlet="altTpl"></ng-container>
                         </aside>
                     </div>
                 }
@@ -116,7 +124,7 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
 
 
         <ng-template #altTpl>
-            <app-alt-text-field fieldId="ed-alt" [rows]="3" [value]="draft().alt ?? ''" [max]="data.altMax" [note]="data.altLimitNote"
+            <app-alt-text-field fieldId="ed-alt" [rows]="4" [value]="draft().alt ?? ''" [max]="data.altMax" [note]="data.altLimitNote"
                                 [lock]="data.editLock" (valueChange)="setAlt($event)"></app-alt-text-field>
         </ng-template>
 
@@ -164,7 +172,10 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
             margin: 0; color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height);
         }
-        .rule { width: 100%; margin: 0; border: none; border-top: 1px solid var(--ref-color-grey-20); }
+
+        /* Alt text: one column, narrower; the preview takes the stage's dark ground and what's left of the height. */
+        .ed-body.alt-mode { width: min(640px, calc(95vw - 48px)); }
+        .alt-preview { height: clamp(160px, calc(100vh - 560px), 360px); border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-150); }
 
         .video-wrap { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
         .ed-footer { display: flex; justify-content: flex-end; gap: var(--ref-spacing-sm); }
@@ -178,14 +189,19 @@ export class MediaEditorModalComponent {
 
     currentId = signal(this.data.startId);
     drafts = signal<Record<number, Draft>>(Object.fromEntries(this.data.items.map(m => [m.id, { alt: m.alt, crop: m.crop, thumbnail: m.thumbnail }])));
-    current = computed(() => this.data.items.find(m => m.id === this.currentId()) ?? this.data.items[0]);
-    index = computed(() => this.data.items.indexOf(this.current()));
+    /** What this modal steps through: images only for the alt text, every media for the crop / thumbnail. */
+    navItems = computed(() => (this.data.mode === 'alt' ? this.data.items.filter(m => m.type === 'image') : this.data.items));
+    current = computed(() => this.navItems().find(m => m.id === this.currentId()) ?? this.navItems()[0]);
+    index = computed(() => this.navItems().indexOf(this.current()));
+    title = computed(() => (this.data.mode === 'alt' ? 'Alternative text' : this.current().type === 'video' ? 'Video thumbnail' : 'Crop image'));
     draft = computed(() => this.drafts()[this.current().id]);
     crop = computed<MediaCrop>(() => ({ ...NO_CROP, ...this.draft().crop }));
     canCrop = computed(() => this.current().type === 'image' && !this.data.editLock && !this.data.cropLock);
 
     /** The media as they would publish with the drafts: filmstrip, alt preview. */
     liveItems = computed(() => this.data.items.map(m => ({ ...m, ...this.drafts()[m.id] })));
+    liveNav = computed(() => this.liveItems().filter(m => this.navItems().some(n => n.id === m.id)));
+    liveCurrent = computed(() => ({ ...this.current(), ...this.draft() }));
     stripStates = computed(() => {
         const out: Record<number, FilmstripState> = {};
         for (const m of this.data.items) {
@@ -198,7 +214,7 @@ export class MediaEditorModalComponent {
 
     outSize = computed(() => cropSize(this.current().width, this.current().height, this.crop()));
     aiNotice = computed(() => (this.current().type === 'image' && this.current().aiMetadata ? AI_NOTICES[this.current().aiMetadata!] : null));
-    positionText = computed(() => `${this.index() + 1} of ${this.data.items.length}`);
+    positionText = computed(() => `${this.index() + 1} of ${this.navItems().length}`);
 
     constructor() {
         // The DS modal sets disableClose (no backdrop dismissal); Escape still closes, like the Cancel button.
@@ -207,12 +223,12 @@ export class MediaEditorModalComponent {
             if (e.key === 'Escape' && !e.defaultPrevented) this.dialogRef.close();
         });
         // Focus starts on the work: the alt field when asked, else the crop area (the DS modal turns autoFocus off).
-        setTimeout(() => (this.data.focusAlt ? document.getElementById('ed-alt') : document.querySelector<HTMLElement>('.ed-body [aria-roledescription]'))?.focus(), 200);
+        setTimeout(() => (this.data.mode === 'alt' ? document.getElementById('ed-alt') : document.querySelector<HTMLElement>('.ed-body [aria-roledescription]'))?.focus(), 200);
     }
 
     go(id: number): void { this.currentId.set(id); }
     step(by: 1 | -1): void {
-        const next = this.data.items[this.index() + by];
+        const next = this.navItems()[this.index() + by];
         if (next) this.currentId.set(next.id);
     }
     /** PageUp / PageDown change media from anywhere in the editor (the filmstrip also takes arrow keys). */
