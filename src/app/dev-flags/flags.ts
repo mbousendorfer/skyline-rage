@@ -2,7 +2,6 @@ import { Injectable, signal } from '@angular/core';
 import { MEDIA_FLAGS } from './flags-media';
 import { DESTINATION_FLAGS } from './flags-destination';
 import { LABELS_FLAGS } from './flags-labels';
-import { SPLIT_FLAGS } from './flags-split';
 
 /** A prototype feature switched on from the dev panel (Shift+D). Every flag is off by default: all off = main. */
 export interface FeatureFlag {
@@ -21,7 +20,6 @@ export const FLAG_GROUPS: readonly FlagGroup[] = [
     { title: 'Media: check and fix', flags: MEDIA_FLAGS },
     { title: 'What goes out, and where', flags: DESTINATION_FLAGS },
     { title: 'Labels', flags: LABELS_FLAGS },
-    { title: 'Group of posts', flags: SPLIT_FLAGS },
 ];
 
 const STORAGE_KEY = 'compose-dev-flags';

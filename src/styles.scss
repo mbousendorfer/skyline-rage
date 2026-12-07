@@ -55,7 +55,7 @@ h4 {
     flex-shrink: 0;
 }
 
-/* Flag split-option-dropdown: the menu renders in the CDK overlay and has no panel class, so it is found by its first
+/* Group of posts menu (split-option.ts): it renders in the CDK overlay and has no panel class, so it is found by its first
    item's id. Wide enough for each description on 2 lines (the DS caps action dropdowns at 340px). */
 .ap-action-dropdown__content:has(#split-option-group) {
     width: min(440px, var(--ap-floating-available-width, 440px));
