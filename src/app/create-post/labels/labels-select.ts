@@ -24,7 +24,7 @@ import { ComposeStateService, LabelRule } from '../compose-state';
                 [apTooltip]="tooltip()" apTooltipPosition="bottom" [apTooltipShowDelay]="200"></ap-icon-button>
         } @else {
             <ap-button #anchor [config]="{ style: 'stroked-transparent', color: color() === 'red' ? 'red' : 'grey' }"
-                [symbolId]="scope() === 'all' && !rule() ? 'plus' : 'chevron-down'" [symbolPosition]="scope() === 'all' && !rule() ? 'left' : 'right'"
+                [symbolId]="scope() === 'all' && !rule() ? 'tag--plus' : 'chevron-down'" [symbolPosition]="scope() === 'all' && !rule() ? 'left' : 'right'"
                 [ariaLabel]="ariaLabel()" [apSelectionDropdownTrigger]="dropdown"
                 [apTooltip]="tooltip()" [apTooltipDisabled]="!rule()" apTooltipPosition="bottom" [apTooltipShowDelay]="400"><span class="text">{{ text() }}</span>@if (more()) { <span class="more">+{{ more() }}</span> }</ap-button>
         }
