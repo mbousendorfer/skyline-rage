@@ -79,6 +79,8 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
                 }
             </div>
         </div>
+            <!-- Expanded: the modal's side pane shows the counts per network, named, with their limit. -->
+            @if (!expanded()) {
             <div class="editor-footer">
                 @for (c of counters(); track c.symbol) {
                     <span class="ap-textarea-counter" [class.warning]="c.level === 'warning'" [class.error]="c.level === 'error'"
@@ -88,6 +90,7 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
                     </span>
                 }
             </div>
+            }
     `,
     styles: [`
         :host { display: block; }
@@ -125,7 +128,7 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
         /* Expanded (modal): the field fills the height and scrolls; toolbar and counters stay pinned. */
         :host(.expanded) { display: flex; flex-direction: column; height: 100%; }
         .text-editor.expanded {
-            flex: 1; min-height: 0; display: flex; flex-direction: column;
+            flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: var(--sys-border-radius-lg);
             .post-textarea { flex: 1; min-height: 0; overflow-y: auto; padding-top: var(--ref-spacing-xs); }
             /* As in the small editor, the list sits just above the toolbar (40px tall), not over the first lines.
                ponytail: fixed offset, anchor to the caret if long texts make it feel far. */
