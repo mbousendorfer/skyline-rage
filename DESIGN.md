@@ -42,6 +42,9 @@ styles expose CSS variables with main's value as fallback (`--card-tint`, `--ui2
 
 ## The prompt (as shipped)
 
+*Superseded in three points by the 2026-12-07 polish (see above): hairlines are `grey-20` and text ink `grey-100`
+(house rules), and a gradient is allowed as a scroll-fade mask, never as a fill.*
+
 > Restyle the Create post composer and its modals behind a `ui-2026` flag. Flag off renders exactly as main. Flag on is
 > a calm, unboxed world at the level of Linear's 2026 refresh, Vercel Geist and Typefully.
 >

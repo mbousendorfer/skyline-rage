@@ -28,10 +28,10 @@
         0 16px 32px color-mix(in srgb, var(--ui26-tint) 6%, transparent);
 
     --sys-border-color-default: var(--ui26-hairline);
-    // Scroll edges: content fades out under a fixed bar instead of being cut by it (a mask, not a fill).
+    // Scroll edges: content fades out under a fixed bar instead of being cut by it (a mask: only its alpha counts, any opaque --ref-* colour).
     --ui26-fade: var(--ref-spacing-sm);
-    --ui26-fade-y: linear-gradient(to bottom, transparent, #000 var(--ui26-fade), #000 calc(100% - var(--ui26-fade)), transparent);
-    --ui26-fade-bottom: linear-gradient(to bottom, #000 calc(100% - var(--ui26-fade)), transparent);
+    --ui26-fade-y: linear-gradient(to bottom, transparent, var(--ref-color-white) var(--ui26-fade), var(--ref-color-white) calc(100% - var(--ui26-fade)), transparent);
+    --ui26-fade-bottom: linear-gradient(to bottom, var(--ref-color-white) calc(100% - var(--ui26-fade)), transparent);
     --sys-elevation-floating: var(--ui26-shadow-float);
     --comp-action-dropdown-box-shadow: var(--ui26-shadow-float);
 

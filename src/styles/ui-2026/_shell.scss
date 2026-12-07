@@ -69,3 +69,5 @@
     > .title, .title-row { padding-bottom: 0; }
     .scroll { mask-image: var(--ui26-fade-y); padding-top: var(--ui26-fade); }
 }
+// The thread's fade into the composer ends on the canvas, not on main's lighter grey-bg.
+:root[data-ui='2026'] app-activity-tabs .composer::before { background: linear-gradient(to bottom, transparent, var(--ui26-canvas)); }
