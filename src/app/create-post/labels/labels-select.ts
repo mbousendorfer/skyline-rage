@@ -8,7 +8,7 @@ import { ComposeStateService, LabelRule } from '../compose-state';
 /**
  * Prod `ap-tags` in the composer: the DS selection dropdown of labels. Main shows it as the stroked `tag`
  * icon button (red while a mandatory rule is unmet, blue once the post has labels). With the flag
- * `labels-in-header`, the header reuses it as a labelled button: « Add label », one mandatory rule, or the
+ * `labels-in-header`, the header reuses it: « Add label » as a `tag--plus` icon button, a labelled button per mandatory rule, or the
  * rules that don't fit, folded into one flat list grouped by rule (ADS has no nested dropdown).
  * Divergences: group headers in sentence case (prod « REQUIRED - {rule} »), no « Manage labels ».
  */
@@ -17,15 +17,15 @@ import { ComposeStateService, LabelRule } from '../compose-state';
     selector: 'app-labels-select',
     imports: [ButtonComponent, IconButtonComponent, SelectionDropdownComponent, SelectionDropdownTriggerDirective, TooltipDirective],
     template: `
-        @if (trigger() === 'icon') {
-            <ap-icon-button #anchor type="stroked" symbolId="tag" ariaLabel="Labels" [color]="color()"
+        @if (trigger() === 'icon' || !rules().length) {
+            <ap-icon-button #anchor type="stroked" [symbolId]="trigger() === 'icon' ? 'tag' : 'tag--plus'" [ariaLabel]="trigger() === 'icon' ? 'Labels' : 'Add label'" [color]="color()"
                 [apSelectionDropdownTrigger]="dropdown"
                 [apTooltip]="tooltip()" apTooltipPosition="bottom" [apTooltipShowDelay]="200"></ap-icon-button>
         } @else {
-            <ap-button #anchor [config]="{ style: 'stroked-transparent', color: color() === 'red' ? 'red' : 'grey' }"
-                [symbolId]="rules().length ? 'chevron-down' : 'tag--plus'" [symbolPosition]="rules().length ? 'right' : 'left'"
+            <ap-button #anchor [config]="color() === 'red' ? { style: 'stroked-transparent', color: 'red' } : { style: 'stroked', color: 'grey' }"
+                symbolId="chevron-down" symbolPosition="right"
                 [ariaLabel]="ariaLabel()" [apSelectionDropdownTrigger]="dropdown"
-                [apTooltip]="tooltip()" [apTooltipDisabled]="!rules().length" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
+                [apTooltip]="tooltip()" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
                 ><span class="label"><span class="text">{{ text() }}</span>@if (status()) {<span class="status">: {{ status() }}</span>}</span></ap-button>
         }
         <ap-selection-dropdown #dropdown
@@ -112,7 +112,8 @@ export class LabelsSelectComponent {
         const names = this.appliedNames();
         if (this.rules().length > 1) return `Apply at least one label for each rule: ${this.rules().map(r => r.name).join(', ')}`;
         if (rule) return names.length ? `${rule.name}: ${names.join(', ')}` : `Apply at least one ${rule.name} label`;
-        return names.length ? `Labels: ${names.join(', ')}` : 'Labels';
+        const base = this.trigger() === 'icon' ? 'Labels' : 'Add label';
+        return names.length ? `${base}: ${names.join(', ')}` : base;
     });
 
     title = computed(() => this.rule()?.name ?? (this.rules().length ? 'Required labels' : 'Apply labels'));

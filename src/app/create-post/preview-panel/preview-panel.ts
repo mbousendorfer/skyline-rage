@@ -13,7 +13,7 @@ import { SeverityIconComponent } from '../severity-icon';
 import { CustomizeConfirmModalComponent, CustomizeConfirmResult } from './customize-confirm-modal';
 import { PostPreviewComponent } from './post-preview';
 import { FlagService } from '../../dev-flags/flags';
-import { CUSTOMIZATION_VISIBLE, NO_DEFAULT_PROFILE } from '../destination/destination.service';
+import { NO_DEFAULT_PROFILE } from '../destination/destination.service';
 import { NoProfileStateComponent } from '../destination/no-profile-state';
 
 /** Prod labels the card with the capitalised service name, not the brand label. */
@@ -43,13 +43,9 @@ interface IssueGroup {
             <div class="title-row">
                 <h2 class="title">Social Media Preview</h2>
                 @if (state.activeCustomizations().length > 0) {
-                    @if (flags.isOn(customizationFlag)) {
-                        @let n = state.activeCustomizations().length;
-                        <!-- Same status as each card's, with the count named; the posts are reached from the reminder above the editor. -->
-                        <ap-status color="blue" [dot]="true">{{ n }} customized post{{ n === 1 ? '' : 's' }}</ap-status>
-                    } @else {
-                        <span class="customized-count"><span class="sep">|</span>{{ state.activeCustomizations().length }} customized post(s)</span>
-                    }
+                    @let n = state.activeCustomizations().length;
+                    <!-- Same status as each card's, with the count named; the posts are reached from the reminder above the editor. -->
+                    <ap-status color="blue" [dot]="true">{{ n }} customized post{{ n === 1 ? '' : 's' }}</ap-status>
                 }
             </div>
 
@@ -130,8 +126,6 @@ interface IssueGroup {
             width: 100%; max-width: 510px; margin: 0 auto; padding: var(--ref-spacing-md) var(--ref-spacing-sm) var(--ref-spacing-sm); box-sizing: border-box;
         }
         .title { margin: 0; font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight); line-height: var(--ref-spacing-md); color: var(--sys-text-color-default); }
-        .customized-count { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--ref-color-electric-blue-150); }
-        .sep { color: var(--ref-color-grey-40); margin-right: var(--ref-spacing-xxs); }
 
         /* Issue panel: 500px, 8px above, 24px below; stays put while the cards scroll. */
         .issue-lane { flex-shrink: 0; padding: 0 var(--ref-spacing-sm); }
@@ -190,7 +184,6 @@ export class PreviewPanelComponent {
     state = inject(ComposeStateService);
     protected readonly flags = inject(FlagService);
     protected readonly noDefaultFlag = NO_DEFAULT_PROFILE;
-    protected readonly customizationFlag = CUSTOMIZATION_VISIBLE;
     private el = inject(ElementRef);
     private dialog = inject(MatDialog);
 

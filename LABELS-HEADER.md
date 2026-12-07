@@ -38,7 +38,7 @@ L'ordre de gauche à droite : titre, labels, puis ×.
   « 2 more rules: Required ». Il ouvre une seule liste groupée par règle, un seul niveau comme le picker prod :
   l'ADS n'a pas de dropdown imbriqué.
 - **Noms longs** : seul le nom de la règle se tronque ; « : Required » reste toujours entier.
-- **« Add label »** utilise l'icône DS `tag--plus` et ouvre le picker complet de main (groupes « Required - … »
+- **« Add label »** est un icon-button `tag--plus` (tooltip « Add label »), comme ailleurs dans Agorapulse. Il ouvre le picker complet de main (groupes « Required - … »
   puis « Labels », avec « Create label »).
 - **Brouillon, ou aucun profil sélectionné** : la règle ne bloque pas, comme en prod. Le bouton passe en gris et
   affiche « Campaign: None ». Choix validé par Matthieu le 7 déc. 2026 : gris, pas rouge comme l'icône de main.
