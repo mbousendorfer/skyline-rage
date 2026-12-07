@@ -24,15 +24,14 @@ interface Chip { key: string; ratio: number | null; label: string; text: string;
 interface Group { key: string; title: string | null; symbol: string | null; chips: Chip[] }
 
 /**
- * Crop ratio picker: the prod presets network by network, each a chip with the ratio drawn, the prod label and the
- * ratio. Two columns; a network with a single preset (LinkedIn, X) pairs up with the next one so the list stays
- * short. Sized so the longest label ("Highlighted 1.67:1") never truncates in the 320px rail, scrollbar included.
+ * Crop ratio picker ("Recommended sizes by network", Figma Cropper Additions): the prod presets network by network,
+ * one row each with the ratio drawn, the prod label and the ratio in a pill. One column; the rail scrolls.
  * A ratio several networks share is one value: every chip that carries it is selected.
  * Keyboard: one tab stop, arrow keys move between chips, Home / End, Enter or Space applies (roving tabindex).
  *
  * DS exception: no DS "visual choice" control (chips are filters or tags, the segmented control can't hold ten
- * options). Built from tokens: grey-20 border, electric blue border on hover (house card hover), blue-05 tint and
- * a blue shape when selected.
+ * options). Built from tokens per the Figma: grey-05 row, grey-20 pill; selected: blue-05 row, blue-60 border,
+ * blue-150 text, blue-20 pill, blue shape. Hover: electric blue border (house card hover).
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,7 +40,7 @@ interface Group { key: string; title: string | null; symbol: string | null; chip
     template: `
         <div class="presets" role="group" aria-label="Crop ratio" (keydown)="onKey($event)">
             @for (g of groups(); track g.key) {
-                <div class="group" [class.wide]="!g.title || g.chips.length > 1" [class.solo]="g.chips.length === 1">
+                <div class="group">
                     @if (g.title) {
                         <span class="group-title"><ap-symbol [symbolId]="g.symbol!" size="sm"></ap-symbol>{{ g.title }}</span>
                     }
@@ -64,24 +63,22 @@ interface Group { key: string; title: string | null; symbol: string | null; chip
     `,
     styles: [`
         :host { display: block; }
-        .presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ref-spacing-xs) var(--ref-spacing-xxxs); }
-        .group { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); min-width: 0; }
-        .group.wide { grid-column: 1 / -1; }
+        .presets { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
+        .group { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); min-width: 0; }
         .group-title {
             display: inline-flex; align-items: center; gap: var(--ref-spacing-xxs); color: var(--sys-text-color-default);
-            font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height);
+            font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height);
         }
-        .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ref-spacing-xxxs); }
-        .group.solo .chips { grid-template-columns: minmax(0, 1fr); }
+        .chips { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
         .chip {
-            display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--ref-spacing-xxs) 0 6px;
-            border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md); background: var(--ref-color-white);
-            font: inherit; color: var(--sys-text-color-default); text-align: left; cursor: pointer;
+            display: flex; align-items: center; gap: var(--ref-spacing-xs); height: 36px; padding: 0 var(--ref-spacing-xxs) 0 var(--ref-spacing-xs);
+            border: 1px solid transparent; border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-05);
+            font: inherit; color: var(--ref-color-grey-100); text-align: left; cursor: pointer;
             &:hover:not(:disabled) { border-color: var(--ref-color-electric-blue-100); }
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
-            &.on { border-color: var(--ref-color-electric-blue-100); background: var(--ref-color-electric-blue-05); }
+            &.on { border-color: var(--ref-color-electric-blue-60); background: var(--ref-color-electric-blue-05); color: var(--ref-color-electric-blue-150); }
             /* Locked: no blue anywhere (blue means interactive); the current ratio keeps a darker shape. */
-            &:disabled { cursor: not-allowed; border-color: var(--ref-color-grey-20); background: var(--ref-color-grey-05); color: var(--ref-color-grey-60); }
+            &:disabled { cursor: not-allowed; border-color: transparent; background: var(--ref-color-grey-05); color: var(--ref-color-grey-60); }
         }
         .shape-box { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0; }
         /* A filled shape, not an outline; blue once it is the crop. */
@@ -91,10 +88,12 @@ interface Group { key: string; title: string | null; symbol: string | null; chip
         .chip.on:disabled .shape { background: var(--ref-color-grey-60); }
         .label { white-space: nowrap; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); }
         .ratio {
-            margin-left: auto; padding-left: 6px; white-space: nowrap; color: var(--ref-color-grey-80);
-            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); font-variant-numeric: tabular-nums;
+            margin-left: auto; padding: 2px var(--ref-spacing-xxs); border-radius: var(--sys-border-radius-sm); background: var(--ref-color-grey-20);
+            white-space: nowrap; color: var(--ref-color-grey-100); font-variant-numeric: tabular-nums;
+            font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height);
         }
-        .chip:disabled .ratio { color: var(--ref-color-grey-60); }
+        .chip.on .ratio { background: var(--ref-color-electric-blue-20); color: var(--ref-color-electric-blue-150); }
+        .chip:disabled .ratio { background: var(--ref-color-grey-10); color: var(--ref-color-grey-60); }
         @media (prefers-reduced-motion: no-preference) { .chip, .shape { transition: border-color 120ms ease-out, background-color 120ms ease-out; } }
     `],
 })

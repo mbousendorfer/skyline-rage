@@ -64,7 +64,10 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
     template: `
         <ng-template #headerTemplate>
             <div class="ed-head">
-                <h2 class="ed-title">{{ title() }}</h2>
+                <div class="ed-titles">
+                    <h2 class="ed-title">{{ title() }}</h2>
+                    @if (isCropImage()) { <p class="ed-sub">Crop, resize, or select a social media ratio for your image.</p> }
+                </div>
                 @if (navItems().length > 1) {
                     <div class="ed-nav">
                         <ap-icon-button type="flat" symbolId="chevron-left" ariaLabel="Previous media" [disabled]="index() === 0" (onClick)="step(-1)"></ap-icon-button>
@@ -94,6 +97,13 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
                     }
                 } @else {
                     <div class="grid">
+                        <aside class="rail" aria-label="Recommended sizes by network">
+                            <ng-container *ngTemplateOutlet="noticesTpl"></ng-container>
+                            <section class="rail-section">
+                                <h3 class="section-title">Recommended sizes by network</h3>
+                                <app-ratio-presets [networks]="data.networks" [item]="m" [crop]="crop()" [disabled]="!canCrop()" (pick)="setRatio($event)"></app-ratio-presets>
+                            </section>
+                        </aside>
                         <div class="stage-col">
                             <app-crop-stage-fixed [item]="m" [crop]="crop()" [disabled]="!canCrop()" (cropChange)="setCrop($event)"></app-crop-stage-fixed>
                             <app-crop-toolbar [crop]="crop()" [size]="outSize()" [disabled]="!canCrop()" [pristine]="isNoCrop(draft().crop)" (patch)="patchCrop($event)" (reset)="resetCrop()"></app-crop-toolbar>
@@ -101,13 +111,6 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
                                 <app-media-filmstrip [items]="liveItems()" [currentId]="m.id" [states]="stripStates()" (select)="go($event)"></app-media-filmstrip>
                             }
                         </div>
-                        <aside class="rail" aria-label="Crop ratio">
-                            <ng-container *ngTemplateOutlet="noticesTpl"></ng-container>
-                            <section class="rail-section">
-                                <h3 class="section-title">Crop ratio</h3>
-                                <app-ratio-presets [networks]="data.networks" [item]="m" [crop]="crop()" [disabled]="!canCrop()" (pick)="setRatio($event)"></app-ratio-presets>
-                            </section>
-                        </aside>
                     </div>
                 }
             </div>
@@ -151,6 +154,11 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
     styles: [`
         :host { display: block; }
         .ed-head { display: flex; align-items: center; gap: var(--ref-spacing-sm); padding-right: var(--ref-spacing-xl); }
+        .ed-titles { display: flex; flex-direction: column; min-width: 0; }
+        .ed-sub {
+            margin: 0; color: var(--ref-color-grey-80);
+            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
+        }
         .ed-title {
             margin: 0; color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height);
@@ -161,7 +169,7 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
         .ed-body { width: min(1100px, calc(95vw - 48px)); display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
         .ed-body { --stage-h: clamp(240px, calc(100vh - 430px), 560px); }
 
-        .grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--ref-spacing-md); }
+        .grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--ref-spacing-md); }
         .stage-col { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); min-width: 0; }
         .rail {
             display: flex; flex-direction: column; gap: var(--ref-spacing-sm); min-width: 0;
@@ -170,7 +178,7 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
         .rail-section { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
         .section-title {
             margin: 0; color: var(--sys-text-color-default);
-            font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height);
+            font-size: var(--sys-text-style-body-size); font-weight: var(--sys-text-style-body-weight); line-height: var(--sys-text-style-body-line-height);
         }
 
         /* Alt text: one column, narrower; the preview takes the stage's dark ground and what's left of the height. */
@@ -193,7 +201,8 @@ export class MediaEditorModalComponent {
     navItems = computed(() => (this.data.mode === 'alt' ? this.data.items.filter(m => m.type === 'image') : this.data.items));
     current = computed(() => this.navItems().find(m => m.id === this.currentId()) ?? this.navItems()[0]);
     index = computed(() => this.navItems().indexOf(this.current()));
-    title = computed(() => (this.data.mode === 'alt' ? 'Alternative text' : this.current().type === 'video' ? 'Video thumbnail' : 'Crop image'));
+    title = computed(() => (this.data.mode === 'alt' ? 'Alternative text' : this.current().type === 'video' ? 'Video thumbnail' : 'Edit your image'));
+    isCropImage = computed(() => this.data.mode === 'crop' && this.current().type === 'image');
     draft = computed(() => this.drafts()[this.current().id]);
     crop = computed<MediaCrop>(() => ({ ...NO_CROP, ...this.draft().crop }));
     canCrop = computed(() => this.current().type === 'image' && !this.data.editLock && !this.data.cropLock);
