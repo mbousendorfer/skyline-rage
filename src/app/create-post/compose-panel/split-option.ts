@@ -98,7 +98,7 @@ export class SplitOptionComponent {
         { name: 'group', startSymbolId: 'multiple-posts', endSymbolId: this.state.splitPosts() ? undefined : 'check',
             i18n: { label: 'Schedule as a group', description: 'Quickly edit all posts in the group and send the whole group for approval.' } },
         { name: 'separate', startSymbolId: 'note', endSymbolId: this.state.splitPosts() ? 'check' : undefined,
-            i18n: { label: 'Schedule as separate posts', description: "Edit and send each post for approval separately. Once scheduled, they can't be grouped." } },
+            i18n: { label: 'Schedule as separate posts', description: "Edit each occurrence separately and send each post for approval to different people. Once scheduled, they can't be grouped." } },
     ]);
 
     // Prod order: single post, then draft (queues: not in the proto).
