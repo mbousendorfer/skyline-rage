@@ -95,7 +95,7 @@ export class SplitOptionComponent {
     /** Flag `split-option-dropdown`: the modal's two choices as a menu, applied on click. The check marks the current one. */
     dropdownOn = computed(() => this.flags.isOn('split-option-dropdown'));
     items = computed<ActionDropdownItem[]>(() => [
-        { name: 'group', startSymbolId: 'multiple-posts', endSymbolId: this.state.splitPosts() ? undefined : 'check',
+        { name: 'group', id: 'split-option-group', startSymbolId: 'multiple-posts', endSymbolId: this.state.splitPosts() ? undefined : 'check',
             i18n: { label: 'Schedule as a group', description: 'Quickly edit all posts in the group and send the whole group for approval.' } },
         { name: 'separate', startSymbolId: 'note', endSymbolId: this.state.splitPosts() ? 'check' : undefined,
             i18n: { label: 'Schedule as separate posts', description: "Edit each occurrence separately and send each post for approval to different people. Once scheduled, they can't be grouped." } },
