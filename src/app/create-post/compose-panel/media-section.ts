@@ -12,9 +12,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
 import { ComposeStateService, MediaItem } from '../compose-state';
-import { ALT_TEXT_MAX, applyMediaFix, formatDuration, MediaFileIssue, mediaCountLine, mediaFixLabel, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
-import { FlagService } from '../../dev-flags/flags';
-import { MediaIssueRowComponent, mediaName } from './media-issue-row';
+import { ALT_TEXT_MAX, formatDuration, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { SeverityIconComponent } from '../severity-icon';
 import { ComposerCardComponent } from './composer-card';
 import { MediaLibraryModalComponent } from './media-library-modal';
@@ -37,7 +35,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    imports: [NgTemplateOutlet, ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective, MediaViewComponent, MediaIssueRowComponent],
+    imports: [NgTemplateOutlet, ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective, MediaViewComponent],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
 
@@ -111,7 +109,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                              [attr.aria-label]="thumbLabel(item, $index)"
                              [attr.aria-describedby]="helpId()"
                              [class.uploading]="item.upload" [class.grabbed]="grabbed() === item.id"
-                             [class.has-error]="severityOf(item.id) === 'error'" [class.has-warning]="severityOf(item.id) === 'warning'"
                              (cdkDragStarted)="dragged = true" (cdkDragEnded)="endDrag()"
                              (click)="onThumbClick($event, item)"
                              (keydown)="onThumbKey($event, item, $index)" (blur)="onThumbBlur(item)">
@@ -138,9 +135,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                 @if (item.type === 'video' && item.durationSec !== undefined) {
                                     <span class="mark duration">{{ duration(item.durationSec) }}</span>
                                 }
-                                @if (severityOf(item.id); as sev) {
-                                    <span class="mark severity" aria-hidden="true"><app-severity-icon [type]="sev"></app-severity-icon></span>
-                                }
                                 <span class="mark delete">
                                     <ap-close-button [ariaLabel]="item.type === 'video' ? 'Delete video' : 'Delete image'" (closed)="remove(item)"></ap-close-button>
                                 </span>
@@ -157,17 +151,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                 <div class="status-line">
                     <span class="status">{{ status() }}</span>
                 </div>
-                @if (fileIssues().length) {
-                    <div class="file-issues" role="list" aria-label="Media issues">
-                        @for (row of fileIssues(); track row.media.id + row.kind) {
-                            <app-media-issue-row [issue]="row" [lock]="row.fix?.kind === 'crop' ? cropLock() : editLock()" (fixed)="fix(row)"></app-media-issue-row>
-                        }
-                    </div>
-                    @if (networks().length > 1 && hasFix()) {
-                        <!-- Said before the click: crop, size and weight belong to the file every network publishes. -->
-                        <span class="caption fix-note">A fix changes the file on every network that publishes it</span>
-                    }
-                }
                 <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
                 <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
             }
@@ -256,12 +239,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
             &.uploading app-media-view { filter: blur(2px); opacity: 0.5; }
         }
         .mark { position: absolute; display: flex; align-items: center; justify-content: center; }
-        /* Flag media-issue-per-file: the failing thumbnail carries its state, a glyph plus a 2px ring (never colour alone). */
-        .thumb.has-error::after { box-shadow: inset 0 0 0 2px var(--ref-color-red-100); }
-        .thumb.has-warning::after { box-shadow: inset 0 0 0 2px var(--ref-color-tag-orange-100); }
-        .mark.severity { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); width: 20px; height: 20px; border-radius: 50%; background: var(--ref-color-white); }
-        .file-issues { display: flex; flex-direction: column; }
-        .fix-note { margin-top: calc(-1 * var(--ref-spacing-xxs)); padding-top: var(--ref-spacing-xxs); border-top: 1px solid var(--ref-color-grey-20); }
         .mark.duration {
             right: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
             background: var(--ref-color-white); color: var(--sys-text-color-default);
@@ -297,7 +274,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 })
 export class MediaSectionComponent {
     state = inject(ComposeStateService);
-    private flags = inject(FlagService);
     private dialog = inject(MatDialog);
     private host = inject(ElementRef<HTMLElement>);
     private cdr = inject(ChangeDetectorRef);
@@ -359,29 +335,6 @@ export class MediaSectionComponent {
 
     duration = formatDuration;
 
-    // ── Flag media-issue-per-file: per-file rows, thumbnail state, one-click fix ──
-    issueOn = computed(() => this.flags.isOn('media-issue-per-file'));
-    fileIssues = computed<MediaFileIssue[]>(() => (this.issueOn() && !this.inherited() ? this.state.mediaFileIssuesOf(this.target()) : []));
-    hasFix = computed(() => this.fileIssues().some(r => r.fix));
-    private severities = computed(() => {
-        const map = new Map<number, 'error' | 'warning'>();
-        for (const r of this.fileIssues()) if (map.get(r.media.id) !== 'error') map.set(r.media.id, r.type === 'error' ? 'error' : 'warning');
-        return map;
-    });
-    severityOf(id: number): 'error' | 'warning' | undefined {
-        return this.severities().get(id);
-    }
-
-    fix(row: MediaFileIssue): void {
-        const name = mediaName(row);
-        const done = mediaFixLabel(row.fix!).replace(/^Crop/, 'Cropped').replace(/^Resize/, 'Resized').replace(/^Compress/, 'Compressed');
-        this.state.fixMedia(this.target(), row.media.id, applyMediaFix(row.media, row.fix!), `${name}: ${done.charAt(0).toLowerCase()}${done.slice(1)}`);
-        this.announcement.set(`${name}: ${done.toLowerCase()}`);
-        // The row goes away: focus lands on the file it fixed.
-        this.cdr.detectChanges();
-        this.thumbEl(row.media.id)?.focus();
-    }
-
     /** Profiles whose rules apply here: for the base, every selected profile that shows the base media; else this one. */
     private judgedProfiles = computed(() => {
         const pid = this.target();
@@ -399,8 +352,7 @@ export class MediaSectionComponent {
 
     thumbLabel(item: MediaItem, index: number): string {
         const kind = item.type === 'video' ? 'Video' : 'Image';
-        const sev = this.severityOf(item.id);
-        return `${kind} ${index + 1} of ${this.list().length}${item.name ? ', ' + item.name : ''}${sev ? `, has ${sev === 'error' ? 'an error' : 'a warning'}` : ''}`;
+        return `${kind} ${index + 1} of ${this.list().length}${item.name ? ', ' + item.name : ''}`;
     }
 
     /** Crop presets and the alt limit come from the selected networks; an upload in flight locks every edit. */

@@ -66,20 +66,7 @@ export interface MediaIssue {
     detail: string;
     /** The media that break the rule: the thumbnails get the badge. */
     mediaIds: number[];
-    /** Per-media fact line, when it differs by file (`detail` is the first offender's). */
-    details?: Record<number, string>;
-    /** The one-click correction, when one exists. */
-    fix?: MediaFix;
 }
-
-/**
- * A correction for a media issue. An image crop is real (MediaCrop, non-destructive, as the editor's). A video crop,
- * resize and compress need transcoding: the proto simulates them (crop, dimensions and weight updated, nothing re-encoded).
- */
-export type MediaFix =
-    | { kind: 'crop'; ratio: number }
-    | { kind: 'resize'; maxSide?: number; maxWidth?: number }
-    | { kind: 'compress'; maxBytes: number };
 
 export interface MediaContext {
     postType?: PostType;
@@ -204,13 +191,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 /** Collects issues; one per kind and profile, listing every offending media. */
 class Issues {
     readonly list: MediaIssue[] = [];
-    add(kind: string, type: MediaIssue['type'], title: string, detail: string, offenders: MediaItem[],
-        extra: { detailOf?: (m: MediaItem) => string; fix?: MediaFix } = {}): void {
-        if (!offenders.length) return;
-        const issue: MediaIssue = { kind, type, title, detail, mediaIds: offenders.map(m => m.id) };
-        if (extra.detailOf) issue.details = Object.fromEntries(offenders.map(m => [m.id, extra.detailOf!(m)]));
-        if (extra.fix) issue.fix = extra.fix;
-        this.list.push(issue);
+    add(kind: string, type: MediaIssue['type'], title: string, detail: string, offenders: MediaItem[]): void {
+        if (offenders.length) this.list.push({ kind, type, title, detail, mediaIds: offenders.map(m => m.id) });
     }
     /** Items beyond `max` are the offenders: they are the ones to remove. */
     count(kind: string, title: string, items: MediaItem[], max: number, noun: string): void {
@@ -224,42 +206,34 @@ class Issues {
     maxSize(kind: 'IMAGE_MAX_SIZE' | 'VIDEO_MAX_SIZE', items: MediaItem[], max: number): void {
         const over = items.filter(m => (m.sizeBytes ?? 0) > max);
         const title = kind === 'IMAGE_MAX_SIZE' ? 'Image file is too large' : 'Video file is too large';
-        const detailOf = (m: MediaItem) => `${formatSize(m.sizeBytes!)}, limit is ${formatSize(max)}`;
-        if (over.length) this.add(kind, 'error', title, detailOf(over[0]), over, { detailOf, fix: { kind: 'compress', maxBytes: max } });
+        if (over.length) this.add(kind, 'error', title, `${formatSize(over[0].sizeBytes!)}, limit is ${formatSize(max)}`, over);
     }
     minSize(items: MediaItem[], min: number): void {
         const under = items.filter(m => m.sizeBytes !== undefined && m.sizeBytes < min);
-        const detailOf = (m: MediaItem) => `${formatSize(m.sizeBytes!)}, minimum is ${formatSize(min)}`;
-        if (under.length) this.add('VIDEO_MIN_SIZE', 'error', 'Video file is too small', detailOf(under[0]), under, { detailOf });
+        if (under.length) this.add('VIDEO_MIN_SIZE', 'error', 'Video file is too small', `${formatSize(under[0].sizeBytes!)}, minimum is ${formatSize(min)}`, under);
     }
     maxDimension(items: MediaItem[], max: number): void {
         const over = items.filter(m => m.width > max || m.height > max);
-        const detailOf = (m: MediaItem) => `${m.width}×${m.height}, maximum is ${max}×${max}`;
-        if (over.length) this.add('IMAGE_MAX_DIMENSION', 'error', 'Image resolution is too high', detailOf(over[0]), over, { detailOf, fix: { kind: 'resize', maxSide: max } });
+        if (over.length) this.add('IMAGE_MAX_DIMENSION', 'error', 'Image resolution is too high', `${over[0].width}×${over[0].height}, maximum is ${max}×${max}`, over);
     }
     duration(videos: MediaItem[], min: number, max: number, maxExclusive = false): void {
         const timed = videos.filter(m => m.durationSec !== undefined);
         const long = timed.filter(m => (maxExclusive ? m.durationSec! >= max : m.durationSec! > max));
         const short = timed.filter(m => m.durationSec! < min);
-        const longOf = (m: MediaItem) => `${formatDuration(m.durationSec!)}, limit is ${formatDuration(max)}`;
-        const shortOf = (m: MediaItem) => `${formatDuration(m.durationSec!)}, minimum is ${formatDuration(min)}`;
-        if (long.length) this.add('VIDEO_MAX_DURATION', 'error', 'Video is too long', longOf(long[0]), long, { detailOf: longOf });
-        if (short.length) this.add('VIDEO_MIN_DURATION', 'error', 'Video is too short', shortOf(short[0]), short, { detailOf: shortOf });
+        if (long.length) this.add('VIDEO_MAX_DURATION', 'error', 'Video is too long', `${formatDuration(long[0].durationSec!)}, limit is ${formatDuration(max)}`, long);
+        if (short.length) this.add('VIDEO_MIN_DURATION', 'error', 'Video is too short', `${formatDuration(short[0].durationSec!)}, minimum is ${formatDuration(min)}`, short);
     }
     /** Too wide / too narrow, as two kinds (prod VIDEO_MAX_RATIO / VIDEO_MIN_RATIO). */
     videoRatio(videos: MediaItem[], min: number, max: number): void {
         const wide = videos.filter(m => r2(ratioOf(m)) > r2(max));
         const narrow = videos.filter(m => r2(ratioOf(m)) < r2(min));
-        const wideOf = (m: MediaItem) => `${formatRatio(ratioOf(m))}, maximum is ${formatRatio(max)}`;
-        const narrowOf = (m: MediaItem) => `${formatRatio(ratioOf(m))}, minimum is ${formatRatio(min)}`;
-        if (wide.length) this.add('VIDEO_MAX_RATIO', 'error', 'Video ratio is too wide', wideOf(wide[0]), wide, { detailOf: wideOf, fix: { kind: 'crop', ratio: max } });
-        if (narrow.length) this.add('VIDEO_MIN_RATIO', 'error', 'Video ratio is too narrow', narrowOf(narrow[0]), narrow, { detailOf: narrowOf, fix: { kind: 'crop', ratio: min } });
+        if (wide.length) this.add('VIDEO_MAX_RATIO', 'error', 'Video ratio is too wide', `${formatRatio(ratioOf(wide[0]))}, maximum is ${formatRatio(max)}`, wide);
+        if (narrow.length) this.add('VIDEO_MIN_RATIO', 'error', 'Video ratio is too narrow', `${formatRatio(ratioOf(narrow[0]))}, minimum is ${formatRatio(min)}`, narrow);
     }
     /** One exact ratio (Reels, Stories). */
     videoRatioExact(videos: MediaItem[], ratio: number): void {
         const off = videos.filter(m => r2(ratioOf(m)) !== r2(ratio));
-        const detailOf = (m: MediaItem) => `${formatRatio(ratioOf(m))}, must be ${formatRatio(ratio)}`;
-        if (off.length) this.add('VIDEO_RATIO_RANGE', 'error', 'Video ratio is out of range', detailOf(off[0]), off, { detailOf, fix: { kind: 'crop', ratio } });
+        if (off.length) this.add('VIDEO_RATIO_RANGE', 'error', 'Video ratio is out of range', `${formatRatio(ratioOf(off[0]))}, must be ${formatRatio(ratio)}`, off);
     }
     gifNotAnimated(gifs: MediaItem[]): void {
         this.add('GIF_NOT_ANIMATED', 'warning', "GIFs won't be animated", '', gifs);
@@ -298,15 +272,15 @@ function instagram(items: MediaItem[], ctx: MediaContext, out: Issues): void {
 
     const [min, max] = ctx.postType === 'story' ? [0.01, 10] : [9 / 16, 1.91];
     const outOfRange = images.filter(m => r2(ratioOf(m)) < r2(min) || r2(ratioOf(m)) > r2(max));
+    if (outOfRange.length) {
+        out.add('IMAGE_RATIO_RANGE', 'error', 'Image ratio is out of range',
+            `${formatRatio(ratioOf(outOfRange[0]))}, must be within ${formatRatio(min)} and ${formatRatio(max)}`, outOfRange);
+    }
     const recommended = ctx.postType === 'story' ? [9 / 16] : [4 / 5, 3 / 4];
-    // The fix crops to the first recommended ratio: cropping to the nearest bound would trade the error for the warning.
-    const toRecommended: MediaFix = { kind: 'crop', ratio: recommended[0] };
-    const rangeOf = (m: MediaItem) => `${formatRatio(ratioOf(m))}, must be within ${formatRatio(min)} and ${formatRatio(max)}`;
-    if (outOfRange.length) out.add('IMAGE_RATIO_RANGE', 'error', 'Image ratio is out of range', rangeOf(outOfRange[0]), outOfRange, { detailOf: rangeOf, fix: toRecommended });
     const notRecommended = images.filter(m => !outOfRange.includes(m) && !recommended.some(r => r2(r) === r2(ratioOf(m))));
-    const recoOf = (m: MediaItem) => `${formatRatio(ratioOf(m))}, recommended is ${recommended.map(formatRatio).join(' or ')}`;
     if (notRecommended.length) {
-        out.add('IMAGE_RECOMMENDED_RATIO', 'warning', "Image ratio isn't the recommended one", recoOf(notRecommended[0]), notRecommended, { detailOf: recoOf, fix: toRecommended });
+        out.add('IMAGE_RECOMMENDED_RATIO', 'warning', "Image ratio isn't the recommended one",
+            `${formatRatio(ratioOf(notRecommended[0]))}, recommended is ${recommended.map(formatRatio).join(' or ')}`, notRecommended);
     }
     out.maxSize('IMAGE_MAX_SIZE', images, 8 * MB);
     const svg = images.filter(m => extOf(m) === 'svg');
@@ -317,8 +291,7 @@ function instagram(items: MediaItem[], ctx: MediaContext, out: Issues): void {
         out.duration(videos, 3, 900);
         out.videoRatio(videos, 0.01, 10);
         const off = videos.filter(m => r2(ratioOf(m)) !== r2(9 / 16));
-        const recoOf = (m: MediaItem) => `${formatRatio(ratioOf(m))}, recommended is 9:16`;
-        if (off.length) out.add('VIDEO_RECOMMENDED_RATIO', 'warning', "Video ratio isn't the recommended one", recoOf(off[0]), off, { detailOf: recoOf, fix: { kind: 'crop', ratio: 9 / 16 } });
+        if (off.length) out.add('VIDEO_RECOMMENDED_RATIO', 'warning', "Video ratio isn't the recommended one", `${formatRatio(ratioOf(off[0]))}, recommended is 9:16`, off);
         out.maxSize('VIDEO_MAX_SIZE', videos, 1 * GB);
     } else if (ctx.postType === 'story') {
         out.duration(videos, 3, 60);
@@ -331,8 +304,7 @@ function instagram(items: MediaItem[], ctx: MediaContext, out: Issues): void {
         out.maxSize('VIDEO_MAX_SIZE', videos, 100 * MB);
     }
     const wide = videos.filter(m => m.width > 1920);
-    const widthOf = (m: MediaItem) => `${m.width} px, maximum is 1920 px`;
-    if (wide.length) out.add('VIDEO_MAX_WIDTH', 'error', 'Video is wider than allowed', widthOf(wide[0]), wide, { detailOf: widthOf, fix: { kind: 'resize', maxWidth: 1920 } });
+    if (wide.length) out.add('VIDEO_MAX_WIDTH', 'error', 'Video is wider than allowed', `${wide[0].width} px, maximum is 1920 px`, wide);
 }
 
 function linkedin(items: MediaItem[], _ctx: MediaContext, out: Issues): void {
@@ -413,78 +385,3 @@ export function mediaIssues(network: Network, items: MediaItem[], ctx: MediaCont
     BY_NETWORK[network](ready, { ...ctx, uploading: ready.length < items.length }, out);
     return out.list;
 }
-
-// ── Per-file issues and their fixes (flag media-issue-per-file) ──────────────
-
-/** One problem of one file, merged across the networks that raise it. */
-export interface MediaFileIssue {
-    media: MediaItem;
-    /** 1-based position in the tray. */
-    position: number;
-    kind: string;
-    type: MediaIssue['type'];
-    title: string;
-    detail: string;
-    networks: Network[];
-    fix?: MediaFix;
-}
-
-const SET_LEVEL = new Set(['MULTI_MEDIA_TYPE']);
-
-/** Stricter of two fixes of the same kind (resize, compress); a crop keeps the first network's ratio. */
-function stricter(a: MediaFix | undefined, b: MediaFix | undefined): boolean {
-    if (!a || !b || a.kind !== b.kind) return false;
-    if (a.kind === 'compress' && b.kind === 'compress') return b.maxBytes < a.maxBytes;
-    if (a.kind === 'resize' && b.kind === 'resize') return (b.maxSide ?? b.maxWidth ?? Infinity) < (a.maxSide ?? a.maxWidth ?? Infinity);
-    return false;
-}
-
-/**
- * The issues of every judged profile, one row per (file, rule), naming the networks. Post-level issues
- * (media required) have no file and stay in the preview column. Rows follow the tray order, errors first per file.
- */
-export function mediaFileIssues(items: MediaItem[], judged: { network: Network; issues: MediaIssue[] }[]): MediaFileIssue[] {
-    const rows = new Map<string, MediaFileIssue>();
-    for (const { network, issues } of judged) {
-        for (const issue of issues) {
-            // Mixed media flags every file: no file is the culprit, so it stays a post-level issue (preview column).
-            if (SET_LEVEL.has(issue.kind)) continue;
-            for (const id of issue.mediaIds) {
-                const index = items.findIndex(m => m.id === id);
-                if (index < 0) continue;
-                const key = `${id}-${issue.kind}`;
-                const detail = issue.details?.[id] ?? issue.detail;
-                const row = rows.get(key);
-                if (!row) {
-                    rows.set(key, { media: items[index], position: index + 1, kind: issue.kind, type: issue.type, title: issue.title, detail, networks: [network], fix: issue.fix });
-                    continue;
-                }
-                if (!row.networks.includes(network)) row.networks.push(network);
-                if (issue.type === 'error') row.type = 'error';
-                if (stricter(row.fix, issue.fix)) Object.assign(row, { fix: issue.fix, detail });
-            }
-        }
-    }
-    const rank = (t: MediaIssue['type']) => (t === 'error' ? 0 : 1);
-    return [...rows.values()].sort((a, b) => a.position - b.position || rank(a.type) - rank(b.type));
-}
-
-/** The change a fix makes to the file. Resize and compress are simulated (weight scales with the pixel count). */
-export function applyMediaFix(m: MediaItem, fix: MediaFix): Partial<MediaItem> {
-    if (fix.kind === 'crop') return { crop: { ...NO_CROP, rotate: m.crop?.rotate ?? 0, flipX: m.crop?.flipX ?? false, flipY: m.crop?.flipY ?? false, ratio: fix.ratio } };
-    if (fix.kind === 'compress') return { sizeBytes: Math.min(m.sizeBytes ?? 0, Math.floor(fix.maxBytes * 0.9)) };
-    const k = Math.min(1, (fix.maxSide ?? Infinity) / Math.max(m.width, m.height), (fix.maxWidth ?? Infinity) / m.width);
-    return {
-        width: Math.floor(m.width * k), height: Math.floor(m.height * k),
-        ...(m.sizeBytes !== undefined ? { sizeBytes: Math.round(m.sizeBytes * k * k) } : {}),
-    };
-}
-
-/** The fix as a button label: "Crop to 4:5", "Resize to 6012 px", "Compress under 8 MB". */
-export function mediaFixLabel(fix: MediaFix): string {
-    if (fix.kind === 'crop') return `Crop to ${formatRatio(fix.ratio)}`;
-    if (fix.kind === 'compress') return `Compress under ${formatSize(fix.maxBytes)}`;
-    return fix.maxSide ? `Resize to ${fix.maxSide} px` : `Resize to ${fix.maxWidth} px wide`;
-}
-
-export const networkLabel = (n: Network) => NETWORK_LABELS[n];
