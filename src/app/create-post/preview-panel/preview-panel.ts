@@ -13,6 +13,9 @@ import { Network, NETWORK_RULES } from '../network-rules';
 import { SeverityIconComponent } from '../severity-icon';
 import { CustomizeConfirmModalComponent, CustomizeConfirmResult } from './customize-confirm-modal';
 import { PostPreviewComponent } from './post-preview';
+import { FlagService } from '../../dev-flags/flags';
+import { NO_DEFAULT_PROFILE } from '../destination/destination.service';
+import { NoProfileStateComponent } from '../destination/no-profile-state';
 
 /** Prod labels the card with the capitalised service name, not the brand label. */
 const SERVICE_NAME: Record<Network, string> = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'Linkedin', twitter: 'Twitter' };
@@ -35,7 +38,7 @@ interface IssueGroup {
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-preview-panel',
-    imports: [SeverityIconComponent, AvatarGroupComponent, CounterComponent, ButtonComponent, StatusComponent, TooltipDirective, SymbolComponent, PostPreviewComponent],
+    imports: [SeverityIconComponent, AvatarGroupComponent, CounterComponent, ButtonComponent, StatusComponent, TooltipDirective, SymbolComponent, PostPreviewComponent, NoProfileStateComponent],
     template: `
         <aside class="preview-panel" aria-label="Social Media Preview">
             <div class="title-row">
@@ -84,7 +87,9 @@ interface IssueGroup {
             }
 
             <div class="preview-list">
-                @if (state.selectedProfiles().length === 0) {
+                @if (state.selectedProfiles().length === 0 && flags.isOn(noDefaultFlag)) {
+                    <app-no-profile-state></app-no-profile-state>
+                } @else if (state.selectedProfiles().length === 0) {
                     <p class="empty">Hey 👋 ! Select a profile and start adding content in the left panel to start.</p>
                 }
                 @for (p of state.selectedProfiles(); track p.id) {
@@ -179,6 +184,8 @@ interface IssueGroup {
 })
 export class PreviewPanelComponent {
     state = inject(ComposeStateService);
+    protected readonly flags = inject(FlagService);
+    protected readonly noDefaultFlag = NO_DEFAULT_PROFILE;
     private el = inject(ElementRef);
     private dialog = inject(MatDialog);
 
