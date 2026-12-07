@@ -182,10 +182,13 @@ const WORKING_LABEL: Record<AssistAction, string> = {
     `,
     styles: [`
         :host { display: block; }
-        /* ponytail: local overrides of ap-modal internals (flush footer, tinted header band); drop if the DS exposes them. */
-        :host ::ng-deep ap-modal .footer { margin-top: 0; }
-        :host(.network) ::ng-deep ap-modal .modal-wrapper { padding-top: 0; }
-        :host(.network) ::ng-deep ap-modal .header { padding-top: var(--ref-spacing-md); background: var(--xe-tint); }
+        /* ponytail: local overrides of ap-modal internals (they must outrank its encapsulated .modal-wrapper .x rules);
+           drop if the DS exposes them. Fixed modal height so the body fills it; header and footer bands 16px top and bottom;
+           the body runs flush to the footer hairline; a customized post tints the header band. */
+        :host ::ng-deep ap-modal .modal-wrapper.default-layout { height: min(90vh, 990px); padding-top: 0; }
+        :host ::ng-deep ap-modal .modal-wrapper.default-layout .header { padding: var(--ref-spacing-sm) var(--ref-spacing-md); }
+        :host ::ng-deep ap-modal .modal-wrapper.default-layout .footer { margin-top: 0; }
+        :host(.network) ::ng-deep ap-modal .modal-wrapper.default-layout .header { background: var(--xe-tint); }
 
         .xe-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-sm); }
         .xe-title {
@@ -194,7 +197,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
         }
         /* Full-bleed body (cancels the modal content's 24px side padding): a hairline under the header, the tools column flush right. */
         .xe-body {
-            width: min(1288px, 95vw); height: clamp(300px, calc(90vh - 170px), 820px); margin: 0 calc(-1 * var(--ref-spacing-md));
+            width: min(1288px, 95vw); height: 100%; box-sizing: border-box; margin: 0 calc(-1 * var(--ref-spacing-md));
             display: grid; grid-template-columns: minmax(0, 1fr) 360px; border-top: 1px solid var(--ref-color-grey-20);
         }
         .xe-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--ref-spacing-md); }
