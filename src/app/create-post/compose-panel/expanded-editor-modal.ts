@@ -12,7 +12,7 @@ import { ComposeStateService } from '../compose-state';
 import { captionLength, Network, NETWORK_RULES } from '../network-rules';
 import { HASHTAG_LISTS } from './hashtag-picker';
 import { MediaSectionComponent } from './media-section';
-import { NetworkOptionsComponent } from './network-options';
+import { NetworkOptionsCardComponent } from './network-options-card';
 import { PostEditorComponent } from './post-editor';
 import { assist, AssistAction, AssistOption, EDIT_OPTIONS, Language, LANGUAGES, TONE_OPTIONS, writingAssistantSelfCheck } from './writing-assistant';
 
@@ -48,7 +48,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
     selector: 'app-expanded-editor-modal',
     imports: [
         ModalComponent, ButtonComponent, IconButtonComponent, TagComponent, TooltipDirective, SymbolComponent,
-        ActionDropdownComponent, ActionDropdownTriggerDirective, PostEditorComponent, MediaSectionComponent, NetworkOptionsComponent,
+        ActionDropdownComponent, ActionDropdownTriggerDirective, PostEditorComponent, MediaSectionComponent, NetworkOptionsCardComponent,
     ],
     template: `
         <ng-template #headerTemplate>
@@ -69,13 +69,18 @@ const WORKING_LABEL: Record<AssistAction, string> = {
                         (textChange)="data.onText($event)" (collapse)="close()"></app-post-editor>
                     <!-- A customized post is one network's whole post: its media and options come along, as in its card. -->
                     @if (data.profileId; as pid) {
-                        <app-media-section class="xe-block" [profileId]="pid"></app-media-section>
-                        <app-network-options class="xe-block" [network]="data.networks()[0]" [profileId]="pid"></app-network-options>
+                        <!-- Same structure as the composer: Media, then the network's options card with its titled header. -->
+                        <app-media-section class="xe-card" [profileId]="pid"></app-media-section>
+                        <app-network-options-card [network]="data.networks()[0]" [profileId]="pid"></app-network-options-card>
                     }
                 </div>
 
+            </div>
+        </ng-template>
+
+        <!-- The DS modal's side pane (as in the scheduling modal), set on the right: grey-05, one section per tool. -->
+        <ng-template #sideTemplate>
                 <aside class="xe-side" aria-label="Text tools">
-                    <!-- Unboxed column: sections are set apart by space and their headings, not frames or rules. -->
                     <section class="xe-section" aria-labelledby="xe-assist-title" aria-live="polite">
                         <div class="xe-head-row">
                             <h3 class="xe-h" id="xe-assist-title"><ap-symbol symbolId="sparkles-mermaid" size="sm"></ap-symbol>Writing Assistant</h3>
@@ -166,7 +171,6 @@ const WORKING_LABEL: Record<AssistAction, string> = {
                         </div>
                     </section>
                 </aside>
-            </div>
         </ng-template>
 
         <ng-template #footerTemplate>
@@ -176,7 +180,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
             </div>
         </ng-template>
 
-        <ap-modal [closable]="false" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"></ap-modal>
+        <ap-modal [closable]="false" [sidePaneTemplate]="sideTemplate" [sidePaneStyle]="sidePaneStyle" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"></ap-modal>
     `,
     styles: [`
         :host { display: block; }
@@ -185,24 +189,22 @@ const WORKING_LABEL: Record<AssistAction, string> = {
             margin: 0; color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height);
         }
-        .xe-body {
-            width: min(1240px, calc(95vw - 48px)); height: clamp(420px, calc(90vh - 170px), 820px);
-            display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--ref-spacing-md);
-        }
-        .xe-main { min-height: 0; display: flex; flex-direction: column; }
+        .xe-body { width: min(840px, calc(95vw - 400px - 48px)); height: clamp(420px, calc(90vh - 170px), 820px); display: flex; }
+        .xe-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
         .xe-editor { flex: 1; min-height: 0; }
         /* Customized post: the column scrolls; the editor keeps most of the first screen, media and options follow. */
         .xe-main.custom { overflow-y: auto; padding-right: var(--ref-spacing-xxs); }
         .xe-main.custom .xe-editor { flex: 0 0 clamp(320px, 70%, 560px); }
-        .xe-block { display: block; border-top: 1px solid var(--ref-color-grey-20); }
-        .xe-editor + .xe-block { margin-top: var(--ref-spacing-md); }
-        /* White, not grey-05: the DS buttons are drawn for white. No frames, no rules: space and headings group. */
-        .xe-side {
-            min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ref-spacing-lg);
-            padding: var(--ref-spacing-xxs) var(--ref-spacing-xxs) var(--ref-spacing-xxs) 0;
+        .xe-main.custom { gap: var(--ref-spacing-md); }
+        .xe-card { display: block; border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg); }
+        /* Side pane: sections split by full-width grey-20 hairlines, the structure of a settings pane. */
+        .xe-side { display: flex; flex-direction: column; }
+        .xe-section {
+            display: flex; flex-direction: column; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-md);
+            & + .xe-section { border-top: 1px solid var(--ref-color-grey-20); }
         }
-        .xe-section { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
-        .xe-head-row { display: flex; align-items: center; justify-content: space-between; }
+        .xe-head-row { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        .xe-h { white-space: nowrap; }
         .xe-h {
             margin: 0; display: flex; align-items: center; gap: var(--ref-spacing-xxs); color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height);
@@ -217,7 +219,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
         .xe-working { color: var(--sys-text-color-light); }
         .xe-suggestion-text {
             margin: 0; max-height: 200px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere;
-            padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border-radius: var(--ref-border-radius-md); background: var(--ref-color-grey-05);
+            padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md); background: var(--ref-color-white);
             color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); }
         }
@@ -234,7 +236,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
         /* Warning / error colours come from the DS .ap-textarea-counter modifiers, as in the editor footer. */
         .xe-meter-value { font-variant-numeric: tabular-nums; font-size: var(--sys-text-style-body-size); &:not(.warning):not(.error) { color: var(--sys-text-color-light); } }
         .xe-over { font-weight: var(--sys-text-style-body-bold-weight); }
-        .xe-track { grid-column: 1 / -1; height: var(--ref-spacing-xxxs); border-radius: var(--ref-border-radius-sm); background: var(--ref-color-grey-10); overflow: hidden; }
+        .xe-track { grid-column: 1 / -1; height: var(--ref-spacing-xxxs); border-radius: var(--ref-border-radius-sm); background: var(--ref-color-grey-20); overflow: hidden; }
         .xe-fill { display: block; height: 100%; border-radius: var(--ref-border-radius-sm); background: var(--ref-color-grey-60); transition: width 0.2s ease-out; }
         .xe-meter.warning .xe-fill { background: var(--ref-color-orange-60); }
         .xe-meter.error .xe-fill { background: var(--ref-color-red-100); }
@@ -293,6 +295,11 @@ export class ExpandedEditorModalComponent {
     suggestionOver = computed(() => this.data.networks().filter(n => captionLength(this.suggestion(), n) > NETWORK_RULES[n].captionMax).map(n => NETWORK_RULES[n].label));
     private timer: ReturnType<typeof setTimeout> | undefined;
 
+    /** Right of the editor (order), full modal height, scrolls on its own; sections bring their own padding. */
+    readonly sidePaneStyle = {
+        order: '2', width: '400px', 'box-sizing': 'border-box', padding: '0', 'overflow-y': 'auto',
+        background: 'var(--ref-color-grey-05)', 'border-left': '1px solid var(--ref-color-grey-20)',
+    };
     private host = inject<ElementRef<HTMLElement>>(ElementRef);
     empty = computed(() => !this.data.text().trim());
 
