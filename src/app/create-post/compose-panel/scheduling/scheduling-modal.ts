@@ -103,7 +103,8 @@ export class SchedulingModalComponent {
     counts = computed(() => this.posts.reduce((m, p) => m.set(startOfDay(p.t), (m.get(startOfDay(p.t)) ?? 0) + 1), new Map<number, number>()));
     dayPosts = computed(() => { const d = this.preview(); return d === null ? [] : this.posts.filter(p => startOfDay(p.t) === d).sort((a, b) => a.t - b.t); });
 
-    private readonly hadDates = Object.values(this.data.dates).some(l => l?.length);
+    /** Something was scheduled on open (seeded profiles only): Apply with no date then clears it. */
+    private readonly hadDates = Object.values(this.dates()).some(l => l.length);
     blocker = computed(() => applyBlocker(this.dates(), this.now(), this.hadDates));
     hasDates = computed(() => Object.values(this.dates()).some(l => l.length));
     addTargets = computed(() => this.data.profiles.filter(p => this.canAdd(p)).length);
@@ -148,7 +149,10 @@ export class SchedulingModalComponent {
 
     // ── Add date to all profiles ──
 
+    /** What opened the popover (the top button or the left pane's CTA): focus goes back to it. */
+    private opener: HTMLElement | null = null;
     openAddAll(): void {
+        this.opener = document.activeElement as HTMLElement | null;
         this.addAllOpen.set(true);
         // Focus lands on the calendar's selected day, the form's first stop.
         setTimeout(() => this.addAllPopover()?.focus());
@@ -172,7 +176,7 @@ export class SchedulingModalComponent {
         return this.row(id)?.querySelectorAll('app-schedule-date')[i]?.querySelector('app-schedule-day button') ?? null;
     }
     private rowAdd(id: string): HTMLButtonElement | null { return this.row(id)?.querySelector('.add button') ?? null; }
-    private focusAddAll(): void { setTimeout(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.add-all button')?.focus()); }
+    private focusAddAll(): void { setTimeout(() => (this.opener ?? this.host.nativeElement.querySelector<HTMLButtonElement>('.add-all button'))?.focus()); }
 
     apply(): void {
         this.now.set(Date.now());
