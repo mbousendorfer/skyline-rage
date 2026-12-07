@@ -361,6 +361,26 @@ const COUNT_CAPS: Record<Network, { image: number; video: number }> = {
     linkedin: { image: 20, video: 1 },
     facebook: { image: Infinity, video: 1 },
 };
+export interface Preset { label: string; ratio: number; text: string }
+/** Prod cropper presets (publishing-image-cropper `ngOnInit`), labels from `cropper.modal.*`. */
+export const PRESETS: Record<Network, Preset[]> = {
+    facebook: [{ label: 'Post', ratio: 1.91, text: '1.91:1' }, { label: 'Highlighted', ratio: 1.67, text: '1.67:1' }, { label: 'Carousel', ratio: 1, text: '1:1' }],
+    instagram: [
+        { label: 'Landscape', ratio: 1.91, text: '1.91:1' }, { label: 'Portrait', ratio: 4 / 5, text: '4:5' }, { label: 'Standard', ratio: 3 / 4, text: '3:4' },
+        { label: 'Story', ratio: 9 / 16, text: '9:16' }, { label: 'Square', ratio: 1, text: '1:1' },
+    ],
+    twitter: [{ label: 'Post', ratio: 2, text: '2:1' }],
+    linkedin: [{ label: 'Post', ratio: 1.91, text: '1.91:1' }],
+};
+
+/** Auto-crop target per network: Instagram's recommended feed ratio, else the main post size; any Story is 9:16. */
+const AUTO_CROP: Record<Network, number> = { facebook: 1.91, instagram: 4 / 5, twitter: 2, linkedin: 1.91 };
+export const autoCropRatio = (n: Network, story: boolean) => (story ? 9 / 16 : AUTO_CROP[n]);
+/** An image fits a network when its ratio is one of the cropper presets (2 decimals, as prod). */
+export const fitsNetwork = (n: Network, ratio: number) => PRESETS[n].some(p => r2(p.ratio) === r2(ratio));
+/** Images the auto-crop can fix: not videos, not GIFs (prod doesn't crop them). */
+export const autoCroppable = (m: MediaItem) => m.type === 'image' && !isGif(m);
+
 const NETWORK_LABELS: Record<Network, string> = { twitter: 'X (Twitter)', instagram: 'Instagram', linkedin: 'LinkedIn', facebook: 'Facebook' };
 
 /** "3 of 4 for X (Twitter)": the strictest cap among the networks for this kind of media; '' when uncapped or mixed. */
