@@ -36,3 +36,16 @@
 
     app-recommendations .network { border-color: transparent; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-card); }
 }
+
+:root[data-ui='2026'] app-preview-panel {
+    // The fade takes 16 of the 24 under the issue panel, so the first network header is never dimmed at rest.
+    .preview-list { mask-image: var(--ui26-fade-y); padding-top: var(--ui26-fade); }
+    .issue-panel { margin-bottom: var(--ref-spacing-xxs); }
+    .issue-panel .panel-body { mask-image: var(--ui26-fade-bottom); padding-bottom: var(--ui26-fade); }
+}
+
+// Sticky day headers: on the canvas (main's grey-bg drew a lighter band). They are the top edge of their list, so
+// those two lists fade at the bottom only.
+// Sticky inside the list's 16px top padding (Chrome pins sticky boxes to the content edge), so nothing shows above.
+:root[data-ui='2026'] :is(app-history-list, app-comment-thread) .day-header { background: var(--ui26-canvas); top: calc(-1 * var(--ui26-fade)); }
+:root[data-ui='2026'] app-activity-tabs .view .scroll:is(app-history-list, app-comment-thread) { mask-image: var(--ui26-fade-bottom); }

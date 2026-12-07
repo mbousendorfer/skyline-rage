@@ -10,6 +10,15 @@
         // The DS focus cue on stroked buttons was a border colour, gone with the border.
         &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
     }
+    // Stroked icon buttons become ghosts too; coloured ones keep their frame (red: the frame is the error).
+    ap-icon-button button.icon-button.stroked:not(.red, .blue, .green, .orange) {
+        border-color: transparent; background: transparent;
+        &:hover:not(:disabled) { border-color: transparent; background: var(--ui26-hover); }
+        &:active:not(:disabled) { border-color: transparent; background: var(--ui26-selected); }
+        &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
+    }
+    // The DS blue ghost is electric-blue-80, under 4.5:1 at 14px bold; the link blue reads the same and passes.
+    ap-button button.ghost.blue:not(:disabled) { color: var(--ref-color-electric-blue-100); }
     ap-button button { border-radius: var(--ui26-radius-control); }
     ap-button button.primary { border-radius: var(--ref-border-radius-md); }
 
@@ -21,13 +30,32 @@
         &:focus-within { border-color: var(--ref-color-electric-blue-100); }
     }
 
-    // Segmented control: one tinted track, the selected segment lifts.
+    // Segmented control: one tinted track, the selected segment is a white tab ringed by a hairline (no shadow: it
+    // also sits inside floating cards, where a shadow would be elevation in elevation).
     .ap-segmented-control { background: var(--ui26-selected); border-radius: var(--ref-border-radius-md); padding: 2px; }
     .ap-segmented-control .ap-segmented-control__segment {
         border-color: transparent; background: transparent; border-radius: calc(var(--ref-border-radius-md) - 2px);
         color: var(--ref-color-grey-80);
     }
     .ap-segmented-control .ap-segmented-control__segment.ap-segmented-control__segment--selected {
-        border-color: transparent; background: var(--ui26-sheet); box-shadow: var(--ui26-shadow-card); color: var(--ui26-ink);
+        border-color: transparent; background: var(--ui26-sheet); box-shadow: 0 0 0 1px var(--ui26-hairline); color: var(--ui26-ink);
     }
+
+    // Tabs: a 2px bar under the label only, drawn by the active tab itself. The DS bar is sized once, in JS, to the
+    // padded tab and never re-measured when the web font lands, so it ends short of the label; it is retired here.
+    // Hover darkens the label; the counter is a quiet rounded tag.
+    ap-tabs .ap-tabs .ap-tabs__indicator { display: none; }
+    ap-tabs .ap-tabs__tab--active::after {
+        content: ''; position: absolute; left: var(--ref-spacing-sm); right: var(--ref-spacing-sm); bottom: 0;
+        height: 2px; border-radius: 1px; background: var(--comp-tabs-tab-active-indicator-color);
+    }
+    ap-tabs .ap-tabs__tab:hover:not(:disabled) { color: var(--ui26-ink); }
+    ap-tabs {
+        --comp-counter-border-radius: var(--ref-border-radius-sm);
+        --comp-counter-grey-color: var(--ref-color-grey-80);
+        --comp-counter-grey-with-background-background-color: var(--ui26-selected);
+        --comp-counter-blue-color: var(--ui26-ink);
+        --comp-counter-blue-with-background-background-color: var(--ui26-selected);
+    }
+    ap-tabs ap-counter { min-width: var(--ref-spacing-sm); padding: 0 var(--ref-spacing-xxxs); }
 }

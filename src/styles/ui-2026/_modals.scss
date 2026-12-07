@@ -8,10 +8,11 @@
     app-scheduling-modal .bar { border-bottom-color: var(--ui26-hairline); }
     app-schedule-profile { border-bottom-color: var(--ui26-hairline); }
     app-schedule-day-posts .empty { border: 0; background: transparent; text-align: left; padding: 0; color: var(--ref-color-grey-80); }
-    app-schedule-day-posts .post { border: 0; background: var(--ui26-sheet); box-shadow: var(--ui26-shadow-card); border-radius: var(--ui26-radius-card); }
+    // Inside a modal: white on the side pane's canvas, no shadow (no elevation inside what already floats).
+    app-schedule-day-posts .post { border: 0; background: var(--ui26-sheet); border-radius: var(--ui26-radius-card); }
     :is(app-scheduling-modal, app-schedule-day, app-recommended-trigger, app-schedule-add-all) .popover { border: 0; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-float); }
     app-schedule-day .field { border-color: var(--ui26-field-edge); }
-    app-schedule-calendar .day.today { box-shadow: none; font-weight: var(--ref-font-weight-bold); color: var(--ref-color-electric-blue-100); }
+    app-schedule-calendar .day.today:not(.selected) { box-shadow: none; font-weight: var(--ref-font-weight-bold); color: var(--ref-color-electric-blue-100); }
 
     // Expanded editor: header without a band, the tools column on the canvas, no rule between them.
     // Fixed-height modal: keeps its own padding-top 0 against the generic modal rule.
@@ -22,9 +23,9 @@
     app-expanded-editor-modal .xe-body { border-top: 0; margin: 0 calc(-1 * var(--ref-spacing-lg)); }
     app-expanded-editor-modal .xe-main { padding: var(--ref-spacing-sm) var(--ref-spacing-lg) var(--ref-spacing-lg); }
     app-expanded-editor-modal .xe-card { border: 0; }
-    app-expanded-editor-modal .xe-side { border-left: 0; background: var(--ui26-canvas); }
+    app-expanded-editor-modal .xe-side { border-left: 0; background: var(--ui26-canvas); mask-image: var(--ui26-fade-bottom); }
     app-expanded-editor-modal .xe-section + .xe-section { border-top-color: transparent; padding-top: 0; }
-    app-expanded-editor-modal .xe-suggestion-text { border: 0; box-shadow: var(--ui26-shadow-card); border-radius: var(--ui26-radius-card); }
+    app-expanded-editor-modal .xe-suggestion-text { border: 0; background: var(--ui26-sheet); border-radius: var(--ui26-radius-card); }
     app-expanded-editor-modal .xe-track { background: var(--ui26-selected); }
 
     // Media editor and library
@@ -44,3 +45,20 @@
     app-media-library-modal .lib-tile:hover, app-media-library-modal .lib-tile.selected { border-color: var(--ref-color-electric-blue-100); }
     app-fb-collab-modal .row + .row { border-top-color: var(--ui26-hairline); }
 }
+
+// Small modals with their own header template: one title style for every modal (20 bold, ink), metadata in grey-80,
+// and bodies flush with the title instead of indented 16px inside the modal's own 32px gutter.
+:root[data-ui='2026'] {
+    :is(app-collab-modal .collab-modal-title, app-tag-modal .tag-modal-title, app-fb-collab-modal .title,
+        app-customize-confirm-modal .title, app-apply-edit-modal .title) {
+        font-size: var(--ref-font-size-xl); font-weight: var(--ref-font-weight-bold); letter-spacing: -0.02em; color: var(--ui26-ink);
+    }
+    :is(app-collab-modal .collab-modal-body, app-fb-collab-modal .body, app-customize-confirm-modal :is(.body, .footer),
+        app-apply-edit-modal :is(.body, .footer)) { padding-left: 0; padding-right: 0; }
+    app-apply-edit-modal .rows { border-color: var(--ui26-hairline); }
+
+    // Scheduling: the side pane's heading is a section title, like every other pane heading.
+    app-scheduling-modal .side-title { font-size: var(--ref-font-size-md); }
+}
+// Today, once picked, is just the selected day (main draws a ring that the blue fill already covers).
+:root[data-ui='2026'] app-schedule-calendar .day.today.selected { box-shadow: none; }

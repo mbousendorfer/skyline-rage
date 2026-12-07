@@ -29,12 +29,18 @@
     // Editor column: the one white sheet, rounded where it meets the canvas, no outer rule.
     app-compose-panel .compose-panel {
         background: var(--ui26-sheet); border-right: 0;
-        border-radius: var(--ui26-radius-card) var(--ui26-radius-card) 0 0;
+        border-radius: var(--ui26-radius-card);
     }
-    app-compose-panel .compose-tab-bar { border-bottom: 0; padding: var(--ref-spacing-xxs) var(--ref-spacing-lg) 0; }
+    // The tab bar shares the content's measure (640 centred, lg gutter) and pulls the first tab back by its own
+    // padding, so "Base post" starts on the title's edge and the draft toggle ends on the content's.
+    app-compose-panel .compose-tab-bar {
+        border-bottom: 0; padding: var(--ref-spacing-xxs) max(var(--ref-spacing-lg), calc((100% - 640px) / 2)) 0;
+    }
+    app-compose-panel .compose-tab-nav { margin-left: calc(-1 * var(--ref-spacing-sm)); }
     app-compose-panel .compose-tab-nav .ap-tabs__nav { border-bottom: 0; }
     app-compose-panel .compose-content {
         padding: var(--ref-spacing-lg) var(--ref-spacing-lg) var(--ref-spacing-xxxl);
+        mask-image: var(--ui26-fade-y);
     }
     app-compose-panel .compose-title {
         font-size: var(--ref-font-size-xl); font-weight: var(--ref-font-weight-bold); letter-spacing: -0.02em; color: var(--ui26-ink);
@@ -46,5 +52,20 @@
     // Preview column: back on the canvas, tabs without a rule.
     app-create-post .preview-col app-activity-tabs { background: transparent; }
     app-activity-tabs ap-tabs.tabs, app-activity-tabs .ap-tabs__nav { border-bottom: 0; }
+    // Same edge as the preview title: the preview is a 510 measure centred with a sm gutter, the tab's own padding.
+    app-activity-tabs ap-tabs.tabs { padding: 0 0 0 max(0px, calc((100% - 510px) / 2)); }
     app-preview-panel .preview-panel { background: var(--ui26-canvas); }
+}
+
+// Activity views (Conversation, History, Recommendations) share the preview's measure: 510 centred with a sm gutter,
+// so their titles, the tab labels and the preview title start on one edge. The % resolves against the column.
+:root[data-ui='2026'] app-activity-tabs .view {
+    --ui26-act-gutter: max(var(--ref-spacing-sm), calc((100% - 510px) / 2 + var(--ref-spacing-sm)));
+    .title, .title-row, .scroll, .composer { padding-left: var(--ui26-act-gutter); padding-right: var(--ui26-act-gutter); }
+    // On the canvas itself (main's grey-bg is a lighter step and drew a seam under the tabs).
+    background: transparent;
+    .title-row .title { padding: 0; }
+    // The fade takes the title's bottom padding, so content at rest is never dimmed.
+    > .title, .title-row { padding-bottom: 0; }
+    .scroll { mask-image: var(--ui26-fade-y); padding-top: var(--ui26-fade); }
 }

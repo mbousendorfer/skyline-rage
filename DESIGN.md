@@ -11,16 +11,27 @@ Typefully (one primary, quiet tools).
 
 - **Kept:** DS base tokens `--ref-*` only (palette, spacing, type scale, Averta Std, radius 4/8).
 - **Separation:** tone and space, never a rule. Canvas `grey-05` for header, footer, profiles and preview; the
-  editor is the single `white` sheet. Hairlines (`grey-10`) only between sections or list rows.
+  editor is the single `white` sheet, rounded on all four corners. Hairlines (`grey-20`, the house rule) only between
+  sections or list rows.
+- **Ink:** text stops at `grey-100` (house rule); `grey-150` only tints shadows and the scrim (`--ui26-tint`).
+- **Edges:** content scrolls out under a 16px fade (a mask, not a fill) instead of being cut by a fixed bar; sticky
+  day headers are their list's top edge.
+- **One measure per column:** tab labels start on their column's title edge (composer 640 centred, activity 510
+  centred, the preview's measure shared by Conversation, History and Recommendations).
+- **Tabs:** ink label + 2px ink bar under the label only, inactive `grey-80`, hover darkens the label, no tint.
 - **Type:** titles 20 bold, -0.02em; section titles 16 bold; body 14 (post text 16, 1.6); metadata 12 in `grey-80`.
 - **Colour:** blue = interactive, orange = the one primary per zone, red/orange/blue only for state icons. No
   coloured bands (issue panel, network cards), no accent bars, no gradients, no glass.
-- **Selection:** neutral fill (`grey-10`) + weight; segmented controls are a tinted track with a lifted segment.
-- **Buttons:** stroked buttons become ghosts (hover `grey-05`, active `grey-10`); primary radius 8.
+- **Selection:** neutral fill (`grey-10`) + weight; segmented controls are a tinted track with a white segment ringed
+  by a hairline.
+- **Buttons:** stroked buttons and grey stroked icon buttons become ghosts (hover `grey-05`, active `grey-10`); a
+  ghost ending a row pulls back by its padding so its label ends on the content edge; primary radius 8.
 - **Fields:** white with a `grey-60` hairline (3.26:1 on white, measured; WCAG 1.4.11), `grey-80` on hover, blue on
   focus. The one frame the world keeps, because it carries affordance. Not on `grey-05`, where it drops to 2.99:1.
 - **Elevation:** anchored panels flat; preview cards, issue panel, day posts 12px radius + card shadow; menus,
   popovers, the comment composer, snackbars and modals the layered float shadow (1/2/4/8/16px, ink-tinted, 4–6% alpha); modals 16px radius.
+  Nothing inside something that floats carries a shadow (house rule: no nested elevation).
+- **Modals:** one title style (20 bold) whatever the header template; bodies flush with the title.
 
 ### Implementation
 
