@@ -11,7 +11,8 @@ import { cropFromKey, imagePlacement, observeSize } from './stage-geometry';
  * crop cuts stays visible, dimmed, around the frame. Drag (or arrow keys) to move, wheel or pinch (or + / −) to zoom.
  * Ratio, rotation and zoom changes animate; a drag follows the pointer with no easing.
  *
- * DS exception: the DS ships no cropper. Built from tokens: grey-150 stage, white frame, thirds while dragging.
+ * DS exception: the DS ships no cropper. Built from tokens: grey-150 stage, white frame with corner marks, thirds always
+ * shown (brighter while dragging).
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +31,8 @@ import { cropFromKey, imagePlacement, observeSize } from './stage-geometry';
                      [attr.aria-label]="disabled() ? 'Crop area, locked' : 'Crop area. Drag the image or use the arrow keys to move the crop; plus and minus keys zoom.'"
                      (keydown)="key($event)">
                     <span class="thirds" aria-hidden="true"></span>
+                    <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span>
+                    <span class="corner bl" aria-hidden="true"></span><span class="corner br" aria-hidden="true"></span>
                 </div>
             }
         </div>
@@ -51,7 +54,7 @@ import { cropFromKey, imagePlacement, observeSize } from './stage-geometry';
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: -2px; }
         }
         .thirds {
-            position: absolute; inset: 0; opacity: 0; pointer-events: none;
+            position: absolute; inset: 0; opacity: 0.6; pointer-events: none;
             background:
                 linear-gradient(to right, transparent calc(33.33% - 0.5px), rgb(255 255 255 / 0.5) calc(33.33% - 0.5px), rgb(255 255 255 / 0.5) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px),
                     transparent calc(66.66% - 0.5px), rgb(255 255 255 / 0.5) calc(66.66% - 0.5px), rgb(255 255 255 / 0.5) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
@@ -59,6 +62,13 @@ import { cropFromKey, imagePlacement, observeSize } from './stage-geometry';
                     transparent calc(66.66% - 0.5px), rgb(255 255 255 / 0.5) calc(66.66% - 0.5px), rgb(255 255 255 / 0.5) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
         }
         .live .thirds, .frame:focus-visible .thirds { opacity: 1; }
+        /* Corner marks: decorative (the frame is fixed; the image moves under it). */
+        .corner { position: absolute; width: 12px; height: 12px; border: 0 solid var(--ref-color-white); pointer-events: none; }
+        .corner.tl { top: -2px; left: -2px; border-top-width: 2px; border-left-width: 2px; }
+        .corner.tr { top: -2px; right: -2px; border-top-width: 2px; border-right-width: 2px; }
+        .corner.bl { bottom: -2px; left: -2px; border-bottom-width: 2px; border-left-width: 2px; }
+        .corner.br { bottom: -2px; right: -2px; border-bottom-width: 2px; border-right-width: 2px; }
+        .disabled .corner { display: none; }
         .state {
             position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxs);
             color: var(--ref-color-white); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
