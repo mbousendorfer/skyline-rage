@@ -36,7 +36,7 @@ interface Day { label: string; items: { message: CommentMessage; continued: bool
                 <p class="empty-title">No comments yet, be the first to add one</p>
                 <!-- A link, not a second primary: Send is already the view's primary action, this only moves focus to it. -->
                 <button type="button" class="ap-link standalone" (click)="activity.focusComposer.set(activity.focusComposer() + 1)">
-                    <ap-symbol symbolId="pen" size="xs"></ap-symbol>Add a comment
+                    <ap-symbol symbolId="pen" size="sm"></ap-symbol>Add a comment
                 </button>
             </div>
         }

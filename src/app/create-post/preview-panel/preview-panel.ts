@@ -108,7 +108,7 @@ interface IssueGroup {
                                     <ap-status color="red" [dot]="true">Needs attention</ap-status>
                                 }
                             </div>
-                            <button type="button" class="ap-link standalone" (click)="edit(p.id)"><ap-symbol symbolId="pen" size="xs"></ap-symbol>Customize</button>
+                            <button type="button" class="ap-link standalone" (click)="edit(p.id)"><ap-symbol symbolId="pen" size="sm"></ap-symbol>Customize</button>
                         </div>
                         <app-post-preview [profile]="p"></app-post-preview>
                     </div>
