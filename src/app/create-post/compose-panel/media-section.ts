@@ -14,7 +14,7 @@ import { Network, NETWORK_RULES } from '../network-rules';
 import { FlagService } from '../../dev-flags/flags';
 import { MEDIA_AUTO_CROP } from '../../dev-flags/flags-media';
 import { ComposeStateService, MediaItem } from '../compose-state';
-import { ALT_TEXT_MAX, formatDuration, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { ALT_TEXT_MAX, autoCroppable, autoCropped, formatDuration, formatRatio, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { SeverityIconComponent } from '../severity-icon';
 import { ComposerCardComponent } from './composer-card';
 import { MediaLibraryModalComponent } from './media-library-modal';
@@ -156,13 +156,25 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                     <span class="status">{{ status() }}</span>
                 </div>
                 @if (autoCrop().length) {
-                    <!-- Flag media-auto-crop-customize: an offer, not an issue (issues stay in the preview checks). One link per network. -->
-                    <div class="status-line">
-                        <span class="status">Customize with the right crop for</span>
-                        @for (g of autoCrop(); track g.label) {
-                            <button type="button" class="ap-link standalone" [attr.aria-label]="'Customize ' + g.label + ' posts with the right crop'" (click)="state.autoCropCustomize(g.ids)">{{ g.label }}</button>
-                        }
-                    </div>
+                    <!-- Flag media-auto-crop-customize: an offer, not an issue (issues stay in the preview checks). One tile per network and ratio. -->
+                    <section class="crop-offer" aria-labelledby="crop-offer-title">
+                        <div class="crop-offer-head">
+                            <h3 id="crop-offer-title" class="crop-offer-title">Recommended crops</h3>
+                            <p class="caption">{{ autoCropIntro() }}</p>
+                        </div>
+                        <div class="crop-tiles">
+                            @for (t of autoCrop(); track t.key) {
+                                <button type="button" class="crop-tile" (click)="state.autoCropCustomize(t.ids)">
+                                    <span class="crop-preview"><app-media-view [item]="t.preview" altText="" [style.width.px]="t.w" [style.height.px]="t.h"></app-media-view></span>
+                                    <span class="crop-text">
+                                        <span class="crop-network"><ap-symbol [symbolId]="t.symbol" size="sm"></ap-symbol>{{ t.label }}</span>
+                                        <span class="caption">{{ t.detail }}</span>
+                                        <span class="crop-action">Customize</span>
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    </section>
                 }
                 <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
                 <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
@@ -207,7 +219,33 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         .status.problem { color: var(--sys-text-color-default); }
         .status-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; min-height: 24px; }
         .status-line:empty { display: none; }
-        .status-line .ap-link { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); }
+        /* Auto-crop offer: tiles in the ratio-presets chip family (grey-20 edge, blue edge on hover, no shadow). */
+        .crop-offer { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); margin-top: var(--ref-spacing-xs); padding-top: var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); }
+        .crop-offer-head { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        .crop-offer-title {
+            margin: 0; color: var(--ref-color-grey-100);
+            font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height);
+        }
+        .crop-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: var(--ref-spacing-xs); }
+        .crop-tile {
+            display: flex; align-items: center; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-xs);
+            border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md); background: none;
+            font: inherit; color: var(--ref-color-grey-100); text-align: left; cursor: pointer;
+            &:hover { border-color: var(--ref-color-electric-blue-100); }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
+        }
+        .crop-preview { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 72px; height: 56px; }
+        .crop-preview app-media-view { border-radius: var(--sys-border-radius-sm); }
+        .crop-text { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); min-width: 0; }
+        .crop-network {
+            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxs);
+            font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height);
+        }
+        .crop-action {
+            color: var(--ref-color-electric-blue-100);
+            font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height);
+        }
+        @media (prefers-reduced-motion: no-preference) { .crop-tile { transition: border-color 120ms ease-out; } }
         .refusals { display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs); }
         .refusal-lines { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
 
@@ -365,15 +403,34 @@ export class MediaSectionComponent {
     });
 
     private flags = inject(FlagService);
-    /** Base post only: the profiles whose network wants another crop, grouped by network (one link each). */
+    /**
+     * Base post only: one tile per network and target ratio (a Story crops to 9:16), with the first image the crop
+     * changes shown as it will publish. The preview and the action share `autoCropped`.
+     */
     autoCrop = computed(() => {
         if (this.target() !== null || this.uploading() || !this.flags.isOn(MEDIA_AUTO_CROP)) return [];
-        const byNetwork = new Map<Network, string[]>();
+        const tiles = new Map<string, { n: Network; ratio: number; story: boolean; ids: string[] }>();
         for (const p of this.state.unoptimizedProfiles()) {
             const n = this.state.profileNetwork(p.id);
-            byNetwork.set(n, [...(byNetwork.get(n) ?? []), p.id]);
+            const ratio = this.state.autoCropRatioFor(p.id);
+            const key = `${n}-${ratio}`;
+            const t = tiles.get(key) ?? { n, ratio, story: this.state.postTypeFor(n, p.id) === 'story', ids: [] };
+            t.ids.push(p.id);
+            tiles.set(key, t);
         }
-        return [...byNetwork].map(([n, ids]) => ({ label: NETWORK_RULES[n].label, ids }));
+        return [...tiles].map(([key, t]) => {
+            const preview = this.list().map(m => autoCropped(m, t.n, t.ratio)).find(m => m.crop?.ratio === t.ratio) ?? this.list()[0];
+            const count = t.ids.length > 1 ? ` · ${t.ids.length} profiles` : '';
+            // The preview takes the crop's shape inside a fixed 72 × 56 slot, so the text column lines up across tiles.
+            const [w, h] = t.ratio >= 72 / 56 ? [72, Math.round(72 / t.ratio)] : [Math.round(56 * t.ratio), 56];
+            return { key, ids: t.ids, preview, w, h, symbol: NETWORK_RULES[t.n].symbol, label: NETWORK_RULES[t.n].label + (t.story ? ' Story' : ''), detail: `Crop to ${formatRatio(t.ratio)}${count}` };
+        });
+    });
+    autoCropIntro = computed(() => {
+        const images = this.list().filter(autoCroppable).length;
+        return images > 1
+            ? "Some images don't fit these networks' recommended sizes. Customize their posts with the right crop applied."
+            : "This image doesn't fit these networks' recommended sizes. Customize their posts with the right crop applied.";
     });
 
     thumbLabel(item: MediaItem, index: number): string {

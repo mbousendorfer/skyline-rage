@@ -380,6 +380,9 @@ export const autoCropRatio = (n: Network, story: boolean) => (story ? 9 / 16 : A
 export const fitsNetwork = (n: Network, ratio: number) => PRESETS[n].some(p => r2(p.ratio) === r2(ratio));
 /** Images the auto-crop can fix: not videos, not GIFs (prod doesn't crop them). */
 export const autoCroppable = (m: MediaItem) => m.type === 'image' && !isGif(m);
+/** The media as the auto-crop leaves it for a network: a fixable image that fits no preset is centre-cropped to `ratio`. */
+export const autoCropped = (m: MediaItem, n: Network, ratio: number): MediaItem =>
+    autoCroppable(m) && !fitsNetwork(n, ratioOf(m)) ? { ...m, crop: { ...(m.crop ?? NO_CROP), ratio, x: 50, y: 50, zoom: 1 } } : m;
 
 const NETWORK_LABELS: Record<Network, string> = { twitter: 'X (Twitter)', instagram: 'Instagram', linkedin: 'LinkedIn', facebook: 'Facebook' };
 
