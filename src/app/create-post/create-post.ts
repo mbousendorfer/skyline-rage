@@ -8,6 +8,7 @@ import { ActionDropdownComponent, ActionDropdownTriggerDirective, ActionDropdown
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ProfilesPanelComponent } from './profiles-panel/profiles-panel';
+import { LabelsHeaderComponent } from './labels/labels-header';
 import { ComposePanelComponent } from './compose-panel/compose-panel';
 import { PreviewPanelComponent } from './preview-panel/preview-panel';
 import { ComposeStateService } from './compose-state';
@@ -21,7 +22,7 @@ import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-create-post',
-    imports: [ButtonComponent, IconButtonComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent, ActivityTabsComponent],
+    imports: [ButtonComponent, IconButtonComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent, ActivityTabsComponent, LabelsHeaderComponent],
     template: `
         <div class="modal-container">
             <header class="modal-header" [class.draft]="state.isDraft()">
@@ -29,6 +30,7 @@ import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling
                 <div class="header-left">
                 <h2 class="modal-title">{{ state.isDraft() ? 'Create draft' : 'Create post' }}</h2>
                 </div>
+                <app-labels-header></app-labels-header>
                     <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="requestClose()"></ap-icon-button>
             </header>
 

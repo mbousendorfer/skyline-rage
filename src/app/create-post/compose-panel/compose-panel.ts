@@ -12,6 +12,7 @@ import { FlagService } from '../../dev-flags/flags';
 import { CUSTOMIZATION_VISIBLE } from '../destination/destination.service';
 import { CustomizationReminderComponent } from '../destination/customization-reminder';
 import { EditNoticeComponent } from '../destination/edit-notice';
+import { labelsInHeader } from '../labels/labels-header';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,7 +36,8 @@ import { EditNoticeComponent } from '../destination/edit-notice';
             <div class="title-row">
                 <h3 class="compose-title">{{ activeTab() === 'base' ? 'Your Post' : 'Customized posts' }}</h3>
                 <div class="title-actions">
-                    <app-labels-select></app-labels-select>
+                    <!-- With the labels-in-header flag on, labels live in the modal header instead. -->
+                    @if (!labelsInHeader()) { <app-labels-select></app-labels-select> }
                     <app-split-option></app-split-option>
                 </div>
             </div>
@@ -113,6 +115,9 @@ import { EditNoticeComponent } from '../destination/edit-notice';
 export class ComposePanelComponent {
     state = inject(ComposeStateService);
     private el = inject(ElementRef);
+
+    private labelsFlag = labelsInHeader();
+    labelsInHeader = computed(() => this.labelsFlag());
 
     activeTab = signal<'base' | 'customized'>('base');
     flashingId = signal<string | null>(null);
