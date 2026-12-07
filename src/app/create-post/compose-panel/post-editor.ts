@@ -79,24 +79,13 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
                 }
             </div>
         </div>
-            <div class="editor-footer" [class.meters]="expanded()">
+            <div class="editor-footer">
                 @for (c of counters(); track c.symbol) {
-                    @if (expanded()) {
-                        <!-- Expanded: each network named, its figures, and a bar for the share of its limit used. -->
-                        <div class="meter" [class.warning]="c.level === 'warning'" [class.error]="c.level === 'error'">
-                            <span class="meter-name"><ap-symbol [symbolId]="c.symbol" size="xs" [color]="c.color"></ap-symbol>{{ c.label }}</span>
-                            <span class="meter-value" [apTooltip]="c.tooltip" apTooltipPosition="top" [apTooltipShowDelay]="400">
-                                {{ c.level === 'error' ? c.remaining.replace('-', '') + ' over' : c.used + ' / ' + c.limit }}
-                            </span>
-                            <span class="meter-track" aria-hidden="true"><span class="meter-fill" [style.width.%]="c.pct"></span></span>
-                        </div>
-                    } @else {
                     <span class="ap-textarea-counter" [class.warning]="c.level === 'warning'" [class.error]="c.level === 'error'"
                         [apTooltip]="c.tooltip" apTooltipPosition="top" [apTooltipShowDelay]="400">
                         <ap-symbol [symbolId]="c.symbol" size="xs" [color]="c.color"></ap-symbol>
                         {{ c.remaining }}
                     </span>
-                    }
                 }
             </div>
     `,
@@ -171,22 +160,6 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
             border-radius: 0 0 var(--sys-border-radius-lg) var(--sys-border-radius-lg);
             background: var(--ref-color-grey-05);
         }
-        /* Expanded footer: one meter per network, side by side. */
-        .editor-footer.meters {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ref-spacing-xxs) var(--ref-spacing-md);
-            padding: var(--ref-spacing-xs) var(--ref-spacing-sm);
-        }
-        .meter {
-            display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--ref-spacing-xxxs); column-gap: var(--ref-spacing-xxs);
-            font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
-        }
-        .meter-name { display: flex; align-items: center; gap: var(--ref-spacing-xxs); min-width: 0; white-space: nowrap; overflow: hidden; color: var(--sys-text-color-default); }
-        .meter-value { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--sys-text-color-light); }
-        .meter-track { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--ref-color-grey-20); overflow: hidden; }
-        .meter-fill { display: block; height: 100%; border-radius: 2px; background: var(--ref-color-grey-60); transition: width 0.2s ease-out; }
-        .meter.warning { .meter-value { color: var(--ref-color-orange-100); } .meter-fill { background: var(--ref-color-orange-60); } }
-        .meter.error { .meter-value { color: var(--sys-text-color-error); font-weight: var(--sys-text-style-body-bold-weight); } .meter-fill { background: var(--ref-color-red-100); } }
-        @media (prefers-reduced-motion: reduce) { .meter-fill { transition: none; } }
         .ap-textarea-counter {
             /* Prod: 14px figures, 12px network icon, 2px 6px around each counter. */
             display: flex; align-items: center; gap: var(--ref-spacing-xxxs);
