@@ -55,6 +55,8 @@ import { MediaCrop, Rotation, ZOOM_MAX } from '../../media-rules';
             justify-self: end; white-space: nowrap; color: var(--ref-color-grey-80); font-variant-numeric: tabular-nums;
             font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
         }
+        /* Narrow modal: not enough room for the size beside a centred bar; it goes under it. */
+        @media (max-width: 1100px) { .row { grid-template-columns: minmax(0, 1fr); justify-items: center; } .bar { grid-column: 1; } .size { justify-self: center; } }
         .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
         input[type=range] {
@@ -78,8 +80,6 @@ import { MediaCrop, Rotation, ZOOM_MAX } from '../../media-rules';
     `],
 })
 export class CropToolbarComponent {
-    private static seq = 0;
-    readonly id = `crop-tools-${++CropToolbarComponent.seq}`;
     readonly zoomMax = ZOOM_MAX;
 
     crop = input.required<MediaCrop>();

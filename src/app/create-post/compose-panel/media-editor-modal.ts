@@ -167,7 +167,7 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
         .ed-pos { min-width: 56px; text-align: center; color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); font-variant-numeric: tabular-nums; }
 
         .ed-body { width: min(1100px, calc(95vw - 48px)); display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
-        .ed-body { --stage-h: clamp(240px, calc(100vh - 430px), 560px); }
+        .ed-body { --stage-h: clamp(240px, calc(100vh - 472px), 560px); }
 
         .grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--ref-spacing-md); }
         .stage-col { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); min-width: 0; }
@@ -175,7 +175,7 @@ type Draft = { alt: string | undefined; crop: MediaCrop | undefined; thumbnail: 
             display: flex; flex-direction: column; gap: var(--ref-spacing-sm); min-width: 0;
             /* As tall as the stage column, never taller: contain size keeps the rail out of the row's height. */ contain: size; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin;
         }
-        .rail-section { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .rail-section { display: flex; flex-direction: column; gap: var(--ref-spacing-md); }
         .section-title {
             margin: 0; color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-body-size); font-weight: var(--sys-text-style-body-weight); line-height: var(--sys-text-style-body-line-height);

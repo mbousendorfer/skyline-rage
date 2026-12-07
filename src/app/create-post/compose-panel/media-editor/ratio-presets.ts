@@ -63,15 +63,15 @@ interface Group { key: string; title: string | null; symbol: string | null; chip
     `,
     styles: [`
         :host { display: block; }
-        .presets { display: flex; flex-direction: column; gap: var(--ref-spacing-sm); }
+        .presets { display: flex; flex-direction: column; gap: var(--ref-spacing-md); }
         .group { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); min-width: 0; }
         .group-title {
-            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxs); color: var(--sys-text-color-default);
+            display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height);
         }
-        .chips { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
+        .chips { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
         .chip {
-            display: flex; align-items: center; gap: var(--ref-spacing-xs); height: 36px; padding: 0 var(--ref-spacing-xxs) 0 var(--ref-spacing-xs);
+            display: flex; align-items: center; gap: var(--ref-spacing-xs); height: 40px; padding: 0 var(--ref-spacing-xs);
             border: 1px solid transparent; border-radius: var(--sys-border-radius-md); background: var(--ref-color-grey-05);
             font: inherit; color: var(--ref-color-grey-100); text-align: left; cursor: pointer;
             &:hover:not(:disabled) { border-color: var(--ref-color-electric-blue-100); }
@@ -88,7 +88,7 @@ interface Group { key: string; title: string | null; symbol: string | null; chip
         .chip.on:disabled .shape { background: var(--ref-color-grey-60); }
         .label { white-space: nowrap; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); }
         .ratio {
-            margin-left: auto; padding: 2px var(--ref-spacing-xxs); border-radius: var(--sys-border-radius-sm); background: var(--ref-color-grey-20);
+            margin-left: auto; padding: var(--ref-spacing-xxxs) var(--ref-spacing-xxs); border-radius: var(--sys-border-radius-sm); background: var(--ref-color-grey-20);
             white-space: nowrap; color: var(--ref-color-grey-100); font-variant-numeric: tabular-nums;
             font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height);
         }
