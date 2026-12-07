@@ -78,13 +78,15 @@ Scénarios : `one`, `five`, `portrait`, `locked`, `noprofile`, `ai`, `ai2`, `ai3
   reste visible, assombri autour du cadre. La grille des tiers apparaît pendant le geste.
 - **Mise en page.**
   - À gauche : la scène, la barre d'outils, puis la pellicule.
-  - À droite, un rail de 320 px avec, dans l'ordre :
-    - les notices ;
-    - « Crop ratio » ;
-    - l'alt text.
+  - À droite, un rail de 320 px avec les notices puis « Crop ratio » (l'alt text a sa propre modale, voir plus bas).
   - Pas d'erreur de règle réseau dans l'éditeur (ni ligne dans le rail, ni pastille sur la pellicule) : elles vivent
     dans les vérifications de la colonne d'aperçu (décision §7).
 - **Vidéo.** Lecteur à gauche ; à droite la miniature actuelle, « Upload your own » et les images prédéfinies.
+- **Une tâche par modale** (§7.6). Le même composant s'ouvre en deux modes :
+  - « Crop image » au clic sur une vignette : scène, outils, pellicule, et un rail réduit aux notices et au
+    « Crop ratio ». Sur une vidéo, la même modale s'intitule « Video thumbnail ».
+  - « Alternative text » via « +ALT » ou la marque ALT (devenue un bouton) : l'image telle qu'elle sera publiée,
+    le champ, et une pellicule limitée aux images.
 
 ### Le choix du ratio
 
@@ -192,3 +194,6 @@ Pas d'élévation imbriquée : la modale DS est la seule surface élevée. Le ra
    héritée, ligne de règle du rail, pastilles de la pellicule. Le bloc garde une ligne neutre (« 4 images, 1 video »)
    et les erreurs d'upload. Les règles restent dans les vérifications de la colonne d'aperçu.
    Effet de bord : avec moins de contenu, l'alt text tient maintenant dans le rail à 1440×900.
+6. **Découpage par intention** (2026-12-07), remplace §7.4 : « Crop image » / « Video thumbnail » et
+   « Alternative text » sont deux modales distinctes, ouvertes depuis leur point d'entrée. Les presets gardent la
+   parité prod (groupés par réseau).
