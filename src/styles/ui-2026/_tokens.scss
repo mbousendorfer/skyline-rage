@@ -7,7 +7,7 @@
     --ui26-hover: var(--ref-color-grey-05);
     --ui26-selected: var(--ref-color-grey-10);
     --ui26-hairline: var(--ref-color-grey-10);
-    // Field boundary: grey-60 is the first step that clears 3:1 on white (WCAG 1.4.11).
+    // Field boundary: grey-60 on white is 3.26:1 (WCAG 1.4.11 needs 3:1); on grey-05 it drops to 2.99, so fields stay white.
     --ui26-field-edge: var(--ref-color-grey-60);
     --ui26-radius-control: var(--ref-border-radius-sm);
     --ui26-radius-card: calc(var(--ref-border-radius-md) * 1.5);
@@ -28,10 +28,10 @@
     --sys-elevation-floating: var(--ui26-shadow-float);
     --comp-action-dropdown-box-shadow: var(--ui26-shadow-float);
 
-    // Fields: a quiet fill with a 3:1 underline instead of a grey frame.
-    --comp-input-fill-color: var(--ui26-canvas);
-    --comp-input-border-default-color: transparent;
-    --comp-input-border-hover-color: transparent;
+    // Fields: white with a grey-60 hairline (3.26:1), the one frame the world keeps, because it carries affordance.
+    --comp-input-fill-color: var(--ui26-sheet);
+    --comp-input-border-default-color: var(--ui26-field-edge);
+    --comp-input-border-hover-color: var(--ref-color-grey-80);
 
     // Tabs: the indicator is ink, not blue: blue stays for what you can click.
     --comp-tabs-tab-active-indicator-color: var(--ui26-ink);

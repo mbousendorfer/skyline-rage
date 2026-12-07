@@ -17,9 +17,10 @@ Typefully (one primary, quiet tools).
   coloured bands (issue panel, network cards), no accent bars, no gradients, no glass.
 - **Selection:** neutral fill (`grey-10`) + weight; segmented controls are a tinted track with a lifted segment.
 - **Buttons:** stroked buttons become ghosts (hover `grey-05`, active `grey-10`); primary radius 8.
-- **Fields:** `grey-05` fill with a `grey-60` underline (≥3:1, WCAG 1.4.11), 2px blue underline on focus.
+- **Fields:** white with a `grey-60` hairline (3.26:1 on white, measured; WCAG 1.4.11), `grey-80` on hover, blue on
+  focus. The one frame the world keeps, because it carries affordance. Not on `grey-05`, where it drops to 2.99:1.
 - **Elevation:** anchored panels flat; preview cards, issue panel, day posts 12px radius + card shadow; menus,
-  popovers, snackbars and modals the layered float shadow (1/2/4/8/16px, ink-tinted, 4–6% alpha); modals 16px radius.
+  popovers, the comment composer, snackbars and modals the layered float shadow (1/2/4/8/16px, ink-tinted, 4–6% alpha); modals 16px radius.
 
 ### Implementation
 
@@ -27,3 +28,27 @@ Typefully (one primary, quiet tools).
 rule it replaces by specificity, never `!important`. DS components that read `--comp-*` are re-mapped in
 `_tokens.scss`; button, nav-selector and modal read `--ref-*` or nothing, so they are overridden by class. Inline
 styles expose CSS variables with main's value as fallback (`--card-tint`, `--ui26-pane-bg`, `--ui26-pane-edge`).
+
+## The prompt (as shipped)
+
+> Restyle the Create post composer and its modals behind a `ui-2026` flag. Flag off renders exactly as main. Flag on is
+> a calm, unboxed world at the level of Linear's 2026 refresh, Vercel Geist and Typefully.
+>
+> Keep the `--ref-*` tokens, behaviour, copy, functions, native affordances and accessibility. Drop column borders,
+> cards in cards, ruled header/footer bands, framed accordions, coloured bands and stroked buttons everywhere.
+>
+> 1. Separate by tone and space, never a rule: canvas `grey-05` around one white editor sheet; no vertical borders.
+> 2. Few type sizes, all from `--ref-font-size-*`: titles 20 bold (-0.02em), section titles 16 bold, body 14, post
+>    text 16/1.6, metadata 12 in `grey-80` (≥4.5:1). No letter-spaced capitals.
+> 3. Sections are a heading on the sheet with a `grey-10` hairline above and 32px between them; no accordion cards,
+>    no tinted network bands.
+> 4. The post text is a frameless writing surface. Other fields: white + `grey-60` hairline (≥3:1, measured).
+> 5. Selection is a neutral fill + weight. Blue only for what you can click; no accent bars.
+> 6. One filled primary per zone (orange Publish/Schedule, radius 8); every stroked button becomes a ghost with a
+>    tinted hover and a visible `:focus-visible` ring.
+> 7. Radius follows elevation: 4 controls, 12 cards and menus, 16 modals.
+> 8. Shadows only on what floats (preview cards, issue panel, menus, popovers, comment composer, snackbar, modals):
+>    layered, ink-tinted, 4–6% alpha. Anchored panels are flat.
+> 9. Modals: no header/footer rules, 32px padding, 20px title, side panes on the canvas without a rule.
+> 10. Banned: gradient fills, glass, accent bars, secondary text under 4.5:1, values outside `--ref-*` (except shadow
+>     alpha and `calc`/`color-mix` compositions), `!important`.

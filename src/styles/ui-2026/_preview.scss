@@ -18,3 +18,21 @@
         border: 0; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-card);
     }
 }
+
+// Activity tabs (Conversation, History, Recommendations), on the same canvas as the preview.
+:root[data-ui='2026'] {
+    // The comment composer floats at the foot of the thread; writing rings it in blue.
+    app-comment-composer .card { border-color: transparent; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-float); }
+    app-comment-composer .card:has(.field:focus) { border-color: transparent; box-shadow: var(--ui26-shadow-float), 0 0 0 2px var(--ref-color-electric-blue-100); }
+    app-comment-composer .reply-strip { border-bottom-color: var(--ui26-hairline); }
+    app-comment-quote:not(.flat) { border-color: transparent; background: var(--ui26-sheet); }
+    app-comment-attachment { border-color: transparent; background: var(--ui26-sheet); box-shadow: var(--ui26-shadow-card); }
+
+    // History: each day is a list on the canvas, rows split by hairlines; quotes are quiet white blocks.
+    app-history-list .day-card { border-color: transparent; background: transparent; padding: 0; }
+    app-history-list .day-card > li:not(:last-child)::after { background: var(--ref-color-grey-20); }
+    app-history-row .quote { border-color: transparent; background: var(--ui26-sheet); }
+    app-history-row .quote.danger { background: var(--ref-color-red-10); }
+
+    app-recommendations .network { border-color: transparent; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-card); }
+}

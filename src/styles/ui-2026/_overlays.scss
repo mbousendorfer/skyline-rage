@@ -20,5 +20,9 @@
     .ap-action-dropdown__content, .mat-mdc-menu-panel {
         border: 0; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-float);
     }
+    // Editor tool popovers (emoji, hashtags, variables, location) share one container.
+    app-text-tool-popover .popover { border-color: transparent; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-float); }
+    app-emoji-picker .tabs { border-bottom-color: var(--ui26-hairline); }
+
     ap-snackbars-thread .thread-container .item.info { border: 0; box-shadow: var(--ui26-shadow-float); }
 }

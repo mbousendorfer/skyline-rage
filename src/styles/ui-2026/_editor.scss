@@ -32,7 +32,7 @@
     app-media-section .body, app-media-section .flat { padding: var(--ref-spacing-xs) 0 0; background: transparent; }
     app-media-section .dropzone { border-color: var(--ref-color-grey-40); background: transparent; }
     app-media-section .add-tile { border-color: var(--ref-color-grey-40); background: transparent; &:hover:not(:disabled) { background: var(--ui26-hover); } }
-    app-media-section .thumb { border-radius: var(--ui26-radius-control); &::after { box-shadow: none; } }
+    app-media-section .thumb { border-radius: var(--ui26-radius-control); &::after { box-shadow: none; } &:hover::after { box-shadow: inset 0 0 0 1px var(--ref-color-electric-blue-100); } }
     app-media-section .crop-list { border: 0; }
     app-media-section .crop-offer { border-top-color: var(--ui26-hairline); }
     app-media-section .crop-row + .crop-row { border-top-color: var(--ui26-hairline); }

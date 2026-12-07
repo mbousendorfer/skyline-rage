@@ -10,12 +10,15 @@
     app-schedule-day-posts .empty { border: 0; background: transparent; text-align: left; padding: 0; color: var(--ref-color-grey-80); }
     app-schedule-day-posts .post { border: 0; background: var(--ui26-sheet); box-shadow: var(--ui26-shadow-card); border-radius: var(--ui26-radius-card); }
     :is(app-scheduling-modal, app-schedule-day, app-recommended-trigger, app-schedule-add-all) .popover { border: 0; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-float); }
-    app-schedule-day .field { border-color: transparent; background: var(--ui26-canvas); box-shadow: inset 0 -1px 0 var(--ui26-field-edge); border-radius: var(--ui26-radius-control) var(--ui26-radius-control) 0 0; }
-    app-schedule-day .field:hover, app-schedule-day .field[aria-expanded="true"] { border-color: transparent; box-shadow: inset 0 -2px 0 var(--ref-color-electric-blue-100); }
+    app-schedule-day .field { border-color: var(--ui26-field-edge); }
     app-schedule-calendar .day.today { box-shadow: none; font-weight: var(--ref-font-weight-bold); color: var(--ref-color-electric-blue-100); }
 
     // Expanded editor: header without a band, the tools column on the canvas, no rule between them.
+    // Fixed-height modal: keeps its own padding-top 0 against the generic modal rule.
+    app-expanded-editor-modal ap-modal .modal-wrapper.default-layout { padding-top: 0; }
     app-expanded-editor-modal ap-modal .modal-wrapper.default-layout .header { padding: var(--ref-spacing-md) var(--ref-spacing-lg) var(--ref-spacing-sm); }
+    // A customized post is named by its title and network icon, not a tinted band.
+    app-expanded-editor-modal.network ap-modal .modal-wrapper.default-layout .header { background: transparent; }
     app-expanded-editor-modal .xe-body { border-top: 0; margin: 0 calc(-1 * var(--ref-spacing-lg)); }
     app-expanded-editor-modal .xe-main { padding: var(--ref-spacing-sm) var(--ref-spacing-lg) var(--ref-spacing-lg); }
     app-expanded-editor-modal .xe-card { border: 0; }
@@ -26,6 +29,7 @@
 
     // Media editor and library
     app-crop-toolbar .bar { border: 0; background: var(--ui26-canvas); border-radius: var(--ui26-radius-card); }
+    app-crop-toolbar input[type="range"] { border-color: transparent; }
     app-media-filmstrip .item::after { box-shadow: none; }
     app-media-filmstrip .item:hover::after { box-shadow: inset 0 0 0 1px var(--ref-color-grey-60); }
     app-media-filmstrip .item[aria-selected="true"]::after { box-shadow: inset 0 0 0 2px var(--ref-color-electric-blue-100); }
