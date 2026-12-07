@@ -11,6 +11,8 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ComposeStateService } from '../compose-state';
 import { captionLength, Network, NETWORK_RULES } from '../network-rules';
 import { HASHTAG_LISTS } from './hashtag-picker';
+import { MediaSectionComponent } from './media-section';
+import { NetworkOptionsComponent } from './network-options';
 import { PostEditorComponent } from './post-editor';
 import { assist, AssistAction, AssistOption, EDIT_OPTIONS, Language, LANGUAGES, TONE_OPTIONS, writingAssistantSelfCheck } from './writing-assistant';
 
@@ -46,12 +48,12 @@ const WORKING_LABEL: Record<AssistAction, string> = {
     selector: 'app-expanded-editor-modal',
     imports: [
         ModalComponent, ButtonComponent, IconButtonComponent, TagComponent, TooltipDirective, SymbolComponent,
-        ActionDropdownComponent, ActionDropdownTriggerDirective, PostEditorComponent,
+        ActionDropdownComponent, ActionDropdownTriggerDirective, PostEditorComponent, MediaSectionComponent, NetworkOptionsComponent,
     ],
     template: `
         <ng-template #headerTemplate>
             <div class="xe-head">
-                <h2 class="xe-title">Edit text: {{ data.title }}</h2>
+                <h2 class="xe-title">{{ data.profileId ? 'Edit post' : 'Edit text' }}: {{ data.title }}</h2>
                 <!-- Reduce, not close: the text is already saved as typed; this goes back to the small editor. -->
                 <ap-icon-button type="flat" symbolId="minimize" ariaLabel="Reduce editor"
                     [apTooltip]="'Reduce editor'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
@@ -61,18 +63,23 @@ const WORKING_LABEL: Record<AssistAction, string> = {
 
         <ng-template #mainTemplate>
             <div class="xe-body">
-                <app-post-editor class="xe-editor" [expanded]="true"
-                    [text]="data.text()" [networks]="data.networks()" [profileId]="data.profileId" [placeholder]="data.placeholder"
-                    (textChange)="data.onText($event)" (collapse)="close()"></app-post-editor>
+                <div class="xe-main" [class.custom]="data.profileId">
+                    <app-post-editor class="xe-editor" [expanded]="true"
+                        [text]="data.text()" [networks]="data.networks()" [profileId]="data.profileId" [placeholder]="data.placeholder"
+                        (textChange)="data.onText($event)" (collapse)="close()"></app-post-editor>
+                    <!-- A customized post is one network's whole post: its media and options come along, as in its card. -->
+                    @if (data.profileId; as pid) {
+                        <app-media-section class="xe-block" [profileId]="pid"></app-media-section>
+                        <app-network-options class="xe-block" [network]="data.networks()[0]" [profileId]="pid"></app-network-options>
+                    }
+                </div>
 
                 <aside class="xe-side" aria-label="Text tools">
-                    <!-- Writing Assistant: the one framed block (AI), options shown directly instead of behind a button. -->
-                    <section class="xe-assist" aria-labelledby="xe-assist-title" aria-live="polite">
-                        <div class="xe-assist-head">
-                            <ap-symbol symbolId="sparkles-mermaid" size="sm"></ap-symbol>
-                            <h3 class="xe-h" id="xe-assist-title">Writing Assistant</h3>
-                            <ap-symbol class="xe-info" symbolId="info" size="xs" tabindex="0" aria-label="Uses your organization context"
-                                [apTooltip]="'Uses your organization context'" apTooltipPosition="left"></ap-symbol>
+                    <!-- Unboxed column: sections are set apart by space and their headings, not frames or rules. -->
+                    <section class="xe-section" aria-labelledby="xe-assist-title" aria-live="polite">
+                        <div class="xe-head-row">
+                            <h3 class="xe-h" id="xe-assist-title"><ap-symbol symbolId="sparkles-mermaid" size="sm"></ap-symbol>Writing Assistant</h3>
+                            <span class="xe-caption">Uses your organization context</span>
                         </div>
                         @switch (assistState().step) {
                             @case ('idle') {
@@ -82,62 +89,69 @@ const WORKING_LABEL: Record<AssistAction, string> = {
                                     </ap-button>
                                 }
                                 <div class="xe-options">
-                                    @for (o of editOptions; track o.action) {
-                                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" [symbolId]="o.symbol!" symbolPosition="left" [disabled]="empty()" (click)="run(o)">{{ o.label }}</ap-button>
+                                    @for (o of shownEditOptions(); track o.action) {
+                                        <ap-button [config]="{ style: 'ghost', color: 'grey' }" [symbolId]="o.symbol!" symbolPosition="left" [disabled]="empty()" (click)="run(o)">{{ o.label }}</ap-button>
                                     }
-                                    <ap-button [config]="{ style: 'stroked', color: 'grey' }" symbolId="translate" symbolPosition="left" [disabled]="empty()" [apActionDropdownTrigger]="langMenu">Translate in…</ap-button>
+                                    <ap-button [config]="{ style: 'ghost', color: 'grey' }" symbolId="translate" symbolPosition="left" [disabled]="empty()" [apActionDropdownTrigger]="langMenu">Translate in…</ap-button>
                                     <ap-action-dropdown #langMenu [items]="languageItems" (itemClick)="translate($event)"></ap-action-dropdown>
                                     @for (o of toneOptions; track o.action) {
-                                        <ap-button [config]="{ style: 'stroked', color: 'grey' }" [disabled]="empty()" (click)="run(o)"><span class="xe-emoji" aria-hidden="true">{{ o.emoji }}</span>{{ o.label }}</ap-button>
+                                        <ap-button [config]="{ style: 'ghost', color: 'grey' }" [disabled]="empty()" (click)="run(o)"><span class="xe-emoji" aria-hidden="true">{{ o.emoji }}</span>{{ o.label }}</ap-button>
                                     }
                                 </div>
                             }
                             @case ('working') {
-                                <div class="xe-working" role="status">
-                                    <p class="xe-working-label">{{ workingLabel() }}…</p>
-                                    <span class="xe-skel"></span><span class="xe-skel"></span><span class="xe-skel short"></span>
-                                </div>
+                                <p class="xe-text xe-working" role="status">{{ workingLabel() }}…</p>
                             }
                             @case ('result') {
-                                <div class="xe-suggestion">
-                                    <p class="xe-suggestion-text" tabindex="0" aria-label="Suggested text">{{ suggestion() }}</p>
-                                    @if (suggestionAction() === 'translate') {
-                                        <p class="xe-caption">Sample text: this prototype doesn't translate your post.</p>
-                                    }
-                                    <p class="xe-fit" [class.over]="suggestionOver().length">
-                                        <ap-symbol [symbolId]="suggestionOver().length ? 'info' : 'rounded-check'" size="xs"></ap-symbol>
-                                        {{ suggestionOver().length ? 'Still too long for ' + suggestionOver().join(', ') : 'Fits every network' }}
-                                    </p>
-                                    <div class="xe-actions">
-                                        <ap-button [config]="{ style: 'ghost', color: 'grey' }" (click)="discard()">Discard</ap-button>
-                                        <!-- Orange: an AI action. Through the editor's insert path, so Cmd+Z restores the text. -->
-                                        <ap-button [config]="{ style: 'primary', color: 'orange' }" (click)="apply()">Replace text</ap-button>
-                                    </div>
+                                <p class="xe-suggestion-text" tabindex="0" aria-label="Suggested text">{{ suggestion() }}</p>
+                                @if (suggestionAction() === 'translate') {
+                                    <p class="xe-caption">Sample text: this prototype doesn't translate your post.</p>
+                                }
+                                <p class="xe-text xe-fit" [class.over]="suggestionOver().length">
+                                    <ap-symbol [symbolId]="suggestionOver().length ? 'info' : 'rounded-check'" size="xs"></ap-symbol>
+                                    {{ suggestionOver().length ? 'Still too long for ' + suggestionOver().join(', ') : 'Fits every network' }}
+                                </p>
+                                <div class="xe-actions">
+                                    <ap-button [config]="{ style: 'ghost', color: 'grey' }" (click)="discard()">Discard</ap-button>
+                                    <!-- Orange: an AI action. Through the editor's insert path, so Cmd+Z restores the text. -->
+                                    <ap-button [config]="{ style: 'primary', color: 'orange' }" (click)="apply()">Replace text</ap-button>
                                 </div>
                             }
                         }
                     </section>
 
+                    <section class="xe-section" aria-labelledby="xe-length-title">
+                        <h3 class="xe-h" id="xe-length-title">Character count</h3>
+                        <ul class="xe-meters">
+                            @for (c of counters(); track c.symbol) {
+                                <li class="xe-meter" [class.warning]="c.level === 'warning'" [class.error]="c.level === 'error'">
+                                    <span class="xe-meter-name"><ap-symbol [symbolId]="c.symbol" size="xs" [color]="c.color"></ap-symbol>{{ c.label }}</span>
+                                    <span class="xe-meter-value ap-textarea-counter" [class.warning]="c.level === 'warning'" [class.error]="c.level === 'error'">{{ c.used }} / {{ c.limit }}@if (c.level === 'error') {<span class="xe-over">, {{ overBy(c.remaining) }} over</span>}</span>
+                                    <span class="xe-track" aria-hidden="true"><span class="xe-fill" [style.width.%]="c.pct"></span></span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+
                     <section class="xe-section" aria-labelledby="xe-tags-title">
                         <h3 class="xe-h" id="xe-tags-title">Hashtags</h3>
-                        <!-- One wrap per saved list: its name, every tag as its own insert (ticked when already in the text), then "All". -->
                         @for (l of lists; track l.name) {
-                            <div class="xe-tags" role="group" [attr.aria-label]="l.name + ' hashtags'">
-                                <span class="xe-taglist-name">{{ l.name }}</span>
-                                @for (t of l.tags; track t) {
-                                    @if (used().has(t.toLowerCase())) {
-                                        <ap-tag color="green" [mini]="true" [apTooltip]="'Already in your text'" apTooltipPosition="top" [apTooltipShowDelay]="400"><ap-symbol symbolId="check" size="xs"></ap-symbol>{{ t }}</ap-tag>
-                                    } @else {
-                                        <button type="button" class="xe-tag-btn" [attr.aria-label]="'Add ' + t" (click)="insertWord(t)">
-                                            <ap-tag color="grey" [mini]="true"><ap-symbol symbolId="plus" size="xs"></ap-symbol>{{ t }}</ap-tag>
-                                        </button>
+                            <div class="xe-group" role="group" [attr.aria-label]="l.name + ' hashtags'">
+                                <div class="xe-group-head">
+                                    <span class="xe-group-name">{{ l.name }}</span>
+                                    @if (missing(l.tags).length > 1) {
+                                        <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="insertWord(missing(l.tags).join(' '))">Add all</ap-button>
                                     }
-                                }
-                                @if (missing(l.tags).length > 1) {
-                                    <button type="button" class="xe-tag-btn" [attr.aria-label]="'Add all ' + l.name + ' hashtags'" (click)="insertWord(missing(l.tags).join(' '))">
-                                        <ap-tag color="blue" [mini]="true"><ap-symbol symbolId="plus" size="xs"></ap-symbol>All</ap-tag>
-                                    </button>
-                                }
+                                </div>
+                                <div class="xe-tags">
+                                    @for (t of l.tags; track t) {
+                                        @if (used().has(t.toLowerCase())) {
+                                            <ap-tag color="menthol" [apTooltip]="'Already in your text'" apTooltipPosition="top" [apTooltipShowDelay]="400"><ap-symbol symbolId="check" size="xs"></ap-symbol>{{ t }}</ap-tag>
+                                        } @else {
+                                            <ap-tag color="menthol" [add]="true" (added)="insertWord(t)">{{ t }}</ap-tag>
+                                        }
+                                    }
+                                </div>
                             </div>
                         }
                     </section>
@@ -146,10 +160,8 @@ const WORKING_LABEL: Record<AssistAction, string> = {
                         <h3 class="xe-h" id="xe-fields-title">Custom fields</h3>
                         <div class="xe-tags">
                             @for (f of fields; track f.key) {
-                                <button type="button" class="xe-tag-btn" [attr.aria-label]="'Insert ' + token(f.key) + ', ' + fieldValue(f)" (click)="insertWord(token(f.key))"
-                                    [apTooltip]="fieldValue(f)" apTooltipPosition="top" [apTooltipShowDelay]="300">
-                                    <ap-tag color="grey" [mini]="true"><ap-symbol symbolId="plus" size="xs"></ap-symbol>{{ token(f.key) }}</ap-tag>
-                                </button>
+                                <ap-tag color="grey" [add]="true" (added)="insertWord(token(f.key))"
+                                    [apTooltip]="fieldValue(f)" apTooltipPosition="top" [apTooltipShowDelay]="300">{{ token(f.key) }}</ap-tag>
                             }
                         </div>
                     </section>
@@ -177,61 +189,63 @@ const WORKING_LABEL: Record<AssistAction, string> = {
             width: min(1240px, calc(95vw - 48px)); height: clamp(420px, calc(90vh - 170px), 820px);
             display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--ref-spacing-md);
         }
-        .xe-editor { min-height: 0; }
-        /* White, not grey-05: the mermaid / stroked buttons are drawn for white. */
-        .xe-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ref-spacing-sm); padding-right: var(--ref-spacing-xxxs); }
-        .xe-section {
-            display: flex; flex-direction: column; gap: var(--ref-spacing-xs);
-            padding-top: var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20);
+        .xe-main { min-height: 0; display: flex; flex-direction: column; }
+        .xe-editor { flex: 1; min-height: 0; }
+        /* Customized post: the column scrolls; the editor keeps most of the first screen, media and options follow. */
+        .xe-main.custom { overflow-y: auto; padding-right: var(--ref-spacing-xxs); }
+        .xe-main.custom .xe-editor { flex: 0 0 clamp(320px, 70%, 560px); }
+        .xe-block { display: block; border-top: 1px solid var(--ref-color-grey-20); }
+        .xe-editor + .xe-block { margin-top: var(--ref-spacing-md); }
+        /* White, not grey-05: the DS buttons are drawn for white. No frames, no rules: space and headings group. */
+        .xe-side {
+            min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ref-spacing-lg);
+            padding: var(--ref-spacing-xxs) var(--ref-spacing-xxs) var(--ref-spacing-xxs) 0;
         }
+        .xe-section { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .xe-head-row { display: flex; align-items: center; justify-content: space-between; }
         .xe-h {
-            margin: 0; color: var(--sys-text-color-default);
+            margin: 0; display: flex; align-items: center; gap: var(--ref-spacing-xxs); color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height);
         }
+        .xe-text { margin: 0; color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); }
         .xe-caption { margin: 0; color: var(--sys-text-color-light); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); }
         .xe-hug { align-self: flex-start; }
 
-        /* Writing Assistant: the one framed block; the mermaid sparkles mark it as AI (borders stay grey-20). */
-        .xe-assist {
-            display: flex; flex-direction: column; gap: var(--ref-spacing-xs);
-            padding: var(--ref-spacing-sm); border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
-        }
-        .xe-assist-head { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
-        .xe-info { margin-left: auto; cursor: help; border-radius: 50%; &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); } }
-        .xe-options { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
-        .xe-emoji { margin-right: var(--ref-spacing-xxxs); }
-        .xe-working { display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
-        .xe-working-label { margin: 0; color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); }
-        .xe-skel {
-            display: block; height: 10px; border-radius: var(--ref-border-radius-sm); background: var(--ref-color-grey-10);
-            animation: xe-pulse 1.1s ease-in-out infinite alternate;
-            &.short { width: 60%; }
-        }
-        @keyframes xe-pulse { from { opacity: 1; } to { opacity: 0.4; } }
-        @media (prefers-reduced-motion: reduce) { .xe-skel { animation: none; } }
-        .xe-suggestion { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        /* Writing Assistant: ghost buttons wrap like prod's option row, without a box around each. */
+        .xe-options { display: flex; flex-wrap: wrap; gap: 0 var(--ref-spacing-xxxs); margin-left: calc(-1 * var(--ref-spacing-xs)); }
+        .xe-emoji { margin-right: var(--ref-spacing-xxs); }
+        .xe-working { color: var(--sys-text-color-light); }
         .xe-suggestion-text {
             margin: 0; max-height: 200px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere;
-            padding: var(--ref-spacing-xs); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md);
+            padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border-radius: var(--ref-border-radius-md); background: var(--ref-color-grey-05);
             color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); }
         }
-        .xe-fit {
-            margin: 0; display: flex; align-items: center; gap: var(--ref-spacing-xxs);
-            color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
-            &.over { color: var(--sys-text-color-error); }
-        }
-        .xe-actions { display: flex; justify-content: flex-end; gap: var(--ref-spacing-xs); }
+        .xe-fit { display: flex; align-items: center; gap: var(--ref-spacing-xxs); &.over { color: var(--sys-text-color-error); } }
+        .xe-actions { display: flex; justify-content: flex-end; gap: var(--ref-spacing-sm); }
 
-        /* Hashtags: one block per saved list; every tag is its own insert, tags already in the text are ticked. */
-        .xe-taglist-name { margin-right: var(--ref-spacing-xxxs); color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); }
-        .xe-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ref-spacing-xxxs); }
-        .xe-tag-btn {
-            display: inline-flex; padding: 0; border: none; background: none; cursor: pointer; border-radius: var(--comp-tag-border-radius);
-            &:hover ::ng-deep ap-tag > div { border-color: var(--ref-color-electric-blue-100); }
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-60); outline-offset: 1px; }
+        /* Character count: name and figures in text; the bar (no DS equivalent) shows the share of the limit used. */
+        .xe-meters { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .xe-meter {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--ref-spacing-xxxs);
+            font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
         }
+        .xe-meter-name { display: flex; align-items: center; gap: var(--ref-spacing-xxs); color: var(--sys-text-color-default); }
+        /* Warning / error colours come from the DS .ap-textarea-counter modifiers, as in the editor footer. */
+        .xe-meter-value { font-variant-numeric: tabular-nums; font-size: var(--sys-text-style-body-size); &:not(.warning):not(.error) { color: var(--sys-text-color-light); } }
+        .xe-over { font-weight: var(--sys-text-style-body-bold-weight); }
+        .xe-track { grid-column: 1 / -1; height: var(--ref-spacing-xxxs); border-radius: var(--ref-border-radius-sm); background: var(--ref-color-grey-10); overflow: hidden; }
+        .xe-fill { display: block; height: 100%; border-radius: var(--ref-border-radius-sm); background: var(--ref-color-grey-60); transition: width 0.2s ease-out; }
+        .xe-meter.warning .xe-fill { background: var(--ref-color-orange-60); }
+        .xe-meter.error .xe-fill { background: var(--ref-color-red-100); }
+        @media (prefers-reduced-motion: reduce) { .xe-fill { transition: none; } }
 
+        /* Hashtags (menthol, the DS colour for hashtags) and custom fields (grey): DS tags at their regular size;
+           "+" is the tag's own add button, a tag already in the text shows a check instead. */
+        .xe-group { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        .xe-group-head { display: flex; align-items: center; justify-content: space-between; }
+        .xe-group-name { color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); }
+        .xe-tags { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
         .xe-footer { display: flex; justify-content: flex-end; gap: var(--ref-spacing-sm); }
     `],
 })
@@ -246,8 +260,14 @@ export class ExpandedEditorModalComponent {
     readonly toneOptions = TONE_OPTIONS;
     readonly languageItems: ActionDropdownItem[] = LANGUAGES.map(l => ({ name: l, i18n: { label: l } }));
 
+    counters = computed(() => this.editor()?.counters() ?? []);
+    /** Over a limit, "Shorten to fit …" leads and the plain Shorten would repeat it. */
+    shownEditOptions = computed(() => (this.overNames().length ? EDIT_OPTIONS.filter(o => o.action !== 'shorten') : EDIT_OPTIONS));
     /** Networks the text is too long for: the Writing Assistant offers to shorten for them. */
-    overNames = computed(() => (this.editor()?.counters() ?? []).filter(c => c.level === 'error').map(c => c.label));
+    overNames = computed(() => this.counters().filter(c => c.level === 'error').map(c => c.label));
+    overBy(remaining: string): string {
+        return remaining.replace('-', '');
+    }
 
     // ── Hashtags ──
     readonly lists = HASHTAG_LISTS.map(l => ({ name: l.name, tags: l.text.split(/\s+/) }));
