@@ -10,7 +10,7 @@ import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/
 import { afterNextRender, ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
-import { NETWORK_RULES } from '../network-rules';
+import { Network, NETWORK_RULES } from '../network-rules';
 import { FlagService } from '../../dev-flags/flags';
 import { MEDIA_AUTO_CROP } from '../../dev-flags/flags-media';
 import { ComposeStateService, MediaItem } from '../compose-state';
@@ -155,11 +155,13 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                 <div class="status-line">
                     <span class="status">{{ status() }}</span>
                 </div>
-                @if (autoCrop(); as a) {
-                    <!-- Flag media-auto-crop-customize: an offer, not an issue (issues stay in the preview checks). -->
+                @if (autoCrop().length) {
+                    <!-- Flag media-auto-crop-customize: an offer, not an issue (issues stay in the preview checks). One link per network. -->
                     <div class="status-line">
-                        <span class="status">Not sized for {{ a.networks }}</span>
-                        <button type="button" class="ap-link standalone" (click)="state.autoCropCustomize(a.ids)">Customize with the right crop</button>
+                        <span class="status">Customize with the right crop for</span>
+                        @for (g of autoCrop(); track g.label) {
+                            <button type="button" class="ap-link standalone" [attr.aria-label]="'Customize ' + g.label + ' posts with the right crop'" (click)="state.autoCropCustomize(g.ids)">{{ g.label }}</button>
+                        }
                     </div>
                 }
                 <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
@@ -363,13 +365,15 @@ export class MediaSectionComponent {
     });
 
     private flags = inject(FlagService);
-    /** Base post only: the profiles whose network wants another crop, and their networks in words. */
+    /** Base post only: the profiles whose network wants another crop, grouped by network (one link each). */
     autoCrop = computed(() => {
-        if (this.target() !== null || this.uploading() || !this.flags.isOn(MEDIA_AUTO_CROP)) return null;
-        const ids = this.state.unoptimizedProfiles().map(p => p.id);
-        if (!ids.length) return null;
-        const networks = [...new Set(ids.map(id => this.state.profileNetwork(id)))].map(n => NETWORK_RULES[n].label).join(', ');
-        return { ids, networks };
+        if (this.target() !== null || this.uploading() || !this.flags.isOn(MEDIA_AUTO_CROP)) return [];
+        const byNetwork = new Map<Network, string[]>();
+        for (const p of this.state.unoptimizedProfiles()) {
+            const n = this.state.profileNetwork(p.id);
+            byNetwork.set(n, [...(byNetwork.get(n) ?? []), p.id]);
+        }
+        return [...byNetwork].map(([n, ids]) => ({ label: NETWORK_RULES[n].label, ids }));
     });
 
     thumbLabel(item: MediaItem, index: number): string {
