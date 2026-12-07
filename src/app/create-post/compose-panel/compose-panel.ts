@@ -8,11 +8,16 @@ import { NetworkOptionsCardComponent } from './network-options-card';
 import { PostEditorComponent } from './post-editor';
 import { SplitOptionComponent } from './split-option';
 import { LabelsSelectComponent } from '../labels/labels-select';
+import { FlagService } from '../../dev-flags/flags';
+import { CUSTOMIZATION_VISIBLE } from '../destination/destination.service';
+import { CustomizationReminderComponent } from '../destination/customization-reminder';
+import { EditNoticeComponent } from '../destination/edit-notice';
+import { labelsInHeader } from '../labels/labels-header';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-compose-panel',
-    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent],
+    imports: [TabsComponent, TabComponent, ToggleComponent, CustomizationCardComponent, MediaSectionComponent, NetworkOptionsCardComponent, PostEditorComponent, LabelsSelectComponent, SplitOptionComponent, CustomizationReminderComponent, EditNoticeComponent],
     template: `
         <main class="compose-panel">
             <!-- The one structural divergence from prod: customizations get their own tab. -->
@@ -31,12 +36,16 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             <div class="title-row">
                 <h3 class="compose-title">{{ activeTab() === 'base' ? 'Your Post' : 'Customized posts' }}</h3>
                 <div class="title-actions">
-                    <app-labels-select></app-labels-select>
+                    <!-- With the labels-in-header flag on, labels live in the modal header instead. -->
+                    @if (!labelsInHeader()) { <app-labels-select></app-labels-select> }
                     <app-split-option></app-split-option>
                 </div>
             </div>
             @if (subtitle(); as sub) {
                 <p class="compose-subtitle">{{ sub }}</p>
+            }
+            @if (reminderOn() && activeTab() === 'base') {
+                <app-customization-reminder class="reminder"></app-customization-reminder>
             }
             <!-- Both tabs stay mounted (hidden), so collapsed cards stay collapsed across a tab switch. -->
             <div [hidden]="activeTab() !== 'base'">
@@ -45,6 +54,9 @@ import { LabelsSelectComponent } from '../labels/labels-select';
                     [networks]="state.selectedNetworks()"
                     (textChange)="state.baseText.set($event)">
                 </app-post-editor>
+                @if (reminderOn()) {
+                    <app-edit-notice></app-edit-notice>
+                }
 
                 <app-media-section class="block"></app-media-section>
 
@@ -91,6 +103,7 @@ import { LabelsSelectComponent } from '../labels/labels-select';
             margin: 0; font-size: var(--sys-text-style-h2-size); font-weight: var(--sys-text-style-h2-weight);
             line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default);
         }
+        .reminder { margin-top: var(--ref-spacing-sm); }
         .compose-subtitle { margin: var(--ref-spacing-xxxs) auto 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
         /* Prod rhythm: 16 under the title, 24 before Media, 16 between cards. */
         app-post-editor { display: block; margin-top: var(--ref-spacing-sm); }
@@ -103,11 +116,19 @@ export class ComposePanelComponent {
     state = inject(ComposeStateService);
     private el = inject(ElementRef);
 
+    private labelsFlag = labelsInHeader();
+    labelsInHeader = computed(() => this.labelsFlag());
+
     activeTab = signal<'base' | 'customized'>('base');
     flashingId = signal<string | null>(null);
 
+    private flags = inject(FlagService);
+    /** customization-visible: the reminder replaces prod's fixed subtitle on the base post. */
+    reminderOn = computed(() => this.flags.isOn(CUSTOMIZATION_VISIBLE));
+
     subtitle = computed(() => {
         const n = this.state.activeCustomizations().length;
+        if (this.activeTab() === 'base' && this.reminderOn()) return null;
         if (this.activeTab() === 'base') return n > 0 ? 'Changes made below will only be applied to non customized posts' : null;
         return n === 0 ? 'Click Customize on a preview to write a different post for that profile.' : 'Each post below replaces the base post for its profile.';
     });
