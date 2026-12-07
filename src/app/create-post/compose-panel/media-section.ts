@@ -61,9 +61,11 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                 <div class="flat-head">
                     <ap-symbol symbolId="multiple-images" size="sm" color="basic-grey"></ap-symbol>
                     <h4 class="flat-title">Media</h4>
+                    <!-- Inherited media is read-only: thumbnails and caption sit on the head row (one compact line). -->
+                    @if (inherited()) { <ng-container *ngTemplateOutlet="body"></ng-container> }
                     <span class="push"><ng-container *ngTemplateOutlet="headActions"></ng-container></span>
                 </div>
-                <ng-container *ngTemplateOutlet="body"></ng-container>
+                @if (!inherited()) { <ng-container *ngTemplateOutlet="body"></ng-container> }
             </section>
         }
 
@@ -205,9 +207,9 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         }
         .dz-title { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); line-height: var(--sys-text-style-body-bold-line-height); color: var(--sys-text-color-default); }
 
-        .inherited { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; }
-        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxs); }
-        .mini-thumb { width: 48px; height: 48px; border-radius: var(--sys-border-radius-md); overflow: hidden; flex-shrink: 0; }
+        .inherited { display: flex; align-items: center; gap: var(--ref-spacing-xs); min-width: 0; margin-left: var(--ref-spacing-xs); }
+        .mini-thumbs { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); }
+        .mini-thumb { width: 32px; height: 32px; border-radius: var(--sys-border-radius-sm); overflow: hidden; flex-shrink: 0; }
         .mini-thumb app-media-view { width: 100%; height: 100%; }
 
         /* 96px thumbnails 8px apart, wrapping: never a horizontal scroll that hides media. */
