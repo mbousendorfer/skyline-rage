@@ -8,7 +8,7 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
 
 /**
  * Recommendations tab (proto addition): per selected network, best practices checked against the post as it will
- * publish (every profile's customized text, media and options), each network collapsible, under one entry point to Archie.
+ * publish (every profile's customized text, media and options), each network collapsible, under a promo for Archie (a separate AI-first product).
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,8 +16,12 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
     imports: [ButtonComponent, SymbolComponent],
     template: `
         <section class="archie" aria-labelledby="tips-archie">
-            <p class="archie-text" id="tips-archie"><strong>Let Archie apply these for you.</strong> A version of this post for each network, in your brand's voice.</p>
-            <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left" (click)="tryArchie()">Try Archie</ap-button>
+            <span class="archie-mark"><ap-symbol symbolId="feature-archie" size="md" color="purple"></ap-symbol></span>
+            <div class="archie-copy">
+                <h3 class="archie-title" id="tips-archie">Create posts with Archie</h3>
+                <p class="archie-text">Chat with our AI content assistant and get posts made for each platform, in your brand's voice.</p>
+            </div>
+            <ap-button [config]="{ style: 'primary', color: 'orange' }" symbolId="sparkles" symbolPosition="left" (click)="tryArchie()">Try Archie</ap-button>
         </section>
         @if (sections().length) {
             <div class="list">
@@ -68,17 +72,26 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
         }
     `,
     styles: [`
-        :host { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        :host { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); container-type: inline-size; }
         :host > * { flex-shrink: 0; }
+        /* Product promo, not a tip: Archie's own flat tint (mermaid = AI only, never a gradient background), mark and orange AI CTA. */
         .archie {
-            display: flex; align-items: center; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-xs);
-            background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg);
-            ap-button { flex-shrink: 0; }
+            display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--ref-spacing-sm); row-gap: var(--ref-spacing-xs);
+            padding: var(--ref-spacing-sm) var(--ref-spacing-md); border-radius: var(--sys-border-radius-lg);
+            background: var(--ref-color-mermaid-10);
         }
-        .archie-text {
-            flex: 1; min-width: 0; margin: 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-default);
-            strong { font-weight: var(--sys-text-style-caption-bold-weight); }
+        /* Narrow panel: the CTA drops under the copy, aligned with it rather than with the mark. */
+        @container (width < 520px) {
+            .archie { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+            .archie ap-button { grid-column: 2; justify-self: start; }
         }
+        .archie-mark {
+            flex-shrink: 0; display: grid; place-items: center; width: 48px; height: 48px;
+            border-radius: var(--sys-border-radius-lg); background: var(--ref-color-white);
+        }
+        .archie-copy { min-width: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
+        .archie-title { margin: 0; font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
+        .archie-text { margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); color: var(--sys-text-color-default); }
         .list { background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg); overflow: hidden; }
         .network + .network { border-top: 1px solid var(--ref-color-grey-20); }
         .net-header {
@@ -103,7 +116,7 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
         .net-heading { margin: 0; }
         /* Aligned with the tip text, past the 16px icon slot. */
         .net-footer {
-            display: flex; flex-wrap: wrap; align-items: center; gap: var(--ref-spacing-sm);
+            display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--ref-spacing-sm); row-gap: var(--ref-spacing-xs);
             padding: 0 var(--ref-spacing-xs) var(--ref-spacing-xs) calc(var(--ref-spacing-xs) + 16px + var(--ref-spacing-xxs));
             &:empty { display: none; }
             .ap-link { font-size: var(--sys-text-style-caption-size); }
