@@ -16,7 +16,7 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
     imports: [ButtonComponent, SymbolComponent],
     template: `
         <section class="archie" aria-labelledby="tips-archie">
-            <span class="archie-mark"><ap-symbol symbolId="feature-archie" size="md" color="white"></ap-symbol></span>
+            <span class="archie-mark"><ap-symbol symbolId="feature-archie" size="md" color="purple"></ap-symbol></span>
             <div class="archie-copy">
                 <h3 class="archie-title" id="tips-archie">Let Archie apply these for you</h3>
                 <p class="archie-text">A version of this post for each network, in your brand's voice.</p>
@@ -74,14 +74,11 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
     styles: [`
         :host { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); container-type: inline-size; }
         :host > * { flex-shrink: 0; }
-        /* Product promo, not a tip: Archie's own tinted surface (mermaid = AI only), mark and orange AI CTA. */
+        /* Product promo, not a tip: Archie's own flat tint (mermaid = AI only, never a gradient background), mark and orange AI CTA. */
         .archie {
             display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--ref-spacing-sm); row-gap: var(--ref-spacing-xs);
             padding: var(--ref-spacing-sm) var(--ref-spacing-md); border-radius: var(--sys-border-radius-lg);
-            background:
-                radial-gradient(60% 140% at 100% 0%, var(--ref-color-mermaid-gradient-to40), transparent),
-                radial-gradient(50% 120% at 0% 100%, var(--ref-color-mermaid-gradient-from40), transparent),
-                var(--ref-color-mermaid-10);
+            background: var(--ref-color-mermaid-10);
         }
         /* Narrow panel: the CTA drops under the copy, aligned with it rather than with the mark. */
         @container (width < 520px) {
@@ -90,7 +87,7 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
         }
         .archie-mark {
             flex-shrink: 0; display: grid; place-items: center; width: 48px; height: 48px;
-            border-radius: var(--sys-border-radius-lg); background: var(--ref-color-mermaid-gradient-background);
+            border-radius: var(--sys-border-radius-lg); background: var(--ref-color-white);
         }
         .archie-copy { min-width: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
         .archie-title { margin: 0; font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height); color: var(--sys-text-color-default); }
