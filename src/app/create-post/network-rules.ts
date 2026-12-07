@@ -53,8 +53,9 @@ export interface TipPost {
     /** Location that will publish. */
     place?: boolean;
     pulseLink?: boolean;
+    /** PulseLink can be switched on (not on a story or with a mobile notification). */
+    pulseLinkAvailable?: boolean;
     poll?: boolean;
-    thread?: boolean;
 }
 
 export interface Tip {
@@ -92,13 +93,13 @@ const ALT = { key: 'ALT', title: 'Describe every image', detail: 'Alt text makes
  */
 const RULES: Record<Network, Rule[]> = {
     facebook: [
-        { key: 'FB_SHORT', title: 'Keep it short', detail: 'Posts under 80 characters get the most engagement', pass: p => hasText(p) && p.text.trim().length <= 80 },
+        { key: 'FB_SHORT', title: 'Keep it short', detail: 'Posts under 50 characters get the most engagement', applies: p => !isStory(p), pass: p => hasText(p) && p.text.trim().length <= 50 },
         { key: 'FB_MEDIA', title: 'Add an image or a video', detail: 'Visual posts stand out in the feed', pass: hasMedia },
-        { key: 'FB_QUESTION', title: 'Ask a question', detail: 'Questions get more comments than link posts', pass: asksQuestion },
-        { key: 'FB_HASHTAGS', title: 'Use 2 hashtags at most', detail: 'Hashtags matter less on Facebook', pass: between(0, 2) },
+        { key: 'FB_QUESTION', title: 'Ask a question', detail: 'Questions get more comments than link posts', applies: p => !isStory(p), pass: asksQuestion },
+        { key: 'FB_HASHTAGS', title: 'Use 2 hashtags at most', detail: 'Hashtags matter less on Facebook', applies: p => !isStory(p), pass: between(0, 2) },
         { key: 'FB_VERTICAL', title: 'Go vertical for video', detail: 'Use 9:16: most people watch on a phone', applies: hasVideo, pass: allVertical },
         { ...ALT, key: 'FB_ALT' },
-        { key: 'FB_LINKS', title: 'Posts built around a link reach fewer people', detail: '', applies: hasLink },
+        { key: 'FB_LINKS', title: 'Posts built around a link reach fewer people', detail: '', applies: p => hasLink(p) && !isStory(p) },
         { key: 'FB_ORIGINAL', title: 'Original content gets the widest reach', detail: '' },
     ],
     instagram: [
@@ -108,9 +109,9 @@ const RULES: Record<Network, Rule[]> = {
         { key: 'IG_REEL_LENGTH', title: 'Keep Reels under 60 seconds', detail: 'Short Reels get watched to the end', applies: p => videos(p).some(m => !!m.durationSec), pass: p => videos(p).every(m => (m.durationSec ?? 0) <= 60) },
         { key: 'IG_LOCATION', title: 'Add a location', detail: 'Posts with a place show up in local searches', applies: p => !hasVideo(p) && !isStory(p), pass: p => !!p.place },
         { ...ALT, key: 'IG_ALT' },
-        { key: 'IG_LINKS', title: 'Use PulseLink for this link', detail: "Links in captions aren't clickable", applies: hasLink, pass: p => !!p.pulseLink },
-        { key: 'IG_CTA', title: 'End with a call to action', detail: '' },
-        { key: 'IG_KEYWORDS', title: 'Use words people search for', detail: '' },
+        { key: 'IG_LINKS', title: 'Use PulseLink for this link', detail: "Links in captions aren't clickable", applies: p => hasLink(p) && !!p.pulseLinkAvailable, pass: p => !!p.pulseLink },
+        { key: 'IG_CTA', title: 'End with a call to action', detail: '', applies: p => !isStory(p) },
+        { key: 'IG_KEYWORDS', title: 'Use words people search for', detail: '', applies: p => !isStory(p) },
     ],
     linkedin: [
         { key: 'LI_HOOK', title: `Hook in the first ${TRUNCATE_AT.linkedin} characters`, detail: 'Only the opening shows before "see more"', pass: p => hasText(p) && firstLine(p).length <= TRUNCATE_AT.linkedin },
@@ -125,7 +126,6 @@ const RULES: Record<Network, Rule[]> = {
     twitter: [
         { key: 'X_HASHTAGS', title: 'Use 2 hashtags at most', detail: 'More hashtags lower engagement', pass: between(0, 2) },
         { key: 'X_MEDIA', title: 'Add an image or a video', detail: 'Native media gets more reposts', pass: hasMedia },
-        { key: 'X_THREAD', title: 'Make it a thread', detail: 'Split long ideas into short Posts', applies: p => p.text.length > 200, pass: p => !!p.thread },
         { key: 'X_VERTICAL', title: 'Prefer vertical video', detail: 'Use 9:16 for the mobile timeline', applies: hasVideo, pass: allVertical },
         { ...ALT, key: 'X_ALT' },
         { key: 'X_LINKS', title: 'Posts with links get less reach', detail: '', applies: hasLink },

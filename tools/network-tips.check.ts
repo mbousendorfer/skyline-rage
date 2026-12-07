@@ -44,7 +44,7 @@ assert.equal(status(story, 'IG_HOOK'), undefined);
 assert.equal(status(story, 'IG_HASHTAGS'), undefined);
 assert.equal(status(networkTips('instagram', [post('Hi', [vid(1080, 1920)])]), 'IG_LOCATION'), undefined);
 assert.equal(status(networkTips('instagram', [post('Hi', [img('a')], { place: true })]), 'IG_LOCATION'), 'done');
-assert.equal(status(networkTips('instagram', [post('www.agorapulse.com', [], { pulseLink: true })]), 'IG_LINKS'), 'done');
+assert.equal(status(networkTips('instagram', [post('www.agorapulse.com', [], { pulseLink: true, pulseLinkAvailable: true })]), 'IG_LINKS'), 'done');
 
 // LinkedIn: no media or question tip on a poll; 3 to 5 hashtags; mentions from the raw text.
 const poll = networkTips('linkedin', [post('Vote', [], { poll: true })]);
@@ -54,9 +54,10 @@ assert.equal(status(networkTips('linkedin', [post('#a #b #c')]), 'LI_HASHTAGS'),
 assert.equal(status(networkTips('linkedin', [post('Hi', [], { mentions: true })]), 'LI_MENTION'), 'done');
 assert.equal(status(networkTips('linkedin', [post('See https://x.co', [], { firstComment: 'link' })]), 'LI_LINKS'), undefined);
 
-// X: a thread clears the long-post tip.
-assert.equal(status(networkTips('twitter', [post('a'.repeat(250))]), 'X_THREAD'), 'todo');
-assert.equal(status(networkTips('twitter', [post('a'.repeat(250), [], { thread: true })]), 'X_THREAD'), 'done');
+// PulseLink tip only where PulseLink can be switched on; story hides caption and standing tips.
+assert.equal(status(networkTips('instagram', [post('www.agorapulse.com')]), 'IG_LINKS'), undefined);
+assert.equal(status(story, 'IG_CTA'), undefined);
+assert.equal(status(networkTips('facebook', [post('Hi', [img('a')], { postType: 'story' })]), 'FB_SHORT'), undefined);
 
 // Every post a tip applies to must pass; posts it doesn't apply to don't count.
 const two = networkTips('linkedin', [post('Hello #a', [img('x')]), post('Hello #a #b #c', [img('x')])]);

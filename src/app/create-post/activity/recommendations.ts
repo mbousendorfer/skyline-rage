@@ -23,15 +23,16 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
             <div class="list">
                 @for (s of sections(); track s.network) {
                     <section class="network" [attr.aria-labelledby]="'tips-' + s.network">
-                        <button type="button" class="net-header" [id]="'tips-' + s.network" [attr.aria-expanded]="!collapsed().has(s.network)" (click)="toggle(s.network)">
+                        <h3 class="net-heading"><button type="button" class="net-header" [id]="'tips-' + s.network" [attr.aria-expanded]="!collapsed().has(s.network)" (click)="toggle(s.network)">
                             <ap-symbol [symbolId]="rules[s.network].symbol" size="sm" [color]="rules[s.network].color"></ap-symbol>
                             <span class="net-name">{{ rules[s.network].label }}</span>
                             <span class="score">{{ s.done }} of {{ s.checked }} done</span>
                             <ap-symbol [symbolId]="collapsed().has(s.network) ? 'chevron-down' : 'chevron-up'" size="sm" color="basic-grey"></ap-symbol>
-                        </button>
+                        </button></h3>
                         @if (!collapsed().has(s.network)) {
                             <ul class="tips">
                                 @for (t of s.tips; track t.key) {
+                                    @if (t.status !== 'done' || showDone().has(s.network)) {
                                     <li class="tip" [class.todo-row]="t.status === 'todo'">
                                         @switch (t.status) {
                                             @case ('done') { <ap-symbol symbolId="rounded-check" size="sm" color="green" role="img" aria-label="Done"></ap-symbol> }
@@ -43,13 +44,21 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
                                             @if (t.status === 'todo' && t.detail) { <span class="tip-detail">{{ t.detail }}</span> }
                                         </span>
                                     </li>
+                                    }
                                 }
                             </ul>
-                            @if (guides[s.network]; as g) {
-                                <a class="ap-link standalone guide" [href]="g.url" target="_blank" rel="noopener">
-                                    {{ g.label }}<ap-symbol symbolId="external-link" size="xs"></ap-symbol>
-                                </a>
-                            }
+                            <div class="net-footer">
+                                @if (s.done) {
+                                    <button type="button" class="ap-link standalone" (click)="toggleDone(s.network)">
+                                        {{ showDone().has(s.network) ? 'Hide done' : 'Show ' + s.done + ' done' }}
+                                    </button>
+                                }
+                                @if (guides[s.network]; as g) {
+                                    <a class="ap-link standalone guide" [href]="g.url" target="_blank" rel="noopener">
+                                        {{ g.label }}<ap-symbol symbolId="external-link" size="xs"></ap-symbol>
+                                    </a>
+                                }
+                            </div>
                         }
                     </section>
                 }
@@ -91,7 +100,15 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
         .tip-title { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-default); }
         .todo-row .tip-title { font-weight: var(--sys-text-style-caption-bold-weight); }
         .tip-detail { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
-        .guide { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); margin: 0 var(--ref-spacing-xs) var(--ref-spacing-xs) calc(var(--ref-spacing-xs) + 16px + var(--ref-spacing-xxs)); font-size: var(--sys-text-style-caption-size); }
+        .net-heading { margin: 0; }
+        /* Aligned with the tip text, past the 16px icon slot. */
+        .net-footer {
+            display: flex; flex-wrap: wrap; align-items: center; gap: var(--ref-spacing-sm);
+            padding: 0 var(--ref-spacing-xs) var(--ref-spacing-xs) calc(var(--ref-spacing-xs) + 16px + var(--ref-spacing-xxs));
+            &:empty { display: none; }
+            .ap-link { font-size: var(--sys-text-style-caption-size); }
+        }
+        .guide { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxxs); }
         .empty { margin: 0; font-size: var(--sys-text-style-body-size); line-height: var(--ref-spacing-md); color: var(--sys-text-color-default); }
     `],
 })
@@ -102,6 +119,8 @@ export class RecommendationsComponent {
 
     guides = OFFICIAL_GUIDES;
     collapsed = signal(new Set<Network>());
+    /** Done tips stay summed up in the header count until asked for. */
+    showDone = signal(new Set<Network>());
 
     sections = computed(() => {
         const profiles = this.state.selectedProfiles();
@@ -111,9 +130,8 @@ export class RecommendationsComponent {
         });
     });
 
-    toggle(network: Network): void {
-        this.collapsed.update(set => { const next = new Set(set); next.has(network) ? next.delete(network) : next.add(network); return next; });
-    }
+    toggle(network: Network): void { this.collapsed.update(set => flip(set, network)); }
+    toggleDone(network: Network): void { this.showDone.update(set => flip(set, network)); }
 
     /** The post as it will publish: options in effect after prod's exclusions. */
     private tipPost(network: Network, id: string): TipPost {
@@ -123,14 +141,17 @@ export class RecommendationsComponent {
         switch (network) {
             case 'instagram': {
                 const o = s.optionsFor('instagram', id), e = s.instagramEffective(id);
-                return { ...post, firstComment: e.firstComment ? s.resolveText(o.firstCommentText, id) : '', place: !!s.placeFor('instagram', id), pulseLink: e.pulseLink };
+                return {
+                    ...post, firstComment: e.firstComment ? s.resolveText(o.firstCommentText, id) : '', place: !!s.placeFor('instagram', id),
+                    pulseLink: e.pulseLink, pulseLinkAvailable: !e.mobileNotif && e.type !== 'story',
+                };
             }
             case 'facebook': return { ...post, place: !!s.placeFor('facebook', id) };
             case 'linkedin': {
                 const o = s.optionsFor('linkedin', id);
                 return { ...post, firstComment: o.firstComment ? o.firstCommentText : '', poll: o.poll };
             }
-            case 'twitter': return { ...post, thread: s.optionsFor('twitter', id).thread };
+            case 'twitter': return post;
         }
     }
 
@@ -138,4 +159,10 @@ export class RecommendationsComponent {
     tryArchie(): void {
         this.snackbars.info('Archie is coming soon to the composer', { timeout: 4000 });
     }
+}
+
+function flip<T>(set: Set<T>, value: T): Set<T> {
+    const next = new Set(set);
+    if (next.has(value)) next.delete(value); else next.add(value);
+    return next;
 }

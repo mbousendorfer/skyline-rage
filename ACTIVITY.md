@@ -30,8 +30,10 @@ client) et `&view=comments|history` (onglet ouvert, conservé au rechargement).
   désactive aussi leurs icônes avant le premier enregistrement. `?post=new&view=comments` retombe sur Preview.
 - **Onglet Recommendations (ajout proto, pas de prod), `?view=tips`.** En haut, un bandeau « Try Archie » (bouton
   MermAId, comme Writing Assistant ; pas d'intégration, un snackbar confirme). Dessous, une seule liste : une ligne
-  repliable par network sélectionné (« 3 of 5 done »), conseils à faire d'abord (seuls à porter un détail), puis faits,
-  puis conseils fixes, et le lien vers le guide officiel du network (aucun pour X : sa page business est en 404).
+  repliable par network sélectionné (« 3 of 5 done »), conseils à faire d'abord (seuls à porter un détail) puis conseils
+  fixes ; les conseils faits restent résumés dans le compteur (« Show 3 done » les affiche), à côté du lien vers le
+  guide officiel du network (aucun pour X : sa page business est en 404). 861 px contre 1150 px pour la v1, à 22
+  conseils au lieu de 14.
   Les conseils sont vérifiés sur le post tel qu'il sera publié (texte, médias et options effectives de chaque profil) ;
   ceux sur la vidéo, les liens, les images ou le format n'apparaissent que si le post en a, et aucun ne contredit une
   règle du composer (pas de média sur un sondage LinkedIn, pas de légende sur une story, pas de lieu sur une vidéo).
