@@ -83,7 +83,7 @@ export class ScheduleProfileComponent {
             <p class="count">{{ posts().length ? posts().length + ' posts already scheduled' : 'No scheduled posts yet' }}</p>
             <!-- The calendar is a lookup: picking a day only previews it. This is its way into scheduling. -->
             @if (canSchedule() && !isPast()) {
-                <ap-button class="schedule" [config]="{ style: 'primary', color: 'blue' }" symbolId="calendar--plus" symbolPosition="left" (click)="schedule.emit()">Schedule on this day</ap-button>
+                <ap-button class="schedule" [config]="{ style: 'stroked', color: 'blue' }" symbolId="calendar--plus" symbolPosition="left" (click)="schedule.emit()">Schedule on this day</ap-button>
             }
             <ul class="posts">
                 @for (post of posts(); track post.id) {
