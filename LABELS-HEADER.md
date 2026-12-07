@@ -18,7 +18,8 @@ règle, est retirée. Ses captures restent dans l'historique de la PR.
   - `labels-full` : 6 labels ;
   - `labels-draft` : brouillon ;
   - `labels-many` : 10 labels ;
-  - `labels-long` : 5 règles vides.
+  - `labels-long` : 5 règles vides ;
+  - `labels-mixed` : 5 règles vides et 6 labels libres.
 - **Les anciens flags** `labels-header-dropdowns` et `labels-header-chips` n'existent plus. S'ils étaient
   allumés chez toi, rallume `labels-in-header`.
 
@@ -47,8 +48,9 @@ L'ordre de gauche à droite : titre, labels, puis ×.
   pourrait pas la remplir.
 - **Clavier** :
   - Échap rend le focus au déclencheur ;
-  - quand un déclencheur ou une chip disparaît, « Add label » prend le focus ;
-  - un clic extérieur ferme le dropdown sans atteindre la cible. Le focus va alors au déclencheur, comme avec
+  - quand un déclencheur, le bouton replié ou une chip disparaît, « Add label » prend le focus ;
+  - un clic extérieur, dans l'éditeur par exemple, ferme le dropdown sans atteindre la cible (testé avec un vrai
+    clic). Le focus va alors au déclencheur, comme avec
     l'icône de main, ou à « Add label » si le déclencheur a disparu.
 
 ## Avant / après
@@ -73,6 +75,7 @@ Avant = flag éteint, comme main. Après = `labels-in-header`. Les deux utilisen
 | 10 labels (« +4 » DS) | ![](docs/labels-header/on-many-1280.jpg) |
 | 5 règles vides | ![](docs/labels-header/on-long-1280.jpg) |
 | « 2 more rules » ouvert | ![](docs/labels-header/on-long-open-1280.jpg) |
+| 5 règles vides et 6 labels libres | ![](docs/labels-header/on-mixed-1280.jpg) |
 | Clavier seul (Entrée, ↓, Entrée) | ![](docs/labels-header/on-keyboard-1280.jpg) |
 
 ## Polish et audit (impeccable)

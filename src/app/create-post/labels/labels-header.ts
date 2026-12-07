@@ -23,6 +23,12 @@ const DEMOS: Record<string, (s: ComposeStateService) => void> = {
         s.labelRules.update(r => [...r, { id: 'brand', name: 'Brand', labelIds: ['Dealer network North America and Canada', 'Corporate'] },
             { id: 'language', name: 'Language', labelIds: ['English', 'French'] }, { id: 'channel', name: 'Sales channel', labelIds: ['Retail', 'Wholesale'] }]);
     },
+    // Free labels applied while five rules are still empty: chips and rule triggers share the width.
+    'labels-mixed': s => {
+        DEMOS['labels-long'](s);
+        s.labels.update(l => [...l, ...['Q4 retail push', 'RV lifestyle', 'Spring open house', 'Employee advocacy'].map(name => ({ id: name, name }))]);
+        s.postLabelIds.set(['customer-story', 'employer-brand', 'Q4 retail push', 'RV lifestyle', 'Spring open house', 'Employee advocacy']);
+    },
     'labels-many': s => {
         s.labels.update(l => [...l, ...['Q4 retail push', 'Dealer network North America', 'RV lifestyle', 'Spring open house'].map(name => ({ id: name, name }))]);
         s.postLabelIds.set(['black-friday-2026', 'product-launch', 'spring-webinar', 'educational', 'customer-story', 'employer-brand', 'Q4 retail push', 'Dealer network North America', 'RV lifestyle', 'Spring open house']);
@@ -94,7 +100,8 @@ export class LabelsHeaderComponent {
 
     hold(ruleIds: string[], open: boolean): void {
         this.held.update(ids => open ? [...ids, ...ruleIds] : ids.filter(id => !ruleIds.includes(id)));
-        if (!open && !this.state.unsatisfiedLabelRules().some(r => ruleIds.includes(r.id))) this.refocus();
+        // Closing can unmount the trigger (rule satisfied, or the fold dissolved): refocus checks where focus landed.
+        if (!open) this.refocus();
     }
 
     remove(chip: { id: string }): void {

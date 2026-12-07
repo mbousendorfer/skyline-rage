@@ -121,5 +121,11 @@
   "width": 1280,
   "height": 720,
   "js": "document.querySelectorAll('app-labels-header ap-button button')[3].click();"
+ },
+ {
+  "file": "docs/labels-header/on-mixed-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-mixed",
+  "width": 1280,
+  "height": 720
  }
 ]
