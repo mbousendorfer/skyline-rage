@@ -79,8 +79,8 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
             flex: 1; min-width: 0; margin: 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-default);
             strong { font-weight: var(--sys-text-style-caption-bold-weight); }
         }
-        .list { background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg); overflow: hidden; }
-        .network + .network { border-top: 1px solid var(--ref-color-grey-20); }
+        .list { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
+        .network { background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg); overflow: hidden; }
         .net-header {
             display: flex; align-items: center; gap: var(--ref-spacing-xxs); width: 100%; padding: var(--ref-spacing-xs);
             border: none; background: none; cursor: pointer; text-align: left; font-family: var(--ref-font-family);
