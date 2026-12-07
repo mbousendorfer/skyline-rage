@@ -8,7 +8,7 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
 
 /**
  * Recommendations tab (proto addition): per selected network, best practices checked against the post as it will
- * publish (every profile's customized text, media and options), each network collapsible, under one entry point to Archie.
+ * publish (every profile's customized text, media and options), each network collapsible, under a promo for Archie (a separate AI-first product).
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,8 +18,8 @@ import { Network, NETWORK_RULES, NETWORKS, networkTips, OFFICIAL_GUIDES, TipPost
         <section class="archie" aria-labelledby="tips-archie">
             <span class="archie-mark"><ap-symbol symbolId="feature-archie" size="md" color="purple"></ap-symbol></span>
             <div class="archie-copy">
-                <h3 class="archie-title" id="tips-archie">Let Archie apply these for you</h3>
-                <p class="archie-text">A version of this post for each network, in your brand's voice.</p>
+                <h3 class="archie-title" id="tips-archie">Create posts with Archie</h3>
+                <p class="archie-text">Chat with our AI content assistant and get posts made for each platform, in your brand's voice.</p>
             </div>
             <ap-button [config]="{ style: 'primary', color: 'orange' }" symbolId="sparkles" symbolPosition="left" (click)="tryArchie()">Try Archie</ap-button>
         </section>
