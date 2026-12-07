@@ -45,11 +45,10 @@ L'ordre de gauche à droite : titre, labels, puis ×.
   (ghost grey). Choix validé par Matthieu le 7 déc. 2026 : gris, pas rouge comme l'icône de main.
 - **Clic sur la ligne de l'aperçu** « Add the required mandatory labels » : il ouvre le picker « Add label ».
 - **Clavier** :
-  - Échap rend le focus au déclencheur ;
+  - Échap rend le focus à « Add label », où le picker est ancré, même s'il a été ouvert par « Missing » ;
   - quand l'indication ou une chip disparaît, « Add label » prend le focus ;
   - un clic extérieur, dans l'éditeur par exemple, ferme le dropdown sans atteindre la cible (testé avec un vrai
-    clic). Le focus va alors au déclencheur, comme avec
-    l'icône de main, ou à « Add label » si le déclencheur a disparu.
+    clic). Le focus va alors à « Add label », comme avec l'icône de main.
 
 ## Avant / après
 
@@ -76,7 +75,7 @@ Avant = flag éteint, comme main. Après = `labels-in-header`. Les deux utilisen
 | 5 règles vides et 6 labels libres | ![](docs/labels-header/on-mixed-1280.jpg) |
 | Clavier seul (focus sur « Missing », Entrée) | ![](docs/labels-header/on-keyboard-1280.jpg) |
 
-## Polish et audit (impeccable)
+## Polish et audit (impeccable, avant l'indication « Missing »)
 
 - **Polish** : rien à corriger.
   - le header reste à 60 px dans tous les états, et chaque contrôle est centré ;
@@ -105,6 +104,11 @@ Avant = flag éteint, comme main. Après = `labels-in-header`. Les deux utilisen
 1. Le nom « close » du × des chips : à remonter à l'équipe DS.
 
 ## Vérification
+
+- Indication « Missing » (7 déc. 2026) : `ng build` sans erreur, console vide flag éteint comme allumé ; testés le clic
+  sur « Missing » et sur la ligne de l'aperçu, la disparition de l'indication et le focus, l'ellipse, le brouillon
+  en gris ; flag éteint, l'icône `tag` de main ouvre son picker et passe en bleu. Les mesures PSNR ci-dessous datent
+  de la version précédente.
 
 - Flag éteint, comparé à main (`c6f584e`) à 1280, à 1440 et avec le dropdown de l'icône ouvert : PSNR de 58 à
   65 dB, donc un rendu identique au bruit JPEG près.

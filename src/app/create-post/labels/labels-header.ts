@@ -57,7 +57,7 @@ const DEMOS: Record<string, (s: ComposeStateService) => void> = {
                     [apTooltip]="'Apply at least one label for each: ' + missingAll()" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
                     ><span class="text">Missing: {{ missingShort() }}</span></ap-button>
             }
-            <app-labels-select #add class="add" trigger="button" (opened)="pickerOpen = true" (closed)="pickerClosed()"></app-labels-select>
+            <app-labels-select #add class="add" trigger="button" (closed)="refocus()"></app-labels-select>
         }
     `,
     styles: [`
@@ -99,21 +99,13 @@ export class LabelsHeaderComponent {
         DEMOS[name]?.(this.state);
     }
 
-    /** The DS dropdown also emits `closed` while it initialises: only a real close moves focus. */
-    protected pickerOpen = false;
-    pickerClosed(): void {
-        if (!this.pickerOpen) return;
-        this.pickerOpen = false;
-        this.refocus();
-    }
-
     remove(chip: { id: string }): void {
         this.state.postLabelIds.update(ids => ids.filter(id => id !== chip.id));
         this.refocus();
     }
 
     /** The indication or chip that had focus is gone: « Add label » takes it, so the keyboard never falls back to the page. */
-    private refocus(): void {
+    protected refocus(): void {
         // Only when focus fell to the page: a click elsewhere keeps its own focus.
         afterNextRender(() => { if (document.activeElement === document.body) this.add()?.focus(); }, { injector: this.injector });
     }
