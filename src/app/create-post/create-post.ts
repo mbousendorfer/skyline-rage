@@ -24,7 +24,7 @@ import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling
     selector: 'app-create-post',
     imports: [ButtonComponent, IconButtonComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent, ActivityTabsComponent, LabelsHeaderComponent],
     template: `
-        <div class="modal-container">
+        <div class="compose-shell">
             <header class="modal-header" [class.draft]="state.isDraft()">
                 <!-- Prod (publishing-composer-header): title, close on the right. History and conversation are tabs of the preview column (ACTIVITY.md). Minimize is out of scope. -->
                 <div class="header-left">
@@ -105,7 +105,8 @@ import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling
             position: fixed;
             top: 0; left: 0; right: 0; height: 0;
         }
-        .modal-container {
+        /* Not .modal-container: the DS modal injects a global margin on that class. */
+        .compose-shell {
             display: flex; flex-direction: column;
             width: 100%; height: 100%;
             background: var(--ref-color-white);
