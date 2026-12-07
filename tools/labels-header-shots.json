@@ -150,5 +150,24 @@
    "ArrowDown",
    "Enter"
   ]
+ },
+ {
+  "file": "docs/labels-header/a-long-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-long",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/b-long-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-long",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/off-icon-open-1280.jpg",
+  "url": "http://localhost:4294/?demo=labels-partial",
+  "width": 1280,
+  "height": 720,
+  "js": "document.querySelector('app-labels-select ap-icon-button button').click();"
  }
 ]

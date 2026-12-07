@@ -19,6 +19,12 @@ const DEMOS: Record<string, (s: ComposeStateService) => void> = {
     'labels-partial': s => s.postLabelIds.set(['black-friday-2026']),
     'labels-full': s => s.postLabelIds.set(['black-friday-2026', 'product-launch', 'educational', 'customer-story', 'employer-brand', 'behind-the-scenes']),
     'labels-draft': s => { s.isDraft.set(true); s.postLabelIds.set(['customer-story']); },
+    'labels-long': s => {
+        s.labels.update(l => [...l, ...['Dealer network North America and Canada', 'Corporate', 'English', 'French', 'Retail', 'Wholesale'].map(name => ({ id: name, name }))]);
+        s.labelRules.update(r => [...r, { id: 'brand', name: 'Brand', labelIds: ['Dealer network North America and Canada', 'Corporate'] },
+            { id: 'language', name: 'Language', labelIds: ['English', 'French'] }, { id: 'channel', name: 'Sales channel', labelIds: ['Retail', 'Wholesale'] }]);
+        s.postLabelIds.set(['black-friday-2026', 'Dealer network North America and Canada']);
+    },
     'labels-many': s => {
         s.labels.update(l => [...l, ...['Q4 retail push', 'Dealer network North America', 'RV lifestyle', 'Spring open house'].map(name => ({ id: name, name }))]);
         s.postLabelIds.set(['black-friday-2026', 'product-launch', 'spring-webinar', 'educational', 'customer-story', 'employer-brand', 'Q4 retail push', 'Dealer network North America', 'RV lifestyle', 'Spring open house']);
@@ -98,6 +104,7 @@ export class LabelsHeaderComponent {
 
     /** The trigger or chip that had focus is gone: « Add label » takes it, so the keyboard never falls back to the page. */
     private refocus(): void {
-        afterNextRender(() => this.add()?.focus(), { injector: this.injector });
+        // Only when focus fell to the page: a click elsewhere (the editor) keeps its own focus.
+        afterNextRender(() => { if (document.activeElement === document.body) this.add()?.focus(); }, { injector: this.injector });
     }
 }

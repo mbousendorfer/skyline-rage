@@ -14,6 +14,8 @@ import { ComposeStateService, LabelRule } from '../compose-state';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-labels-select',
+    // Only a filled rule may shrink: « Required » and « Labels (n) » always read in full.
+    host: { '[class.fixed]': '!rule() || ruleUnmet()' },
     imports: [ButtonComponent, IconButtonComponent, SelectionDropdownComponent, SelectionDropdownTriggerDirective, TooltipDirective],
     template: `
         @if (trigger() === 'icon') {
@@ -24,10 +26,10 @@ import { ComposeStateService, LabelRule } from '../compose-state';
             <ap-button #anchor [config]="{ style: 'stroked-transparent', color: color() === 'red' ? 'red' : 'grey' }"
                 [symbolId]="scope() === 'all' && !rule() ? 'plus' : 'chevron-down'" [symbolPosition]="scope() === 'all' && !rule() ? 'left' : 'right'"
                 [ariaLabel]="ariaLabel()" [apSelectionDropdownTrigger]="dropdown"
-                [apTooltip]="tooltip()" [apTooltipDisabled]="!rule()" apTooltipPosition="bottom" [apTooltipShowDelay]="400">{{ text() }}</ap-button>
+                [apTooltip]="tooltip()" [apTooltipDisabled]="!rule()" apTooltipPosition="bottom" [apTooltipShowDelay]="400"><span class="text">{{ text() }}</span>@if (more()) { <span class="more">+{{ more() }}</span> }</ap-button>
         }
         <ap-selection-dropdown #dropdown
-            placement="bottom-end"
+            [placement]="trigger() === 'button' ? 'bottom-end' : undefined"
             [i18n]="{ title: title(), footerButton: createText() }"
             [items]="items()"
             [(searchTerm)]="search"
@@ -39,10 +41,12 @@ import { ComposeStateService, LabelRule } from '../compose-state';
     `,
     styles: [`
         :host { display: inline-flex; min-width: 0; }
+        :host(.fixed) { flex-shrink: 0; }
         /* A long label name truncates instead of pushing the header apart; the tooltip carries the full value. */
-        ap-button { min-width: 0; max-width: 260px; }
-        ap-button ::ng-deep .ap-button { max-width: 100%; }
-        ap-button ::ng-deep .ap-button > span:not(:has(ap-symbol)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        ap-button { display: flex; min-width: 0; max-width: 320px; }
+        ap-button ::ng-deep button { min-width: 0; max-width: 100%; }
+        .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .more { flex-shrink: 0; margin-left: var(--ref-spacing-xxxs); }
     `],
 })
 export class LabelsSelectComponent {
@@ -78,7 +82,7 @@ export class LabelsSelectComponent {
         return this.state.postLabelIds().filter(id => scope.has(id)).map(id => this.byId().get(id) ?? id);
     });
 
-    private ruleUnmet = computed(() => {
+    protected ruleUnmet = computed(() => {
         const rule = this.rule();
         return !!rule && this.state.unsatisfiedLabelRules().some(r => r.id === rule.id);
     });
@@ -94,11 +98,14 @@ export class LabelsSelectComponent {
         const names = this.appliedNames();
         if (rule) {
             if (!names.length) return `${rule.name}: ${this.state.labelsBlocking() ? 'Required' : 'None'}`;
-            return `${rule.name}: ${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}`;
+            return `${rule.name}: ${names[0]}`;
         }
         if (this.scope() === 'others') return names.length ? `Labels (${names.length})` : 'Labels';
         return 'Add label';
     });
+
+    /** « +n » sits outside the truncated text, so a long first label never hides that there are more. */
+    more = computed(() => this.rule() ? Math.max(this.appliedNames().length - 1, 0) : 0);
 
     ariaLabel = computed(() => {
         const rule = this.rule();
@@ -155,6 +162,7 @@ export class LabelsSelectComponent {
     select(items: SelectionDropdownItem[]): void {
         const scope = new Set(this.scopeIds());
         const picked = items.filter(i => i.selected).map(i => i.htmlId.replace(/^label-/, ''));
+        if (this.trigger() === 'icon') { this.state.postLabelIds.set(picked); return; } // main, unchanged
         this.state.postLabelIds.update(ids => [
             ...ids.filter(id => !scope.has(id) || picked.includes(id)), // keeps the order labels were applied in
             ...picked.filter(id => !ids.includes(id)),

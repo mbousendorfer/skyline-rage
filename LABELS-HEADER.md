@@ -20,7 +20,8 @@ seul icon-button `tag` placé à côté de « Your Post ».
   - `labels-partial` : une règle remplie, une vide ;
   - `labels-full` : tout rempli, 6 labels ;
   - `labels-draft` : mode brouillon ;
-  - `labels-many` : 10 labels.
+  - `labels-many` : 10 labels ;
+  - `labels-long` : 5 règles, dont une avec un label très long.
 
 ## Ce qui est commun aux deux
 
@@ -31,8 +32,8 @@ seul icon-button `tag` placé à côté de « Your Post ».
   - **rouge + le mot « Required »**, pour ne pas dépendre de la seule couleur ;
   - tooltip « Apply at least one Campaign label » ;
   - aria-label « Campaign, required label rule: no label applied ».
-- **Brouillon** : la règle ne bloque pas, comme en prod. Le déclencheur passe en gris avec « None » sur le
-  bandeau gris « Create draft ». Main garde l'icône rouge en brouillon ; j'ai choisi autrement. **À valider.**
+- **Brouillon, ou aucun profil sélectionné** : la règle ne bloque pas, comme en prod. Le déclencheur passe en
+  gris avec « None » (bandeau gris « Create draft » en brouillon). Main garde l'icône rouge en brouillon ; j'ai choisi autrement. **À valider.**
 - **Clic sur la ligne de l'aperçu** (« Add the required mandatory labels ») : il ouvre le dropdown de la
   **1re règle vide**, et non une liste de tous les labels.
 - **Pas de « Create label » dans une règle.** Un label créé là n'appartiendrait à aucune règle, donc il ne
@@ -52,6 +53,7 @@ seul icon-button `tag` placé à côté de « Your Post ».
 | 1 remplie, 1 vide | ![](docs/labels-header/a-partial-1280.jpg) |
 | Tout rempli, 6 labels | ![](docs/labels-header/a-full-1280.jpg) |
 | 10 labels | ![](docs/labels-header/a-many-1280.jpg) |
+| 5 règles, label long | ![](docs/labels-header/a-long-1280.jpg) |
 | Brouillon | ![](docs/labels-header/a-draft-1280.jpg) |
 | Clic sur la ligne de l'aperçu | ![](docs/labels-header/a-issue-click-1280.jpg) |
 | Clavier seul (Entrée, ↓, Entrée) | ![](docs/labels-header/a-keyboard-1280.jpg) |
@@ -66,9 +68,11 @@ seul icon-button `tag` placé à côté de « Your Post ».
 
 **Points faibles**
 - On ne voit pas les labels hors règle sans ouvrir « Labels (n) ».
-- Avec 4 règles ou plus, les boutons prennent la ligne : chaque bouton plafonne à 260 px et tronque son texte,
-  mais il n'y a pas de « +n ».
-- Le libellé « Campaign: Black Friday 2026 +2 » masque une partie des labels.
+- Avec 5 règles à 1280 px, la ligne tient, mais seules les règles **remplies** rétrécissent : leur valeur se
+  tronque (« Campai… »), le tooltip la donne en entier. « Required » et « Labels (n) » restent entiers. Il n'y a
+  pas de « +n » de règles.
+- Le libellé « Campaign: Black Friday 2026 +2 » masque une partie des labels (le « +n » reste toujours visible,
+  hors de la troncature).
 
 ## B : chips et dropdowns
 
@@ -79,6 +83,7 @@ seul icon-button `tag` placé à côté de « Your Post ».
 | 1 remplie, 1 vide | ![](docs/labels-header/b-partial-1280.jpg) |
 | Tout rempli, 6 labels | ![](docs/labels-header/b-full-1280.jpg) |
 | 10 labels (« +4 » DS) | ![](docs/labels-header/b-many-1280.jpg) |
+| 5 règles, label long | ![](docs/labels-header/b-long-1280.jpg) |
 | Brouillon | ![](docs/labels-header/b-draft-1280.jpg) |
 | Clic sur la ligne de l'aperçu | ![](docs/labels-header/b-issue-click-1280.jpg) |
 | Clavier seul | ![](docs/labels-header/b-keyboard-1280.jpg) |
@@ -106,8 +111,9 @@ seul icon-button `tag` placé à côté de « Your Post ».
 
 - Chaque règle garde son bouton nommé : rouge avec « Required » si elle est vide, gris avec sa valeur si elle est
   remplie. Elle reste lisible après coup, ce qui est le point fort de A pour Forest River et TVO.
-- Les labels libres deviennent des chips retirables en `ap-overflow-list` « +N », suivies de « Add label »
-  limité aux labels hors règle. C'est le point fort de B : on voit et on retire en un clic.
+- Les labels libres deviennent des chips retirables en `ap-overflow-list` « +N », suivies d'un « Add label »
+  limité aux labels hors règle (petit ajout : le libellé « Add label » pour le périmètre `others`, qui affiche
+  aujourd'hui « Labels (n) »). C'est le point fort de B : on voit et on retire en un clic.
 - Il n'y a plus de « Labels (n) » opaque, et aucune règle ne disparaît.
 - Le code existe déjà : c'est le déclencheur de règle de A, plus les chips et le « Add label » de B (périmètre
   `others`).
@@ -122,11 +128,20 @@ règle reste nommée en permanence. B montre mieux le reste. Si l'on ne garde qu
 - Le × des chips (DS `ap-label`) a pour nom accessible « close », sans le nom du label : c'est un manque du DS, à
   remonter.
 - `ap-selection-dropdown` affiche toujours la recherche en multi-sélection, même pour 3 labels : c'est le DS.
-- Le texte d'un bouton de règle est tronqué à 260 px grâce à un `::ng-deep` sur `ap-button`. La ligne de
+- Le texte d'un bouton de règle est tronqué à 320 px : le texte est dans un `<span>` projeté, et un `::ng-deep`
+  laisse le `<button>` interne rétrécir. La ligne de
   l'overflow-list est alignée à droite par un `::ng-deep` sur `.overflow-row`.
 
 ## Questions pour Matthieu
 
 1. Laquelle : A, B ou le mix ?
 2. En brouillon, la règle vide doit-elle être grise (mon choix) ou rouge (main) ?
-3. Dans A, faut-il « +n » au-delà de 3 règles, ou est-ce un cas rare ?
+3. Dans A, faut-il replier les règles au-delà de 4 (« +n »), ou est-ce un cas rare ?
+
+## Notes de vérification
+
+- Tout éteint : comparé à main (`c6f584e`) à 1280, 1440 et dropdown de l'icône ouvert, rendu identique.
+- `ng build` sans erreur ; aucune erreur console (éteint, A, B).
+- Clavier : Échap rend le focus au déclencheur (A). Dans B, si le déclencheur a disparu, « Add label » prend le
+  focus — y compris après un clic extérieur, que le dropdown DS consomme pour se fermer (même comportement que
+  l'icône de main, qui reprend le focus).
