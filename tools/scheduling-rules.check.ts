@@ -16,9 +16,14 @@ const on = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime(
 assert.equal(defaultSlot(now), on(5, 12));
 assert.equal(nextDate([], now), on(5, 12));
 assert.equal(nextDate([on(5, 12), on(7, 9)], now), on(8, 9));
+// A day picked on the left calendar: its default time on that day; past, the default slot; taken, the day after.
+assert.equal(nextDate([], now, on(8, 0)), on(8, 12));
+assert.equal(nextDate([], on(5, 23), on(5, 0)), on(6, 1));
+assert.equal(nextDate([on(8, 12)], now, on(8, 0)), on(9, 12));
 
 // Blockers, in prod's order; zero dates applies.
 assert.equal(applyBlocker({ fb: [], ig: [] }, now), '');
+assert.equal(applyBlocker({ fb: [], ig: [] }, now, false), BLOCKER_MISSING);
 assert.equal(applyBlocker({ fb: [t1], ig: [] }, now), BLOCKER_MISSING);
 assert.equal(applyBlocker({ fb: [now - H], ig: [t1, t1] }, now), BLOCKER_PAST);
 assert.equal(applyBlocker({ fb: [t1], ig: [t1, t1] }, now), BLOCKER_DUPLICATE);

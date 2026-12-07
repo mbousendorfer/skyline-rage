@@ -43,10 +43,11 @@ export const defaultSlot = (now = Date.now()) => dayjs(now).add(2, 'hour').minut
 export const zoneOf = (p: Profile) => TIMEZONES[p.network];
 export const sortDates = (list: number[]) => [...list].sort((a, b) => a - b);
 export const isDuplicate = (list: number[], i: number) => list.indexOf(list[i]) !== i;
-/** Prod's validateDisabledTooltip, in prod's order. Proto exception: no date at all applies too, to clear scheduling. */
-export function applyBlocker(dates: ScheduleDates, now: number): string {
+/** Prod's validateDisabledTooltip, in prod's order. Proto exception: no date at all applies too, to clear scheduling, but only when there was something to clear. */
+export function applyBlocker(dates: ScheduleDates, now: number, hadDates = true): string {
     const lists = Object.values(dates);
     const total = lists.reduce((n, d) => n + d.length, 0);
+    if (total === 0 && !hadDates) return BLOCKER_MISSING;
     if (total > 0 && lists.some(d => d.length === 0)) return BLOCKER_MISSING;
     if (lists.some(d => d.some(t => t < now))) return BLOCKER_PAST;
     if (lists.some(d => d.some((_, i) => isDuplicate(d, i)))) return BLOCKER_DUPLICATE;
@@ -58,9 +59,10 @@ export function applyBlocker(dates: ScheduleDates, now: number): string {
 /** X takes one date only (prod's onAddOneDate): a dated X gets no other. */
 export const canAddDate = (p: Profile, list: number[]) => p.network !== 'twitter' || list.length === 0;
 
-/** A new date for one profile: prod's default slot, or the day after its latest date at the same time when the slot is taken. */
-export function nextDate(list: number[], now = Date.now()): number {
-    const slot = defaultSlot(now);
+/** A new date for one profile: prod's default slot (moved to `day` when one is given and still ahead), or the day after its latest date at the same time when the slot is taken. */
+export function nextDate(list: number[], now = Date.now(), day: number | null = null): number {
+    let slot = defaultSlot(now);
+    if (day !== null && at(day, hhmm(slot)) > now) slot = at(day, hhmm(slot));
     if (!list.includes(slot)) return slot;
     const last = Math.max(...list);
     return at(dayjs(last).add(1, 'day').valueOf(), hhmm(last));
