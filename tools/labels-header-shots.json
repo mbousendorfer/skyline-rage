@@ -18,63 +18,63 @@
   "height": 720
  },
  {
-  "file": "docs/labels-header/a-none-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-none",
+  "file": "docs/labels-header/on-none-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-none",
   "width": 1280,
   "height": 720
  },
  {
-  "file": "docs/labels-header/a-empty-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-empty",
+  "file": "docs/labels-header/on-empty-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-empty",
   "width": 1280,
   "height": 720
  },
  {
-  "file": "docs/labels-header/a-partial-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-partial",
+  "file": "docs/labels-header/on-partial-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-partial",
   "width": 1280,
   "height": 720
  },
  {
-  "file": "docs/labels-header/a-full-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-full",
+  "file": "docs/labels-header/on-full-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-full",
   "width": 1280,
   "height": 720
  },
  {
-  "file": "docs/labels-header/a-draft-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-draft",
+  "file": "docs/labels-header/on-draft-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-draft",
   "width": 1280,
   "height": 720
  },
  {
-  "file": "docs/labels-header/a-many-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-many",
+  "file": "docs/labels-header/on-many-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-many",
   "width": 1280,
   "height": 720
  },
  {
-  "file": "docs/labels-header/a-empty-1440.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-empty",
+  "file": "docs/labels-header/on-empty-1440.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-empty",
   "width": 1440,
   "height": 900
  },
  {
-  "file": "docs/labels-header/a-full-1440.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-full",
+  "file": "docs/labels-header/on-full-1440.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-full",
   "width": 1440,
   "height": 900
  },
  {
-  "file": "docs/labels-header/a-issue-click-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-empty",
+  "file": "docs/labels-header/on-issue-click-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-empty",
   "width": 1280,
   "height": 720,
   "js": "[...document.querySelectorAll('.issue-headline')].find(b => b.textContent.includes('mandatory')).click();"
  },
  {
-  "file": "docs/labels-header/a-keyboard-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-empty",
+  "file": "docs/labels-header/on-keyboard-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-partial",
   "width": 1280,
   "height": 720,
   "js": "document.querySelector('app-labels-header app-labels-select ap-button button').focus();",
@@ -85,81 +85,8 @@
   ]
  },
  {
-  "file": "docs/labels-header/b-none-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-none",
-  "width": 1280,
-  "height": 720
- },
- {
-  "file": "docs/labels-header/b-empty-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-empty",
-  "width": 1280,
-  "height": 720
- },
- {
-  "file": "docs/labels-header/b-partial-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-partial",
-  "width": 1280,
-  "height": 720
- },
- {
-  "file": "docs/labels-header/b-full-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-full",
-  "width": 1280,
-  "height": 720
- },
- {
-  "file": "docs/labels-header/b-draft-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-draft",
-  "width": 1280,
-  "height": 720
- },
- {
-  "file": "docs/labels-header/b-many-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-many",
-  "width": 1280,
-  "height": 720
- },
- {
-  "file": "docs/labels-header/b-empty-1440.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-empty",
-  "width": 1440,
-  "height": 900
- },
- {
-  "file": "docs/labels-header/b-full-1440.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-full",
-  "width": 1440,
-  "height": 900
- },
- {
-  "file": "docs/labels-header/b-issue-click-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-empty",
-  "width": 1280,
-  "height": 720,
-  "js": "[...document.querySelectorAll('.issue-headline')].find(b => b.textContent.includes('mandatory')).click();"
- },
- {
-  "file": "docs/labels-header/b-keyboard-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-partial",
-  "width": 1280,
-  "height": 720,
-  "js": "document.querySelector('app-labels-header app-labels-select ap-button button').focus();",
-  "keys": [
-   "Enter",
-   "ArrowDown",
-   "Enter"
-  ]
- },
- {
-  "file": "docs/labels-header/a-long-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-dropdowns&demo=labels-long",
-  "width": 1280,
-  "height": 720
- },
- {
-  "file": "docs/labels-header/b-long-1280.jpg",
-  "url": "http://localhost:4294/?flags=labels-header-chips&demo=labels-long",
+  "file": "docs/labels-header/on-long-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-long",
   "width": 1280,
   "height": 720
  },

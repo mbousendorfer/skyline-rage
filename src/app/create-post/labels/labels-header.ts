@@ -4,26 +4,24 @@ import { FlagService } from '../../dev-flags/flags';
 import { ComposeStateService, LabelRule } from '../compose-state';
 import { LabelsSelectComponent } from './labels-select';
 
-export type LabelsHeaderVariant = 'dropdowns' | 'chips' | null;
-
-/** The one place the two flags are made exclusive (A wins). Call in an injection context; read the result reactively. */
-export function labelsHeaderVariant(): () => LabelsHeaderVariant {
+/** Flag `labels-in-header`. Call in an injection context; read the result reactively. */
+export function labelsInHeader(): () => boolean {
     const flags = inject(FlagService);
-    return () => flags.isOn('labels-header-dropdowns') ? 'dropdowns' : flags.isOn('labels-header-chips') ? 'chips' : null;
+    return () => flags.isOn('labels-in-header');
 }
 
-/** Phase 1 (LABELS-HEADER.md): `?demo=labels-*` seeds the rules and the applied labels. Works with every flag off too. */
+/** `?demo=labels-*` seeds the rules and the applied labels (LABELS-HEADER.md). Works with the flag off too. */
 const DEMOS: Record<string, (s: ComposeStateService) => void> = {
     'labels-none': s => s.labelRules.set([]),
     'labels-empty': () => undefined,
     'labels-partial': s => s.postLabelIds.set(['black-friday-2026']),
     'labels-full': s => s.postLabelIds.set(['black-friday-2026', 'product-launch', 'educational', 'customer-story', 'employer-brand', 'behind-the-scenes']),
     'labels-draft': s => { s.isDraft.set(true); s.postLabelIds.set(['customer-story']); },
+    // Five empty rules, the worst case for the header's width.
     'labels-long': s => {
         s.labels.update(l => [...l, ...['Dealer network North America and Canada', 'Corporate', 'English', 'French', 'Retail', 'Wholesale'].map(name => ({ id: name, name }))]);
         s.labelRules.update(r => [...r, { id: 'brand', name: 'Brand', labelIds: ['Dealer network North America and Canada', 'Corporate'] },
             { id: 'language', name: 'Language', labelIds: ['English', 'French'] }, { id: 'channel', name: 'Sales channel', labelIds: ['Retail', 'Wholesale'] }]);
-        s.postLabelIds.set(['black-friday-2026', 'Dealer network North America and Canada']);
     },
     'labels-many': s => {
         s.labels.update(l => [...l, ...['Q4 retail push', 'Dealer network North America', 'RV lifestyle', 'Spring open house'].map(name => ({ id: name, name }))]);
@@ -32,31 +30,25 @@ const DEMOS: Record<string, (s: ComposeStateService) => void> = {
 };
 
 /**
- * Labels in the modal header, between the title and the close button (flags `labels-header-*`).
- * A: one dropdown per mandatory rule, then « Labels (n) » for the rest. B: applied labels as removable chips,
- * one dropdown per unmet rule, then « Add label ». Every trigger is the same `app-labels-select`.
+ * Labels in the modal header, between the title and the close button (flag `labels-in-header`): applied labels
+ * as removable chips, one dropdown per unmet mandatory rule, then « Add label ». Every trigger is `app-labels-select`.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-labels-header',
     imports: [LabelsSelectComponent, OverflowListComponent],
     template: `
-        @switch (variant()) {
-            @case ('dropdowns') {
-                @for (rule of state.labelRules(); track rule.id) {
-                    <app-labels-select trigger="button" [rule]="rule"></app-labels-select>
-                }
-                <app-labels-select trigger="button" scope="others"></app-labels-select>
+        @if (on()) {
+            @if (chips().length) {
+                <ap-overflow-list class="chips" mode="tooltip" removable [items]="chips()" [trackBy]="trackChip" (remove)="remove($event)" />
             }
-            @case ('chips') {
-                @if (chips().length) {
-                    <ap-overflow-list class="chips" mode="tooltip" removable [items]="chips()" [trackBy]="trackChip" (remove)="remove($event)" />
-                }
-                @for (rule of shownRules(); track rule.id) {
-                    <app-labels-select trigger="button" [rule]="rule" (opened)="hold(rule.id, true)" (closed)="hold(rule.id, false)"></app-labels-select>
-                }
-                <app-labels-select #add trigger="button"></app-labels-select>
+            @for (rule of shownRules().slice(0, folded().length ? maxRules : undefined); track rule.id) {
+                <app-labels-select trigger="button" [rules]="[rule]" (opened)="hold([rule.id], true)" (closed)="hold([rule.id], false)"></app-labels-select>
             }
+            @if (folded().length) {
+                <app-labels-select trigger="button" [rules]="folded()" (opened)="hold(foldedIds(), true)" (closed)="hold(foldedIds(), false)"></app-labels-select>
+            }
+            <app-labels-select #add class="add" trigger="button"></app-labels-select>
         }
     `,
     styles: [`
@@ -66,15 +58,16 @@ const DEMOS: Record<string, (s: ComposeStateService) => void> = {
            it takes all the free width, and its row sits on the right so the chips stay next to the triggers. */
         .chips { flex: 1 1 0; min-width: 0; }
         .chips ::ng-deep .overflow-row { justify-content: flex-end; }
+        .add { flex-shrink: 0; }
     `],
 })
 export class LabelsHeaderComponent {
     protected readonly state = inject(ComposeStateService);
-    protected readonly variant = labelsHeaderVariant();
+    protected readonly on = labelsInHeader();
     private readonly injector = inject(Injector);
     private readonly add = viewChild<LabelsSelectComponent>('add');
 
-    /** B: a rule's dropdown stays mounted while it is open, even once a pick satisfies the rule. */
+    /** A rule's dropdown stays mounted while it is open, even once a pick satisfies the rule. */
     private held = signal<string[]>([]);
     shownRules = computed<LabelRule[]>(() => {
         const unmet = new Set(this.state.unsatisfiedLabelRules().map(r => r.id));
@@ -87,14 +80,21 @@ export class LabelsHeaderComponent {
     });
     trackChip = (chip: { id: string }) => chip.id;
 
+    /** ponytail: a fixed count, not a measure. Three « Rule: Required » triggers and « Add label » fit at 1280;
+     *  the rest fold into one « n more rules » list. Measure the header if rule names get much longer. */
+    protected readonly maxRules = 3;
+    /** Two folded rules or more; a single one shows on its own. */
+    folded = computed(() => this.shownRules().length > this.maxRules + 1 ? this.shownRules().slice(this.maxRules) : []);
+    foldedIds = computed(() => this.folded().map(r => r.id));
+
     constructor() {
         const name = new URLSearchParams(location.search).get('demo') ?? '';
         DEMOS[name]?.(this.state);
     }
 
-    hold(ruleId: string, open: boolean): void {
-        this.held.update(ids => open ? [...ids, ruleId] : ids.filter(id => id !== ruleId));
-        if (!open && !this.state.unsatisfiedLabelRules().some(r => r.id === ruleId)) this.refocus();
+    hold(ruleIds: string[], open: boolean): void {
+        this.held.update(ids => open ? [...ids, ...ruleIds] : ids.filter(id => !ruleIds.includes(id)));
+        if (!open && !this.state.unsatisfiedLabelRules().some(r => ruleIds.includes(r.id))) this.refocus();
     }
 
     remove(chip: { id: string }): void {
@@ -104,7 +104,7 @@ export class LabelsHeaderComponent {
 
     /** The trigger or chip that had focus is gone: « Add label » takes it, so the keyboard never falls back to the page. */
     private refocus(): void {
-        // Only when focus fell to the page: a click elsewhere (the editor) keeps its own focus.
+        // Only when focus fell to the page: a click elsewhere keeps its own focus.
         afterNextRender(() => { if (document.activeElement === document.body) this.add()?.focus(); }, { injector: this.injector });
     }
 }

@@ -8,7 +8,7 @@ import { NetworkOptionsCardComponent } from './network-options-card';
 import { PostEditorComponent } from './post-editor';
 import { SplitOptionComponent } from './split-option';
 import { LabelsSelectComponent } from '../labels/labels-select';
-import { labelsHeaderVariant } from '../labels/labels-header';
+import { labelsInHeader } from '../labels/labels-header';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,7 +32,7 @@ import { labelsHeaderVariant } from '../labels/labels-header';
             <div class="title-row">
                 <h3 class="compose-title">{{ activeTab() === 'base' ? 'Your Post' : 'Customized posts' }}</h3>
                 <div class="title-actions">
-                    <!-- With a labels-header-* flag on, labels live in the modal header instead. -->
+                    <!-- With the labels-in-header flag on, labels live in the modal header instead. -->
                     @if (!labelsInHeader()) { <app-labels-select></app-labels-select> }
                     <app-split-option></app-split-option>
                 </div>
@@ -105,8 +105,8 @@ export class ComposePanelComponent {
     state = inject(ComposeStateService);
     private el = inject(ElementRef);
 
-    private labelsVariant = labelsHeaderVariant();
-    labelsInHeader = computed(() => this.labelsVariant() !== null);
+    private labelsFlag = labelsInHeader();
+    labelsInHeader = computed(() => this.labelsFlag());
 
     activeTab = signal<'base' | 'customized'>('base');
     flashingId = signal<string | null>(null);
