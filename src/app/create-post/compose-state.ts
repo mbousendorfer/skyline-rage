@@ -2,7 +2,7 @@ import { SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thre
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { captionLength, hashtagCount, Network, NETWORK_RULES, NETWORKS, TRUNCATE_AT, X_SHORT } from './network-rules';
 import type { TaggedUser } from './compose-panel/tag-modal.component';
-import { AiMetadata, autoCropRatio, autoCroppable, fitsNetwork, MediaCrop, mediaIssues, MediaThumbnail, NO_CROP, ratioOf } from './media-rules';
+import { AiMetadata, autoCropped, autoCropRatio, autoCroppable, fitsNetwork, MediaCrop, mediaIssues, MediaThumbnail, ratioOf } from './media-rules';
 
 /** features-by-service: facebook.videoTitleMaxLength. */
 export const FACEBOOK_VIDEO_TITLE_MAX = 200;
@@ -362,16 +362,20 @@ export class ComposeStateService {
         return this.mediaItems().some(m => autoCroppable(m) && !fitsNetwork(n, ratioOf(m)));
     }));
 
+    /** The ratio the auto-crop gives this profile's images: its network's, 9:16 for a Story. */
+    autoCropRatioFor(profileId: string): number {
+        const n = this.profileNetwork(profileId);
+        return autoCropRatio(n, this.postTypeFor(n, profileId) === 'story');
+    }
+
     /** One click from the Media block: customize these profiles with their images cropped to the network's ratio. */
     autoCropCustomize(profileIds: string[]): void {
         const before = new Map(profileIds.map(id => [id, this.getCustomization(id)]));
         const focus = this.focusedCustomizationId();
         for (const pid of profileIds) {
             const n = this.profileNetwork(pid);
-            const ratio = autoCropRatio(n, this.postTypeFor(n, pid) === 'story');
             this.openCustomization(pid);
-            this.setOwnMedia(pid, true, this.mediaItems().map(({ upload, ...m }) =>
-                autoCroppable(m) && !fitsNetwork(n, ratioOf(m)) ? { ...m, crop: { ...(m.crop ?? NO_CROP), ratio, x: 50, y: 50, zoom: 1 } } : m));
+            this.setOwnMedia(pid, true, this.mediaItems().map(({ upload, ...m }) => autoCropped(m, n, this.autoCropRatioFor(pid))));
         }
         this.focusedCustomizationId.set(focus); // stay on the base post
         const count = profileIds.length;
