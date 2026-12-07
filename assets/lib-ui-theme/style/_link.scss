@@ -1,0 +1,87 @@
+// `a` for a link that navigates. `.ap-link` for a <button> that acts — a control that emits rather
+// than goes somewhere — and should read as a link all the same.
+a,
+.ap-link {
+    display: inline-flex;
+    gap: var(--comp-link-spacing);
+    font-family: var(--comp-link-text-font-family);
+    font-weight: var(--comp-link-text-font-weight);
+    line-height: var(--comp-link-text-line-height);
+    font-size: var(--comp-link-text-size);
+    align-items: center;
+    text-decoration: underline;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+
+    &.small {
+        font-family: var(--comp-link-small-text-style-font-family);
+        font-weight: var(--comp-link-small-text-style-font-weight);
+        line-height: var(--comp-link-small-text-style-line-height);
+        font-size: var(--comp-link-small-text-style-size);
+    }
+
+    &.big {
+        font-family: var(--comp-link-big-text-style-font-family);
+        font-weight: var(--comp-link-big-text-style-font-weight);
+        line-height: var(--comp-link-big-text-style-line-height);
+        font-size: var(--comp-link-big-text-style-size);
+    }
+
+    &.standalone {
+        text-decoration: none;
+        font-family: var(--comp-link-standalone-default-text-style-font-family);
+        font-weight: var(--comp-link-standalone-default-text-style-font-weight);
+        line-height: var(--comp-link-standalone-default-text-style-line-height);
+        font-size: var(--comp-link-standalone-default-text-style-size);
+        color: var(--comp-link-default-color);
+
+        &.small {
+            font-family: var(--comp-link-standalone-small-text-style-font-family);
+            font-weight: var(--comp-link-standalone-small-text-style-font-weight);
+            line-height: var(--comp-link-standalone-small-text-style-line-height);
+            font-size: var(--comp-link-standalone-small-text-style-size);
+        }
+    }
+
+    &:not(:visited) {
+        color: var(--comp-link-default-color);
+    }
+
+    &:hover {
+        color: var(--comp-link-hover-color);
+    }
+
+    &:active:not(:visited):not([disabled='true']) {
+        color: var(--comp-link-clicked-color);
+    }
+
+    &:visited:not(.standalone) {
+        color: var(--comp-link-visited-color);
+    }
+
+    &[disabled='true'] {
+        color: var(--comp-link-disabled-color);
+        pointer-events: none;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--sys-border-color-active);
+        outline-offset: 1px;
+    }
+
+    ap-symbol {
+        min-width: var(--comp-link-icon-size);
+        min-height: var(--comp-link-icon-size);
+        max-width: var(--comp-link-icon-size);
+        max-height: var(--comp-link-icon-size);
+    }
+}
+
+// Everything a <button> brings and a link does not, as in `_select.scss` and `_input.scss`. `appearance`
+// earns its place: the only computed style still telling the two apart, and WebKit has drawn more from it.
+.ap-link {
+    appearance: none;
+    padding: 0;
+    background: none;
+    border: none;
+}
