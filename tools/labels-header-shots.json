@@ -1,0 +1,131 @@
+[
+ {
+  "file": "docs/labels-header/off-empty-1280.jpg",
+  "url": "http://localhost:4294/?demo=labels-empty",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/off-empty-1440.jpg",
+  "url": "http://localhost:4294/?demo=labels-empty",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/labels-header/off-draft-1280.jpg",
+  "url": "http://localhost:4294/?demo=labels-draft",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/on-none-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-none",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/on-empty-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-empty",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/on-partial-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-partial",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/on-full-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-full",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/on-draft-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-draft",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/on-many-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-many",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/on-empty-1440.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-empty",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/labels-header/on-full-1440.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-full",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/labels-header/on-issue-click-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-empty",
+  "width": 1280,
+  "height": 720,
+  "js": "[...document.querySelectorAll('.issue-headline')].find(b => b.textContent.includes('mandatory')).click();"
+ },
+ {
+  "file": "docs/labels-header/on-keyboard-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-partial",
+  "width": 1280,
+  "height": 720,
+  "js": "document.querySelector('app-labels-header app-labels-select ap-button button').focus();",
+  "keys": [
+   "Enter",
+   "ArrowDown",
+   "Enter"
+  ]
+ },
+ {
+  "file": "docs/labels-header/on-long-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-long",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/off-icon-open-1280.jpg",
+  "url": "http://localhost:4294/?demo=labels-partial",
+  "width": 1280,
+  "height": 720,
+  "js": "document.querySelector('app-labels-select ap-icon-button button').click();"
+ },
+ {
+  "file": "docs/labels-header/off-partial-1280.jpg",
+  "url": "http://localhost:4294/?demo=labels-partial",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/off-partial-1440.jpg",
+  "url": "http://localhost:4294/?demo=labels-partial",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/labels-header/on-partial-1440.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-partial",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/labels-header/on-long-open-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-long",
+  "width": 1280,
+  "height": 720,
+  "js": "document.querySelectorAll('app-labels-header ap-button button')[3].click();"
+ },
+ {
+  "file": "docs/labels-header/on-mixed-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-mixed",
+  "width": 1280,
+  "height": 720
+ }
+]

@@ -1,63 +1,139 @@
+import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { SelectionDropdownComponent, SelectionDropdownItem, SelectionDropdownTriggerDirective } from '@agorapulse/ui-components/selection-dropdown';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
-import { ComposeStateService } from '../compose-state';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ComposeStateService, LabelRule } from '../compose-state';
 
 /**
- * Prod `ap-tags` in the composer: a stroked `tag` icon button that opens the DS selection
- * dropdown. Red while a mandatory label rule is unmet, blue once the post has labels.
+ * Prod `ap-tags` in the composer: the DS selection dropdown of labels. Main shows it as the stroked `tag`
+ * icon button (red while a mandatory rule is unmet, blue once the post has labels). With the flag
+ * `labels-in-header`, the header reuses it as a labelled button: « Add label », one mandatory rule, or the
+ * rules that don't fit, folded into one flat list grouped by rule (ADS has no nested dropdown).
  * Divergences: group headers in sentence case (prod « REQUIRED - {rule} »), no « Manage labels ».
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-labels-select',
-    imports: [IconButtonComponent, SelectionDropdownComponent, SelectionDropdownTriggerDirective, TooltipDirective],
+    imports: [ButtonComponent, IconButtonComponent, SelectionDropdownComponent, SelectionDropdownTriggerDirective, TooltipDirective],
     template: `
-        <ap-icon-button #trigger type="stroked" symbolId="tag" ariaLabel="Labels" [color]="color()"
-            [apSelectionDropdownTrigger]="dropdown"
-            [apTooltip]="tooltip()" apTooltipPosition="bottom" [apTooltipShowDelay]="200"></ap-icon-button>
+        @if (trigger() === 'icon') {
+            <ap-icon-button #anchor type="stroked" symbolId="tag" ariaLabel="Labels" [color]="color()"
+                [apSelectionDropdownTrigger]="dropdown"
+                [apTooltip]="tooltip()" apTooltipPosition="bottom" [apTooltipShowDelay]="200"></ap-icon-button>
+        } @else {
+            <ap-button #anchor [config]="{ style: 'stroked-transparent', color: color() === 'red' ? 'red' : 'grey' }"
+                [symbolId]="rules().length ? 'chevron-down' : 'tag--plus'" [symbolPosition]="rules().length ? 'right' : 'left'"
+                [ariaLabel]="ariaLabel()" [apSelectionDropdownTrigger]="dropdown"
+                [apTooltip]="tooltip()" [apTooltipDisabled]="!rules().length" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
+                ><span class="label"><span class="text">{{ text() }}</span>@if (status()) {<span class="status">: {{ status() }}</span>}</span></ap-button>
+        }
         <ap-selection-dropdown #dropdown
-            [i18n]="{ title: 'Apply labels', footerButton: createText() }"
+            [placement]="trigger() === 'button' ? 'bottom-end' : undefined"
+            [i18n]="{ title: title(), footerButton: createText() }"
             [items]="items()"
             [(searchTerm)]="search"
             footerButtonSymbolId="plus"
+            (opened)="opened.emit()"
+            (closed)="closed.emit()"
             (selectionChange)="select($event)"
             (footerButtonClick)="create()"></ap-selection-dropdown>
     `,
-    styles: [`:host { display: inline-flex; }`],
+    styles: [`
+        :host { display: inline-flex; min-width: 0; }
+        /* Several empty rules in a narrow header: the rule name truncates, « : Required » always reads in full.
+           The tooltip and the accessible name carry the whole text. */
+        ap-button { display: flex; min-width: 0; max-width: 320px; }
+        ap-button ::ng-deep button { min-width: 0; max-width: 100%; }
+        .label { display: flex; min-width: 0; }
+        .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .status { flex-shrink: 0; white-space: pre; }
+    `],
 })
 export class LabelsSelectComponent {
     private readonly state = inject(ComposeStateService);
-    private readonly trigger = viewChild.required('trigger', { read: ElementRef });
+    private readonly anchor = viewChild.required('anchor', { read: ElementRef });
     private readonly dropdown = viewChild.required<SelectionDropdownComponent>('dropdown');
+
+    /** Main's icon button, or a labelled button for the header. */
+    readonly trigger = input<'icon' | 'button'>('icon');
+    /** Restricts the dropdown to these mandatory rules' labels: one rule, or the ones folded behind « n more rules ». */
+    readonly rules = input<LabelRule[]>([]);
+    private rule = computed(() => this.rules().length === 1 ? this.rules()[0] : null);
+    readonly opened = output<void>();
+    readonly closed = output<void>();
 
     search = signal('');
 
-    private names = computed(() => {
-        const byId = new Map(this.state.labels().map(l => [l.id, l.name]));
-        return this.state.postLabelIds().map(id => byId.get(id) ?? '');
+    private byId = computed(() => new Map(this.state.labels().map(l => [l.id, l.name])));
+
+    /** The label ids this instance lists: one rule's, or all of them. */
+    private scopeIds = computed(() => this.rules().length ? this.rules().flatMap(r => r.labelIds) : this.state.labels().map(l => l.id));
+
+    /** Applied labels inside the scope, in the order they were applied. */
+    private appliedNames = computed(() => {
+        const scope = new Set(this.scopeIds());
+        return this.state.postLabelIds().filter(id => scope.has(id)).map(id => this.byId().get(id) ?? id);
     });
 
-    color = computed(() =>
-        this.state.unsatisfiedLabelRules().length > 0 ? 'red' : this.state.postLabelIds().length > 0 ? 'blue' : 'none'
-    );
+    private ruleUnmet = computed(() => {
+        const ids = new Set(this.rules().map(r => r.id));
+        return this.state.unsatisfiedLabelRules().some(r => ids.has(r.id));
+    });
 
-    tooltip = computed(() => this.names().length ? `Labels: ${this.names().join(', ')}` : 'Labels');
+    color = computed(() => {
+        if (this.rules().length) return this.ruleUnmet() && this.state.labelsBlocking() ? 'red' : 'none';
+        if (this.trigger() === 'button') return 'none'; // the header's rule triggers carry the warning
+        return this.state.unsatisfiedLabelRules().length > 0 ? 'red' : this.state.postLabelIds().length > 0 ? 'blue' : 'none';
+    });
 
-    /** Rule groups first, then every other label (prod order). */
+    /** The part that may truncate: the rule name (empty rule), « name: labels » (filled rule), or « Add label ». */
+    text = computed(() => {
+        const rule = this.rule();
+        if (this.rules().length > 1) return `${this.rules().length} more rules`;
+        if (!rule) return 'Add label';
+        const names = this.appliedNames();
+        return names.length ? `${rule.name}: ${names.join(', ')}` : rule.name;
+    });
+
+    /** Never truncates, on an empty rule only: « Required » while it blocks, « None » otherwise (draft, no profile). */
+    status = computed(() => this.rules().length && (this.rules().length > 1 ? this.ruleUnmet() : !this.appliedNames().length) ? (this.state.labelsBlocking() ? 'Required' : 'None') : '');
+
+    ariaLabel = computed(() => {
+        const rule = this.rule();
+        if (this.rules().length > 1) return `${this.rules().length} more required label rules: ${this.rules().map(r => r.name).join(', ')}`;
+        if (!rule) return this.text();
+        const names = this.appliedNames();
+        return `${rule.name}, required label rule: ${names.length ? names.join(', ') : 'no label applied'}`;
+    });
+
+    tooltip = computed(() => {
+        const rule = this.rule();
+        const names = this.appliedNames();
+        if (this.rules().length > 1) return `Apply at least one label for each rule: ${this.rules().map(r => r.name).join(', ')}`;
+        if (rule) return names.length ? `${rule.name}: ${names.join(', ')}` : `Apply at least one ${rule.name} label`;
+        return names.length ? `Labels: ${names.join(', ')}` : 'Labels';
+    });
+
+    title = computed(() => this.rule()?.name ?? (this.rules().length ? 'Required labels' : 'Apply labels'));
+
+    /** Rule groups first, then every other label (prod order). A rule's dropdown lists its own labels, ungrouped. */
     items = computed<SelectionDropdownItem[]>(() => {
         const applied = new Set(this.state.postLabelIds());
-        const ruleOf = new Map(this.state.labelRules().flatMap(r => r.labelIds.map(id => [id, r.name] as const)));
-        const item = (id: string, name: string, groupLabel: string): SelectionDropdownItem =>
-            ({ htmlId: `label-${id}`, selected: applied.has(id), i18n: { label: name, group: groupLabel } });
-        const inRules = this.state.labelRules().flatMap(r =>
-            r.labelIds.map(id => item(id, this.state.labels().find(l => l.id === id)?.name ?? id, `Required - ${r.name}`)));
-        const others = this.state.labels().filter(l => !ruleOf.has(l.id)).map(l => item(l.id, l.name, 'Labels'));
+        const item = (id: string, groupLabel?: string): SelectionDropdownItem =>
+            ({ htmlId: `label-${id}`, selected: applied.has(id), i18n: { label: this.byId().get(id) ?? id, group: groupLabel } });
+        if (this.rule()) return this.scopeIds().map(id => item(id));
+        const ruled = new Set(this.state.labelRules().flatMap(r => r.labelIds));
+        const rules = this.rules().length ? this.rules() : this.state.labelRules();
+        const inRules = rules.flatMap(r => r.labelIds.map(id => item(id, `Required - ${r.name}`)));
+        if (this.rules().length) return inRules;
+        const others = this.state.labels().filter(l => !ruled.has(l.id)).map(l => item(l.id, 'Labels'));
         return [...inRules, ...others];
     });
 
+    /** No creation inside a rule: a new label would belong to no rule, so it could never satisfy it. */
     createText = computed(() => {
+        if (this.rules().length) return '';
         const term = this.search().trim();
         const exists = this.state.labels().some(l => l.name.toLowerCase() === term.toLowerCase());
         return term && !exists ? `Create label "${term}"` : '';
@@ -69,19 +145,35 @@ export class LabelsSelectComponent {
         effect(() => {
             if (this.state.labelsPickerRequested() === seen) return;
             untracked(() => {
-                const el: HTMLElement = this.trigger().nativeElement;
+                // One instance answers: the first unmet rule's dropdown in the header, main's icon button otherwise.
+                const first = this.state.unsatisfiedLabelRules()[0]?.id;
+                if (this.rules().length ? this.rules()[0].id !== first : this.trigger() !== 'icon') return;
+                const el: HTMLElement = this.anchor().nativeElement;
                 el.scrollIntoView({ block: 'nearest' });
                 this.dropdown().open(el);
             });
         });
     }
 
+    /** Replaces the selection inside this instance's scope only: labels outside it stay applied. */
     select(items: SelectionDropdownItem[]): void {
-        this.state.postLabelIds.set(items.filter(i => i.selected).map(i => i.htmlId.replace(/^label-/, '')));
+        const scope = new Set(this.scopeIds());
+        const picked = items.filter(i => i.selected).map(i => i.htmlId.replace(/^label-/, ''));
+        if (this.trigger() === 'icon') { this.state.postLabelIds.set(picked); return; } // main, unchanged
+        this.state.postLabelIds.update(ids => [
+            ...ids.filter(id => !scope.has(id) || picked.includes(id)), // keeps the order labels were applied in
+            ...picked.filter(id => !ids.includes(id)),
+        ]);
     }
 
     create(): void {
         this.state.createLabel(this.search().trim());
         this.search.set('');
+    }
+
+    /** Lets the header put focus back on a trigger after its neighbour disappears. */
+    focus(): void {
+        const el: HTMLElement = this.anchor().nativeElement;
+        (el.querySelector('button') ?? el).focus();
     }
 }
