@@ -1,4 +1,5 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
+import { ActionDropdownComponent, ActionDropdownItem, ActionDropdownTriggerDirective } from '@agorapulse/ui-components/action-dropdown';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { InfoboxComponent } from '@agorapulse/ui-components/infobox';
@@ -10,6 +11,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ComposeStateService } from '../compose-state';
+import { FlagService } from '../../dev-flags/flags';
 
 /** Prod's "Group of posts options" modal (group-of-posts-selection-modal), on DS radio cards. */
 @Component({
@@ -64,14 +66,23 @@ export class SplitOptionModalComponent {
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-split-option',
-    imports: [IconButtonComponent, SymbolComponent, TooltipDirective],
+    imports: [ActionDropdownComponent, ActionDropdownTriggerDirective, IconButtonComponent, SymbolComponent, TooltipDirective],
     template: `
         <span [apTooltip]="disabledReason()" [apTooltipDisabled]="!disabledReason()">
-            <ap-icon-button type="stroked" color="none" ariaLabel="Group of post options" [disabled]="!!disabledReason()"
-                [apTooltip]="'Group of post options'" [apTooltipDisabled]="!!disabledReason()" apTooltipPosition="bottom" [apTooltipShowDelay]="200"
-                (onClick)="open()">
-                <ap-symbol [symbolId]="state.splitPosts() ? 'note' : 'multiple-posts'"></ap-symbol>
-            </ap-icon-button>
+            @if (dropdownOn()) {
+                <ap-icon-button type="stroked" color="none" [ariaLabel]="'Group of post options: ' + (state.splitPosts() ? 'separate posts' : 'group')"
+                    [disabled]="!!disabledReason()" [apActionDropdownTrigger]="menu"
+                    [apTooltip]="'Group of post options'" [apTooltipDisabled]="!!disabledReason()" apTooltipPosition="bottom" [apTooltipShowDelay]="200">
+                    <ap-symbol [symbolId]="state.splitPosts() ? 'note' : 'multiple-posts'"></ap-symbol>
+                </ap-icon-button>
+                <ap-action-dropdown #menu [items]="items()" (itemClick)="state.splitPosts.set($event.name === 'separate')"></ap-action-dropdown>
+            } @else {
+                <ap-icon-button type="stroked" color="none" ariaLabel="Group of post options" [disabled]="!!disabledReason()"
+                    [apTooltip]="'Group of post options'" [apTooltipDisabled]="!!disabledReason()" apTooltipPosition="bottom" [apTooltipShowDelay]="200"
+                    (onClick)="open()">
+                    <ap-symbol [symbolId]="state.splitPosts() ? 'note' : 'multiple-posts'"></ap-symbol>
+                </ap-icon-button>
+            }
         </span>
     `,
     styles: [`:host { display: inline-flex; }`],
@@ -79,6 +90,16 @@ export class SplitOptionModalComponent {
 export class SplitOptionComponent {
     state = inject(ComposeStateService);
     private dialog = inject(MatDialog);
+    private flags = inject(FlagService);
+
+    /** Flag `split-option-dropdown`: the modal's two choices as a menu, applied on click. The check marks the current one. */
+    dropdownOn = computed(() => this.flags.isOn('split-option-dropdown'));
+    items = computed<ActionDropdownItem[]>(() => [
+        { name: 'group', startSymbolId: 'multiple-posts', endSymbolId: this.state.splitPosts() ? undefined : 'check',
+            i18n: { label: 'Schedule as a group', description: 'Quickly edit all posts in the group and send the whole group for approval.' } },
+        { name: 'separate', startSymbolId: 'note', endSymbolId: this.state.splitPosts() ? 'check' : undefined,
+            i18n: { label: 'Schedule as separate posts', description: "Edit each occurrence separately and send each post for approval to different people. Once scheduled, they can't be grouped." } },
+    ]);
 
     // Prod order: single post, then draft (queues: not in the proto).
     disabledReason = computed(() =>

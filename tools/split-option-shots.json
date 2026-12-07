@@ -1,0 +1,30 @@
+[
+ {
+  "file": "docs/split-option/off-modal-1280.jpg",
+  "url": "http://localhost:4294/",
+  "js": "document.querySelector('app-split-option button').click()",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/split-option/on-open-1280.jpg",
+  "url": "http://localhost:4294/?flags=split-option-dropdown",
+  "js": "document.querySelector('app-split-option button').click()",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/split-option/off-modal-1440.jpg",
+  "url": "http://localhost:4294/",
+  "js": "document.querySelector('app-split-option button').click()",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/split-option/on-open-1440.jpg",
+  "url": "http://localhost:4294/?flags=split-option-dropdown",
+  "js": "document.querySelector('app-split-option button').click()",
+  "width": 1440,
+  "height": 900
+ }
+]
