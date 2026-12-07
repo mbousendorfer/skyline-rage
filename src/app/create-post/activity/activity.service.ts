@@ -137,6 +137,8 @@ export class ActivityService {
     }
 
     // ── Comment draft ────────────────────────────────────────────────────────
+    /** History order, shared by the sort in the header row and the list. */
+    historySort = signal<'latest' | 'oldest'>('latest');
     audience = signal<Audience>('internal');
     replyingTo = signal<number | null>(null);
     draft = signal('');
