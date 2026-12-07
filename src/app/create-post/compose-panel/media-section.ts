@@ -1,6 +1,5 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { LoaderComponent } from '@agorapulse/ui-animations';
-import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
 import { ActionDropdownComponent, ActionDropdownItem, ActionDropdownTriggerDirective } from '@agorapulse/ui-components/action-dropdown';
 import { ButtonComponent } from '@agorapulse/ui-components/button';
 import { CloseButtonComponent } from '@agorapulse/ui-components/close-button';
@@ -38,7 +37,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-media-section',
-    imports: [NgTemplateOutlet, ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective, MediaViewComponent, MediaIssueRowComponent, IconButtonComponent],
+    imports: [NgTemplateOutlet, ComposerCardComponent, SeverityIconComponent, CdkDrag, CdkDragPlaceholder, CdkDropList, ActionDropdownComponent, ActionDropdownTriggerDirective, ButtonComponent, CloseButtonComponent, LoaderComponent, SymbolComponent, TooltipDirective, MediaViewComponent, MediaIssueRowComponent],
     template: `
         <input #fileInput type="file" accept="image/*,video/*" multiple hidden (change)="onFilesSelected($event)">
 
@@ -97,7 +96,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                 <div class="dropzone">
                     <ap-symbol symbolId="upload" size="md" color="basic-grey"></ap-symbol>
                     <span class="dz-title">{{ profileId() === null ? 'Drag & drop files anywhere' : 'Drag & drop files here' }}</span>
-                    <ap-button [config]="{ style: 'primary', color: 'blue' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu" (click)="replacing.set(null)">Browse files</ap-button>
+                    <ap-button [config]="{ style: 'primary', color: 'blue' }" symbolId="chevron-down" symbolPosition="right" [apActionDropdownTrigger]="uploadMenu">Browse files</ap-button>
                     @if (limitHint()) {
                         <span class="caption">{{ limitHint() }}</span>
                     }
@@ -142,12 +141,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                 @if (severityOf(item.id); as sev) {
                                     <span class="mark severity" aria-hidden="true"><app-severity-icon [type]="sev"></app-severity-icon></span>
                                 }
-                                @if (replaceOn()) {
-                                    <span class="mark replace">
-                                        <ap-icon-button type="flat" symbolId="refresh" [ariaLabel]="item.type === 'video' ? 'Replace video' : 'Replace image'"
-                                                        [apActionDropdownTrigger]="uploadMenu" (onClick)="replacing.set(item.id)"></ap-icon-button>
-                                    </span>
-                                }
                                 <span class="mark delete">
                                     <ap-close-button [ariaLabel]="item.type === 'video' ? 'Delete video' : 'Delete image'" (closed)="remove(item)"></ap-close-button>
                                 </span>
@@ -155,7 +148,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                         </div>
                     }
                     <span class="add-wrap" [apTooltip]="uploading() ? waitUpload : ''" apTooltipPosition="top">
-                        <button type="button" class="add-tile" [disabled]="uploading()" [apActionDropdownTrigger]="uploadMenu" (click)="replacing.set(null)">
+                        <button type="button" class="add-tile" [disabled]="uploading()" [apActionDropdownTrigger]="uploadMenu">
                             <ap-symbol symbolId="plus" size="sm" color="basic-grey"></ap-symbol>
                             <span>Add media</span>
                         </button>
@@ -175,7 +168,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                         <span class="caption fix-note">A fix changes the file on every network that publishes it</span>
                     }
                 }
-                <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove.{{ replaceOn() ? ' Tab to the Replace button to swap the file in place.' : '' }} To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
+                <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
                 <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
             }
             @if (errors().length) {
@@ -269,10 +262,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         .mark.severity { top: var(--ref-spacing-xxxs); left: var(--ref-spacing-xxxs); width: 20px; height: 20px; border-radius: 50%; background: var(--ref-color-white); }
         .file-issues { display: flex; flex-direction: column; }
         .fix-note { margin-top: calc(-1 * var(--ref-spacing-xxs)); padding-top: var(--ref-spacing-xxs); border-top: 1px solid var(--ref-color-grey-20); }
-        /* Flag media-replace-reorder: Replace sits left of Delete and shows with it. */
-        .mark.replace { top: var(--ref-spacing-xxxs); right: 32px; border-radius: 50%; background: var(--ref-color-white); opacity: 0; transition: opacity 0.15s; }
-        .thumb:hover .mark.replace, .thumb:focus-within .mark.replace, .thumb:focus .mark.replace { opacity: 1; }
-        @media (hover: none) { .mark.replace { opacity: 1; } }
         .mark.duration {
             right: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
             background: var(--ref-color-white); color: var(--sys-text-color-default);
@@ -393,23 +382,6 @@ export class MediaSectionComponent {
         this.thumbEl(row.media.id)?.focus();
     }
 
-    // ── Flag media-replace-reorder: Replace keeps the place (reorder itself is main's) ──
-    replaceOn = computed(() => this.flags.isOn('media-replace-reorder'));
-    /** Set by a thumbnail's Replace: the upload menu's next file takes that media's place. */
-    replacing = signal<number | null>(null);
-
-    private replaceWith(target: string | null, item: MediaItem, simulate: boolean): void {
-        const id = this.replacing();
-        this.replacing.set(null);
-        if (id === null) return;
-        this.errors.set([]);
-        this.state.replaceMedia(target, id, item);
-        if (simulate) this.simulateUpload(target, item);
-        this.announcement.set(`${item.name ?? 'Media'} replaced the previous file at the same place`);
-        this.cdr.detectChanges();
-        this.thumbEl(item.id)?.focus();
-    }
-
     /** Profiles whose rules apply here: for the base, every selected profile that shows the base media; else this one. */
     private judgedProfiles = computed(() => {
         const pid = this.target();
@@ -467,7 +439,7 @@ export class MediaSectionComponent {
         if (this.dragged) { this.dragged = false; return; }
         // No editing while an upload runs (deleting a half-uploaded item would let Undo bring it back stuck).
         if (this.uploading()) return;
-        if ((e.target as Element).closest('ap-close-button, .mark.alt, .mark.replace')) return;
+        if ((e.target as Element).closest('ap-close-button, .mark.alt')) return;
         this.openEditor(item);
     }
 
@@ -604,12 +576,6 @@ export class MediaSectionComponent {
     onFilesSelected(event: Event): void {
         const input = event.target as HTMLInputElement;
         const files = Array.from(input.files ?? []);
-        if (this.replacing() !== null && files.length) {
-            // Replace takes one file: the first.
-            input.value = '';
-            void this.replaceFromFile(files[0]);
-            return;
-        }
         this.addFiles(files);
         input.value = '';
     }
@@ -685,24 +651,6 @@ export class MediaSectionComponent {
         this.addFiles(files);
     }
 
-    /** Same upload checks as addFiles (type, size), then the file takes the replaced media's place. */
-    private async replaceFromFile(file: File): Promise<void> {
-        const supported = file.type.startsWith('image/') || file.type.startsWith('video/');
-        const cap = file.type.startsWith('video/') ? UPLOAD_MAX_BYTES.video : file.type === 'image/gif' ? UPLOAD_MAX_BYTES.gif : UPLOAD_MAX_BYTES.image;
-        if (!supported || file.size > cap) {
-            this.replacing.set(null);
-            this.errors.set([!supported
-                ? `Upload unsuccessful. This file type is not supported (${file.name.split('.').pop()?.toLowerCase() ?? file.type})`
-                : `The file you uploaded is too large (${Math.round(file.size / MB)}MB). Maximum size: ${Math.round(cap / MB)}MB`]);
-            return;
-        }
-        try {
-            this.replaceWith(this.target(), await readMedia(file), true);
-        } catch {
-            this.replacing.set(null);
-            this.errors.set(['An error has occurred during the upload']);
-        }
-    }
 
     // ── Upload ──────────────────────────────────────────────────────────────
     /** Prod upload checks (type, size), then real metadata, then a simulated progress. */
@@ -756,11 +704,6 @@ export class MediaSectionComponent {
         const target = this.target();
         ModalComponent.openDialog(this.dialog, {}, MediaLibraryModalComponent)
             .afterClosed().subscribe(assets => {
-                if (this.replacing() !== null) {
-                    if (assets?.length) this.replaceWith(target, { ...assets[0], id: ++nextId }, false);
-                    else this.replacing.set(null);
-                    return;
-                }
                 if (assets?.length) {
                     this.errors.set([]);
                     this.state.addMedia(target, assets.map(a => ({ ...a, id: ++nextId })));

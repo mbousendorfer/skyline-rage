@@ -22,7 +22,7 @@ import { ComposeStateService, LabelRule } from '../compose-state';
                 [apSelectionDropdownTrigger]="dropdown"
                 [apTooltip]="tooltip()" apTooltipPosition="bottom" [apTooltipShowDelay]="200"></ap-icon-button>
         } @else {
-            <ap-button #anchor [config]="{ style: 'stroked-transparent', color: color() === 'red' ? 'red' : 'grey' }"
+            <ap-button #anchor [config]="color() === 'red' ? { style: 'stroked-transparent', color: 'red' } : { style: 'stroked', color: 'grey' }"
                 symbolId="chevron-down" symbolPosition="right"
                 [ariaLabel]="ariaLabel()" [apSelectionDropdownTrigger]="dropdown"
                 [apTooltip]="tooltip()" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
