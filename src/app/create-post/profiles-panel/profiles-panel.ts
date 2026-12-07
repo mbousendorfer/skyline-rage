@@ -4,6 +4,8 @@ import { NavSelectorComponent, NavSelectorEntry, NavSelectorI18n, NavSelectorLea
 import { SegmentedControlComponent } from '@agorapulse/ui-components/segmented-control';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ComposeStateService, Profile } from '../compose-state';
+import { FlagService } from '../../dev-flags/flags';
+import { DestinationService, NO_DEFAULT_PROFILE } from '../destination/destination.service';
 
 /** Prod's composer-nav-accounts-selector: the DS nav selector, with the mode switch and "Select all" in #contentHeader. */
 @Component({
@@ -16,7 +18,7 @@ import { ComposeStateService, Profile } from '../compose-state';
             [i18n]="texts"
             [multipleModeEnabled]="true"
             [selectedEntryUids]="selectedIds()"
-            (selectedEntryUidsChange)="state.setSelected($event)">
+            (selectedEntryUidsChange)="onSelect($event)">
             <ng-template #contentHeader let-expanded="expanded">
                 @if (expanded) {
                     <!-- Prod's Profiles/Queues mat-button-toggle; Queues is out of scope (D9b), hence disabled. -->
@@ -27,8 +29,11 @@ import { ComposeStateService, Profile } from '../compose-state';
                         [options]="modes"
                         value="profiles" />
                     <div class="select-all">
-                        <ap-checkbox name="composer-select-all" [checked]="state.allSelected()" (change)="state.toggleAll($event)">Select all</ap-checkbox>
+                        <ap-checkbox name="composer-select-all" [checked]="state.allSelected()" (change)="onSelectAll($event)">Select all</ap-checkbox>
                     </div>
+                    @if (noDefault() && state.selectedProfiles().length === 0) {
+                        <p class="none">No profile selected yet</p>
+                    }
                 }
             </ng-template>
         </ap-nav-selector>
@@ -39,10 +44,27 @@ import { ComposeStateService, Profile } from '../compose-state';
         :host ::ng-deep ap-nav-selector > nav[class]:not(.embedded) { border-right-color: var(--ref-color-grey-20); }
         .switch-mode { display: block; margin: var(--ref-spacing-xxs) 0; }
         .select-all { margin: var(--ref-spacing-xxxs) 0 calc(-1 * var(--ref-spacing-xxxs)); }
+        .none { margin: var(--ref-spacing-xxs) 0 0; font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
     `],
 })
 export class ProfilesPanelComponent {
     state = inject(ComposeStateService);
+    /** Injected here, first in the layout, so its opening selection lands before create-post snapshots it. */
+    private readonly dest = inject(DestinationService);
+    private readonly flags = inject(FlagService);
+    protected readonly noDefault = () => this.flags.isOn(NO_DEFAULT_PROFILE);
+
+    /** A hand selection: applied, then remembered as the "last selection" suggestion. */
+    onSelect(ids: string[]): void {
+        const before = this.selectedIds();
+        this.state.setSelected(ids);
+        if (this.selectedIds() !== before) this.dest.rememberSelection(this.selectedIds());
+    }
+
+    onSelectAll(checked: boolean): void {
+        this.state.toggleAll(checked);
+        this.dest.rememberSelection(this.selectedIds());
+    }
 
     readonly texts: NavSelectorI18n = {
         title: 'Social Profiles',

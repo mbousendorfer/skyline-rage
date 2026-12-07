@@ -13,6 +13,8 @@ import { ComposePanelComponent } from './compose-panel/compose-panel';
 import { PreviewPanelComponent } from './preview-panel/preview-panel';
 import { ComposeStateService } from './compose-state';
 import { ActivityService } from './activity/activity.service';
+import { FlagService } from '../dev-flags/flags';
+import { NO_DEFAULT_PROFILE } from './destination/destination.service';
 import { ActivityTabsComponent } from './activity/activity-tabs';
 import { SchedulingModalComponent } from './compose-panel/scheduling/scheduling-modal';
 import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling/scheduling-rules';
@@ -143,6 +145,7 @@ import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling
 export class CreatePostComponent {
     state = inject(ComposeStateService);
     activity = inject(ActivityService);
+    private flags = inject(FlagService);
 
     private dialog = inject(MatDialog);
     private snackbars = inject(SnackbarsThreadService);
@@ -160,7 +163,9 @@ export class CreatePostComponent {
     /** Prod's disabled reasons for the main CTA, in order (mandatory labels last). */
     ctaBlockers = computed(() => {
         const reasons: string[] = [];
-        if (this.state.selectedProfiles().length === 0) reasons.push('At least one valid profile must be configured to perform the action');
+        if (this.state.selectedProfiles().length === 0) reasons.push(this.flags.isOn(NO_DEFAULT_PROFILE)
+            ? 'Select at least one profile: nothing is selected for you.'
+            : 'At least one valid profile must be configured to perform the action');
         if (this.state.isDraft()) {
             if (!this.state.baseText().trim() && this.state.mediaItems().length === 0) reasons.push('A draft must contain at least a message or a media');
         } else if (this.errorCount() > 0) {
