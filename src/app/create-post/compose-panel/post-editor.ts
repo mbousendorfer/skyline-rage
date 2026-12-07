@@ -62,8 +62,8 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
                         <app-custom-field-picker (pick)="insert($event)"></app-custom-field-picker>
                     }
                     @if (expanded()) {
-                        <ap-icon-button type="flat" symbolId="minimize" ariaLabel="Collapse editor"
-                            [apTooltip]="'Collapse editor'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
+                        <ap-icon-button type="flat" symbolId="minimize" ariaLabel="Reduce editor"
+                            [apTooltip]="'Reduce editor'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
                             (onClick)="collapse.emit()"></ap-icon-button>
                     } @else if (canExpand()) {
                         <ap-icon-button type="flat" symbolId="maximize" ariaLabel="Expand editor"
@@ -79,13 +79,24 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
                 }
             </div>
         </div>
-            <div class="editor-footer">
+            <div class="editor-footer" [class.meters]="expanded()">
                 @for (c of counters(); track c.symbol) {
+                    @if (expanded()) {
+                        <!-- Expanded: each network named, its figures, and a bar for the share of its limit used. -->
+                        <div class="meter" [class.warning]="c.level === 'warning'" [class.error]="c.level === 'error'">
+                            <span class="meter-name"><ap-symbol [symbolId]="c.symbol" size="xs" [color]="c.color"></ap-symbol>{{ c.label }}</span>
+                            <span class="meter-value" [apTooltip]="c.tooltip" apTooltipPosition="top" [apTooltipShowDelay]="400">
+                                {{ c.level === 'error' ? c.remaining.replace('-', '') + ' over' : c.used + ' / ' + c.limit }}
+                            </span>
+                            <span class="meter-track" aria-hidden="true"><span class="meter-fill" [style.width.%]="c.pct"></span></span>
+                        </div>
+                    } @else {
                     <span class="ap-textarea-counter" [class.warning]="c.level === 'warning'" [class.error]="c.level === 'error'"
                         [apTooltip]="c.tooltip" apTooltipPosition="top" [apTooltipShowDelay]="400">
                         <ap-symbol [symbolId]="c.symbol" size="xs" [color]="c.color"></ap-symbol>
                         {{ c.remaining }}
                     </span>
+                    }
                 }
             </div>
     `,
@@ -160,6 +171,22 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
             border-radius: 0 0 var(--sys-border-radius-lg) var(--sys-border-radius-lg);
             background: var(--ref-color-grey-05);
         }
+        /* Expanded footer: one meter per network, side by side. */
+        .editor-footer.meters {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ref-spacing-xxs) var(--ref-spacing-md);
+            padding: var(--ref-spacing-xs) var(--ref-spacing-sm);
+        }
+        .meter {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--ref-spacing-xxxs); column-gap: var(--ref-spacing-xxs);
+            font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
+        }
+        .meter-name { display: flex; align-items: center; gap: var(--ref-spacing-xxs); min-width: 0; white-space: nowrap; overflow: hidden; color: var(--sys-text-color-default); }
+        .meter-value { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--sys-text-color-light); }
+        .meter-track { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--ref-color-grey-20); overflow: hidden; }
+        .meter-fill { display: block; height: 100%; border-radius: 2px; background: var(--ref-color-grey-60); transition: width 0.2s ease-out; }
+        .meter.warning { .meter-value { color: var(--ref-color-orange-100); } .meter-fill { background: var(--ref-color-orange-60); } }
+        .meter.error { .meter-value { color: var(--sys-text-color-error); font-weight: var(--sys-text-style-body-bold-weight); } .meter-fill { background: var(--ref-color-red-100); } }
+        @media (prefers-reduced-motion: reduce) { .meter-fill { transition: none; } }
         .ap-textarea-counter {
             /* Prod: 14px figures, 12px network icon, 2px 6px around each counter. */
             display: flex; align-items: center; gap: var(--ref-spacing-xxxs);
@@ -256,7 +283,7 @@ export class PostEditorComponent {
         const fmt = (n: number) => n.toLocaleString('en-US');
         const nets = this.networks();
         if (nets.length === 0) {
-            return [{ label: 'Characters', used: fmt(this.text().length), limit: fmt(10000), symbol: 'facebook', color: 'basic-grey', level: null, remaining: fmt(10000 - this.text().length), tooltip: 'Characters remaining' }];
+            return [{ label: 'Characters', used: fmt(this.text().length), limit: fmt(10000), pct: Math.min(100, this.text().length / 100), symbol: 'facebook', color: 'basic-grey', level: null, remaining: fmt(10000 - this.text().length), tooltip: 'Characters remaining' }];
         }
         return nets.map(n => {
             const rule = NETWORK_RULES[n];
@@ -264,7 +291,7 @@ export class PostEditorComponent {
             const remaining = rule.captionMax - len;
             const level = remaining < 0 ? 'error' : remaining < rule.captionMax * 0.1 ? 'warning' : null;
             return {
-                label: rule.label, used: fmt(len), limit: fmt(rule.captionMax),
+                label: rule.label, used: fmt(len), limit: fmt(rule.captionMax), pct: Math.min(100, (len / rule.captionMax) * 100),
                 // Prod (publishing-editor): the brand '-official' icon; the counter text carries warning / error.
                 symbol: n === 'twitter' ? 'x-official' : `${n}-official`,
                 color: '',
@@ -316,6 +343,13 @@ export class PostEditorComponent {
         return nodesToText(r.cloneContents()).length;
     }
 
+    /** Replaces the whole text through the insert path, so Cmd+Z brings the previous text back. */
+    replaceAll(str: string): void {
+        const r = document.createRange();
+        r.selectNodeContents(this.editor().nativeElement);
+        this.insert(str, r);
+    }
+
     /** Focuses the field with the caret at `offset` (used by the expanded modal on open). */
     focusAt(offset: number): void {
         const el = this.editor().nativeElement;
@@ -325,7 +359,7 @@ export class PostEditorComponent {
 
     /** Current caret offset in the text. */
     caret(): number {
-        return caretOffset(this.editor().nativeElement);
+        return this.savedOffset(this.editor().nativeElement); // a click on a button took the live caret away
     }
 
     onInput(): void {
