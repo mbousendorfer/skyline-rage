@@ -1,5 +1,8 @@
 import { ButtonComponent } from '@agorapulse/ui-components/button';
+import { IconButtonComponent } from '@agorapulse/ui-components/icon-button';
+import { ModalComponent } from '@agorapulse/ui-components/modal';
 import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
+import { MatDialog } from '@angular/material/dialog';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild, isDevMode } from '@angular/core';
 import { captionLength, Network, NETWORK_RULES, NETWORKS } from '../network-rules';
@@ -9,15 +12,19 @@ import { EmojiPickerComponent } from './emoji-picker';
 import { CustomFieldPickerComponent } from './custom-field-picker';
 import { HashtagPickerComponent } from './hashtag-picker';
 import { LocationPickerComponent } from './location-picker';
+import { FlagService } from '../../dev-flags/flags';
+import { EDITOR_EXPAND } from '../../dev-flags/flags-editor';
+import type { ExpandedEditorData } from './expanded-editor-modal';
 import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, setCaret, textToNodes } from './rich-text';
 
 /** Text editor shared by the base post and every customization: chip-aware text field, toolbar, per-network counters. */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-post-editor',
-    imports: [AvatarComponent, EmojiPickerComponent, LocationPickerComponent, CustomFieldPickerComponent, HashtagPickerComponent, ButtonComponent, TooltipDirective, SymbolComponent],
+    host: { '[class.expanded]': 'expanded()' },
+    imports: [AvatarComponent, EmojiPickerComponent, LocationPickerComponent, CustomFieldPickerComponent, HashtagPickerComponent, ButtonComponent, IconButtonComponent, TooltipDirective, SymbolComponent],
     template: `
-        <div class="text-editor" [class.focused]="focused()">
+        <div class="text-editor" [class.focused]="focused()" [class.expanded]="expanded()">
             <!-- Contenteditable, not a textarea, so mentions and custom fields show as chips (DS .ap-tag). The text
                  model is unchanged: rich-text.ts converts between the string and the DOM. -->
             <div #editor class="post-textarea" contenteditable="plaintext-only" spellcheck="true"
@@ -49,12 +56,27 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
                 <div class="toolbar-icons">
                     <app-emoji-picker (pick)="insert($event)"></app-emoji-picker>
                     <app-location-picker [networks]="networks()" [profileId]="profileId()"></app-location-picker>
-                    <app-hashtag-picker (pick)="insert($event)"></app-hashtag-picker>
-                    <app-custom-field-picker (pick)="insert($event)"></app-custom-field-picker>
+                    <!-- Expanded: hashtags and custom fields sit in the modal's side column instead. -->
+                    @if (!expanded()) {
+                        <app-hashtag-picker (pick)="insert($event)"></app-hashtag-picker>
+                        <app-custom-field-picker (pick)="insert($event)"></app-custom-field-picker>
+                    }
+                    @if (expanded()) {
+                        <ap-icon-button type="flat" symbolId="minimize" ariaLabel="Collapse editor"
+                            [apTooltip]="'Collapse editor'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
+                            (onClick)="collapse.emit()"></ap-icon-button>
+                    } @else if (canExpand()) {
+                        <ap-icon-button type="flat" symbolId="maximize" ariaLabel="Expand editor"
+                            [apTooltip]="'Expand editor'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
+                            (onClick)="openExpanded()"></ap-icon-button>
+                    }
                 </div>
+                <!-- Expanded: the Writing Assistant has its own block in the side column. -->
+                @if (!expanded()) {
                 <span [apTooltip]="'Not available in this prototype'" apTooltipPosition="bottom" [apTooltipShowDelay]="400">
                     <ap-button [config]="{ style: 'mermaid' }" symbolId="sparkles" symbolPosition="left" [disabled]="true">Writing Assistant</ap-button>
                 </span>
+                }
             </div>
         </div>
             <div class="editor-footer">
@@ -100,6 +122,15 @@ import { caretOffset, ChipLookup, nodesToText, renderText, richTextSelfCheck, se
             &.grey { background-color: var(--comp-tag-grey-background-color); border-color: var(--comp-tag-grey-border-color); color: var(--comp-tag-grey-text-color); }
         }
         .text-editor { position: relative; }
+        /* Expanded (modal): the field fills the height and scrolls; toolbar and counters stay pinned. */
+        :host(.expanded) { display: flex; flex-direction: column; height: 100%; }
+        .text-editor.expanded {
+            flex: 1; min-height: 0; display: flex; flex-direction: column;
+            .post-textarea { flex: 1; min-height: 0; overflow-y: auto; padding-top: var(--ref-spacing-xs); }
+            /* As in the small editor, the list sits just above the toolbar (40px tall), not over the first lines.
+               ponytail: fixed offset, anchor to the caret if long texts make it feel far. */
+            .mention-list { bottom: 40px; }
+        }
         .mention-list {
             position: absolute; left: var(--ref-spacing-xxs); right: var(--ref-spacing-xxs); z-index: 2; margin: 0; padding: var(--ref-spacing-xxxs); list-style: none;
             background: var(--ref-color-white); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md);
@@ -148,6 +179,15 @@ export class PostEditorComponent {
     profileId = input<string | null>(null);
     private state = inject(ComposeStateService);
     textChange = output<string>();
+    /** Rendered inside the expanded modal: no popovers for hashtags / fields, the toggle collapses. */
+    expanded = input(false);
+    /** Shown in the expanded modal's title, e.g. the customized profile's name. */
+    title = input('Base post');
+    collapse = output<void>();
+
+    private flags = inject(FlagService);
+    private dialog = inject(MatDialog);
+    canExpand = computed(() => this.flags.isOn(EDITOR_EXPAND));
 
     focused = signal(false);
     private editor = viewChild.required<ElementRef<HTMLDivElement>>('editor');
@@ -216,7 +256,7 @@ export class PostEditorComponent {
         const fmt = (n: number) => n.toLocaleString('en-US');
         const nets = this.networks();
         if (nets.length === 0) {
-            return [{ symbol: 'facebook', color: 'basic-grey', level: null, remaining: fmt(10000 - this.text().length), tooltip: 'Characters remaining' }];
+            return [{ label: 'Characters', used: fmt(this.text().length), limit: fmt(10000), symbol: 'facebook', color: 'basic-grey', level: null, remaining: fmt(10000 - this.text().length), tooltip: 'Characters remaining' }];
         }
         return nets.map(n => {
             const rule = NETWORK_RULES[n];
@@ -224,6 +264,7 @@ export class PostEditorComponent {
             const remaining = rule.captionMax - len;
             const level = remaining < 0 ? 'error' : remaining < rule.captionMax * 0.1 ? 'warning' : null;
             return {
+                label: rule.label, used: fmt(len), limit: fmt(rule.captionMax),
                 // Prod (publishing-editor): the brand '-official' icon; the counter text carries warning / error.
                 symbol: n === 'twitter' ? 'x-official' : `${n}-official`,
                 color: '',
@@ -243,6 +284,48 @@ export class PostEditorComponent {
         const ids = pid ? [pid] : this.state.selectedProfiles().filter(p => p.network === n && !this.state.isCustomized(p.id)).map(p => p.id);
         if (!ids.length) return captionLength(this.text(), n);
         return Math.max(...ids.map(id => captionLength(this.state.resolveText(this.text(), id), n)));
+    }
+
+    /** Opens this editor's text in the large modal; the caret carries across both ways. */
+    private opening = false;
+    async openExpanded(): Promise<void> {
+        if (this.opening) return; // a double click must not stack two modals
+        this.opening = true;
+        const { ExpandedEditorModalComponent } = await import('./expanded-editor-modal'); // lazy: the modal imports this editor
+        const el = this.editor().nativeElement;
+        const data: ExpandedEditorData = {
+            text: this.text, networks: this.networks, profileId: this.profileId(), title: this.title(), placeholder: this.placeholder(),
+            caret: this.savedOffset(el),
+            onText: t => this.textChange.emit(t),
+        };
+        ModalComponent.openDialog(this.dialog, { matDialogConfig: { data, maxWidth: '95vw', autoFocus: false }, backdropCloseEnable: true }, ExpandedEditorModalComponent)
+            .afterClosed().subscribe(() => {
+                this.opening = false;
+                // The new text arrives through [text] on the next render: place the caret after it.
+                setTimeout(() => { el.focus(); setCaret(el, Math.min(data.caret, this.text().length)); });
+            });
+    }
+
+    /** The caret offset the click on the toggle took away: the live caret, else the last saved one, else the end. */
+    private savedOffset(el: HTMLElement): number {
+        if (el.contains(document.getSelection()?.anchorNode ?? null)) return caretOffset(el);
+        if (!this.savedRange || !el.contains(this.savedRange.startContainer)) return this.text().length;
+        const r = document.createRange();
+        r.setStart(el, 0);
+        r.setEnd(this.savedRange.startContainer, this.savedRange.startOffset);
+        return nodesToText(r.cloneContents()).length;
+    }
+
+    /** Focuses the field with the caret at `offset` (used by the expanded modal on open). */
+    focusAt(offset: number): void {
+        const el = this.editor().nativeElement;
+        el.focus();
+        setCaret(el, Math.min(offset, this.text().length));
+    }
+
+    /** Current caret offset in the text. */
+    caret(): number {
+        return caretOffset(this.editor().nativeElement);
     }
 
     onInput(): void {
@@ -333,7 +416,8 @@ export class PostEditorComponent {
     private mentionKey(e: KeyboardEvent): boolean {
         const results = this.mentionResults();
         if (this.mention() === null) return false;
-        if (e.key === 'Escape') { e.preventDefault(); this.mention.set(null); return true; }
+        // stopPropagation: inside a modal, Escape closes the list, not the modal.
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.mention.set(null); return true; }
         if (!results.length) return false;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();

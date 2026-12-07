@@ -9,7 +9,7 @@ import { FormsModule } from '@angular/forms';
 import { TextToolPopoverComponent } from './text-tool-popover';
 
 /** The workspace's saved hashtag lists (mocked). */
-const HASHTAG_LISTS = [
+export const HASHTAG_LISTS = [
     { name: 'Brand', text: '#agorapulse #socialmedia #smm' },
     { name: 'Product launch', text: '#newfeature #productlaunch #saas #marketing' },
     { name: 'Events', text: '#webinar #livestream #community' },
