@@ -26,8 +26,14 @@ client) et `&view=comments|history` (onglet ouvert, conservé au rechargement).
 - **Plus de déclencheur dans l'en-tête, plus de 4e colonne.** Conversation et History prennent la place de l'aperçu ;
   l'éditeur reste visible, on peut traiter une remarque tout de suite. L'aperçu est masqué (`display: none`), pas
   détruit : son défilement est conservé (vérifié).
-- **Post neuf : aucun onglet.** Il n'y a rien à montrer ; la prod désactive aussi ses icônes avant le premier
-  enregistrement.
+- **Post neuf : Preview + Recommendations seulement.** Conversation et History n'ont rien à montrer ; la prod
+  désactive aussi leurs icônes avant le premier enregistrement. `?post=new&view=comments` retombe sur Preview.
+- **Onglet Recommendations (ajout proto, pas de prod), `?view=tips`.** Une carte par network sélectionné : bonnes
+  pratiques cochées (fait / à faire) sur le post tel qu'il sera publié, plus des conseils fixes (info). Un conseil
+  n'est « fait » que si tous les profils du network le respectent ; un post vide n'en coche aucun. Règles et seuils
+  dans `network-rules.ts` (`networkTips`, `TRUNCATE_AT`, `X_SHORT`, partagés avec les issues info de l'aperçu),
+  vérifiés par `tools/network-tips.check.ts`. En bas, une carte « Try Archie » (bouton MermAId, comme Writing
+  Assistant) : pas d'intégration, un snackbar confirme.
 - **Chaque onglet a son titre**, au style et à la hauteur de « Social Media Preview » : « Post conversation » et
   « Post history », libellés de la prod.
 - **Le nombre de commentaires reste visible** dans l'onglet (« Conversation 4 », compteur DS).

@@ -1,6 +1,6 @@
 import { SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thread';
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { captionLength, Network, NETWORK_RULES, NETWORKS } from './network-rules';
+import { captionLength, hashtagCount, Network, NETWORK_RULES, NETWORKS, TRUNCATE_AT, X_SHORT } from './network-rules';
 import type { TaggedUser } from './compose-panel/tag-modal.component';
 import { AiMetadata, MediaCrop, MediaFileIssue, mediaFileIssues, mediaIssues, MediaThumbnail, NO_CROP } from './media-rules';
 
@@ -9,9 +9,7 @@ export const FACEBOOK_VIDEO_TITLE_MAX = 200;
 /** features-by-service: instagram limits. */
 export const INSTAGRAM = { firstCommentMax: 2200, maxHashtags: 30, maxUserTags: 20, maxProductTags: 5 };
 
-export function hashtagCount(text: string): number {
-    return text.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0;
-}
+export { hashtagCount };
 
 /** A web address with a dotted host; the scheme may be left out ("yourwebsite.com/page"). */
 export function isValidUrl(value: string): boolean {
@@ -663,9 +661,9 @@ export class ComposeStateService {
             if (xTags > X_LIMITS.maxUserTags) add('MAX_USER_TAG', 'error', 'Too many user tags', `${xTags} user tags, limit is ${X_LIMITS.maxUserTags}`);
         }
         // D2: tips invented by the proto, kept as additions (prod has no "info" issues).
-        if (n === 'linkedin' && len > 700 && len <= max) add('LI_SEE_MORE', 'info', 'Text will be collapsed', 'LinkedIn shows about 700 characters before "see more"');
-        if (n === 'instagram' && len > 125 && len <= max) add('IG_TRUNCATED', 'info', 'Caption will be truncated in the feed', `${fmt(len)} characters, the first 125 show before "more"`);
-        if (n === 'twitter' && len > 100 && len <= max) add('X_LENGTH', 'info', 'Shorter posts get more engagement', `${fmt(len)} characters, under 100 performs best`);
+        if (n === 'linkedin' && len > TRUNCATE_AT.linkedin && len <= max) add('LI_SEE_MORE', 'info', 'Text will be collapsed', `LinkedIn shows about ${TRUNCATE_AT.linkedin} characters before "see more"`);
+        if (n === 'instagram' && len > TRUNCATE_AT.instagram && len <= max) add('IG_TRUNCATED', 'info', 'Caption will be truncated in the feed', `${fmt(len)} characters, the first ${TRUNCATE_AT.instagram} show before "more"`);
+        if (n === 'twitter' && len > X_SHORT && len <= max) add('X_LENGTH', 'info', 'Shorter posts get more engagement', `${fmt(len)} characters, under ${X_SHORT} performs best`);
         return out;
     }
 

@@ -17,7 +17,7 @@ export const AUDIENCE_NOTE = { internal: 'Visible to your team only', external: 
 /** Which mock post is shown (URL ?post=, no UI): new, saved without comments, with team comments, with a client reply, a long thread. */
 export type PostState = 'new' | 'quiet' | 'active' | 'client' | 'long';
 /** The preview column's open tab besides Preview. */
-export type ActivityView = 'comments' | 'history';
+export type ActivityView = 'comments' | 'history' | 'tips';
 
 const MINUTE = 60_000;
 /** Today, a few minutes ago: stays today whatever the hour the mocks load. */
@@ -108,7 +108,8 @@ export class ActivityService {
     private params = new URLSearchParams(location.search);
 
     postState = signal<PostState>(pick(this.params.get('post'), ['new', 'quiet', 'active', 'client', 'long'], 'active'));
-    view = signal<ActivityView | null>(pick(this.params.get('view'), ['comments', 'history'], null));
+    /** A new post has no conversation or history: only the tips view survives ?post=new. */
+    view = signal<ActivityView | null>(pick(this.params.get('view'), this.postState() === 'new' ? ['tips'] : ['comments', 'history', 'tips'], null));
 
     isNew = computed(() => this.postState() === 'new');
 

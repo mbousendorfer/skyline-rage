@@ -1,45 +1,55 @@
 // mode: angular · design-guidelines · DS: @agorapulse/ui-components (npm @latest)
 import { TabComponent, TabsComponent } from '@agorapulse/ui-components/tabs';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from '@angular/core';
-import { ActivityService } from './activity.service';
+import { ActivityService, ActivityView } from './activity.service';
 import { CommentComposerComponent } from './comment-composer';
 import { CommentThreadComponent } from './comment-thread';
 import { HistoryListComponent, HistorySortComponent } from './history-list';
+import { RecommendationsComponent } from './recommendations';
 
 /**
  * Direction A: the preview column gets prod's published-post tabs (Preview, Conversation, History). No fourth column:
  * comments and history take the preview's place while the editor stays in view, so a remark can be acted on at once.
- * Nothing shows on a new post.
+ * Recommendations (proto addition) closes the row; on a new post it is the only tab next to Preview.
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-activity-tabs',
-    imports: [TabsComponent, TabComponent, CommentComposerComponent, CommentThreadComponent, HistoryListComponent, HistorySortComponent],
+    imports: [TabsComponent, TabComponent, CommentComposerComponent, CommentThreadComponent, HistoryListComponent, HistorySortComponent, RecommendationsComponent],
     host: { '[class.open]': 'activity.view() !== null', '(document:keydown.escape)': 'onEscape($event)' },
     template: `
-        @if (!activity.isNew()) {
-            <ap-tabs class="tabs" [selectedIndex]="index()" (tabChange)="select($event.index)">
-                <ap-tab label="Preview"></ap-tab>
-                <ap-tab label="Conversation" [counter]="activity.messages().length || undefined"></ap-tab>
-                <ap-tab label="History"></ap-tab>
-            </ap-tabs>
-            @switch (activity.view()) {
-                @case ('comments') {
-                    <div class="view" role="tabpanel" aria-labelledby="activity-title">
-                        <h2 class="title" id="activity-title">Post conversation</h2>
-                        <app-comment-thread class="scroll"></app-comment-thread>
-                        <app-comment-composer class="composer"></app-comment-composer>
-                    </div>
+        <ap-tabs class="tabs" [selectedIndex]="index()" (tabChange)="select($event.index)">
+            @for (tab of tabs(); track tab) {
+                @switch (tab) {
+                    @case ('comments') { <ap-tab label="Conversation" [counter]="activity.messages().length || undefined"></ap-tab> }
+                    @case ('history') { <ap-tab label="History"></ap-tab> }
+                    @case ('tips') { <ap-tab label="Recommendations"></ap-tab> }
+                    @default { <ap-tab label="Preview"></ap-tab> }
                 }
-                @case ('history') {
-                    <div class="view" role="tabpanel" aria-labelledby="activity-title">
-                        <div class="title-row">
-                            <h2 class="title" id="activity-title">Post history</h2>
-                            @if (activity.history().length) { <app-history-sort></app-history-sort> }
-                        </div>
-                        <app-history-list class="scroll history"></app-history-list>
+            }
+        </ap-tabs>
+        @switch (activity.view()) {
+            @case ('comments') {
+                <div class="view" role="tabpanel" aria-labelledby="activity-title">
+                    <h2 class="title" id="activity-title">Post conversation</h2>
+                    <app-comment-thread class="scroll"></app-comment-thread>
+                    <app-comment-composer class="composer"></app-comment-composer>
+                </div>
+            }
+            @case ('history') {
+                <div class="view" role="tabpanel" aria-labelledby="activity-title">
+                    <div class="title-row">
+                        <h2 class="title" id="activity-title">Post history</h2>
+                        @if (activity.history().length) { <app-history-sort></app-history-sort> }
                     </div>
-                }
+                    <app-history-list class="scroll history"></app-history-list>
+                </div>
+            }
+            @case ('tips') {
+                <div class="view" role="tabpanel" aria-labelledby="activity-title">
+                    <h2 class="title" id="activity-title">Recommendations</h2>
+                    <app-recommendations class="scroll"></app-recommendations>
+                </div>
             }
         }
     `,
@@ -70,11 +80,14 @@ import { HistoryListComponent, HistorySortComponent } from './history-list';
 export class ActivityTabsComponent {
     activity = inject(ActivityService);
     private host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
-    index = computed(() => ({ comments: 1, history: 2 } as Record<string, number>)[this.activity.view() ?? ''] ?? 0);
+    /** A new post has nothing to discuss or trace yet. */
+    tabs = computed<('preview' | ActivityView)[]>(() => this.activity.isNew() ? ['preview', 'tips'] : ['preview', 'comments', 'history', 'tips']);
+    index = computed(() => Math.max(0, this.tabs().indexOf(this.activity.view() ?? 'preview')));
 
     select(index: number): void {
-        if (index === 0) this.activity.close(false);
-        else this.activity.open(index === 1 ? 'comments' : 'history');
+        const tab = this.tabs()[index];
+        if (tab === 'preview') this.activity.close(false);
+        else this.activity.open(tab);
     }
 
     onEscape(event: Event): void { if (ActivityService.escapeIsOurs(event, this.host)) this.activity.close(); }
