@@ -96,5 +96,30 @@
   "width": 1280,
   "height": 720,
   "js": "document.querySelector('app-labels-select ap-icon-button button').click();"
+ },
+ {
+  "file": "docs/labels-header/off-partial-1280.jpg",
+  "url": "http://localhost:4294/?demo=labels-partial",
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "file": "docs/labels-header/off-partial-1440.jpg",
+  "url": "http://localhost:4294/?demo=labels-partial",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/labels-header/on-partial-1440.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-partial",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "file": "docs/labels-header/on-long-open-1280.jpg",
+  "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-long",
+  "width": 1280,
+  "height": 720,
+  "js": "document.querySelectorAll('app-labels-header ap-button button')[3].click();"
  }
 ]
