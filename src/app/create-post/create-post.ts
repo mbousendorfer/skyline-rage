@@ -22,10 +22,10 @@ import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling
     imports: [ButtonComponent, IconButtonComponent, ActionDropdownComponent, ActionDropdownTriggerDirective, SnackbarsThreadComponent, TooltipDirective, ProfilesPanelComponent, ComposePanelComponent, PreviewPanelComponent, ActivityTabsComponent],
     template: `
         <div class="modal-container">
-            <header class="modal-header">
+            <header class="modal-header" [class.draft]="state.isDraft()">
                 <!-- Prod (publishing-composer-header): title, close on the right. History and conversation are tabs of the preview column (ACTIVITY.md). Minimize is out of scope. -->
                 <div class="header-left">
-                <h2 class="modal-title">Create post</h2>
+                <h2 class="modal-title">{{ state.isDraft() ? 'Create draft' : 'Create post' }}</h2>
                 </div>
                     <ap-icon-button symbolId="close" ariaLabel="Close" type="flat" (onClick)="requestClose()"></ap-icon-button>
             </header>
@@ -113,7 +113,11 @@ import { ScheduleDates, formatDay, formatTime } from './compose-panel/scheduling
             height: 60px; padding: 0 var(--ref-spacing-sm) 0 var(--ref-spacing-md);
             border-bottom: 1px solid var(--ref-color-grey-20);
             flex-shrink: 0; background: var(--ref-color-white);
+            transition: background-color 150ms ease-out;
         }
+        /* Draft: the header takes the grey Status background, so the mode reads at a glance. */
+        .modal-header.draft { background: var(--comp-status-grey-background-color); }
+        @media (prefers-reduced-motion: reduce) { .modal-header { transition: none; } }
         .header-left { display: flex; align-items: center; gap: var(--ref-spacing-lg); }
         /* Prod 20px/800; h0 is the DS's 20px style (900). */
         .modal-title { font-size: var(--sys-text-style-h0-size); font-weight: var(--sys-text-style-h0-weight); line-height: var(--sys-text-style-h2-line-height); color: var(--sys-text-color-default); margin: 0; }
