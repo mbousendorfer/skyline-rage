@@ -41,7 +41,7 @@ L'ordre de gauche à droite : titre, labels, puis ×.
 - **« Add label »** utilise l'icône DS `tag--plus` et ouvre le picker complet de main (groupes « Required - … »
   puis « Labels », avec « Create label »).
 - **Brouillon, ou aucun profil sélectionné** : la règle ne bloque pas, comme en prod. Le bouton passe en gris et
-  affiche « Campaign: None ».
+  affiche « Campaign: None ». Choix validé par Matthieu le 7 déc. 2026 : gris, pas rouge comme l'icône de main.
 - **Clic sur la ligne de l'aperçu** « Add the required mandatory labels » : il ouvre le dropdown de la 1re règle
   vide.
 - **Pas de « Create label » dans une règle** : un label créé là n'appartiendrait à aucune règle, donc il ne
@@ -105,8 +105,7 @@ Avant = flag éteint, comme main. Après = `labels-in-header`. Les deux utilisen
 
 ## Questions ouvertes (non bloquantes)
 
-1. En brouillon, une règle vide doit-elle rester grise avec « None » (mon choix) ou rouge (main) ?
-2. Le nom « close » du × des chips : à remonter à l'équipe DS.
+1. Le nom « close » du × des chips : à remonter à l'équipe DS.
 
 ## Vérification
 
