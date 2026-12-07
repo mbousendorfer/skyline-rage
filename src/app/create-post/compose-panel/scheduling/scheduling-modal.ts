@@ -25,8 +25,9 @@ import { addToAll, applyBlocker, applyTimeToAll, BLOCKER_MISSING, canAddDate, is
     template: `
         <ng-template #sideTemplate>
             <div class="side">
+                <h3 class="side-title">Your schedule</h3>
                 <app-schedule-calendar [selected]="preview()" [counts]="counts()" (pick)="preview.set($event)"></app-schedule-calendar>
-                <app-schedule-day-posts [day]="preview()" [posts]="dayPosts()"></app-schedule-day-posts>
+                <app-schedule-day-posts [day]="preview()" [posts]="dayPosts()" [canSchedule]="addTargets() > 0" (schedule)="openAddAll()"></app-schedule-day-posts>
             </div>
         </ng-template>
 
@@ -69,12 +70,13 @@ import { addToAll, applyBlocker, applyTimeToAll, BLOCKER_MISSING, canAddDate, is
             <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="addAllOpen()" [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true"
                 [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop" (backdropClick)="closeAddAll()" (detach)="closeAddAll()" (overlayKeydown)="onAddAllKey($event)">
                 <div class="popover" role="dialog" aria-label="Add date to all profiles" cdkTrapFocus>
-                    <app-schedule-add-all #addAllPopover [counts]="counts()" (apply)="addAll($event)" (cancel)="closeAddAll()"></app-schedule-add-all>
+                    <app-schedule-add-all #addAllPopover [counts]="counts()" [day]="preview()" (apply)="addAll($event)" (cancel)="closeAddAll()"></app-schedule-add-all>
                 </div>
             </ng-template>
         }
     `,
     styles: [`
+        .side-title { margin: 0; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
         .side { display: flex; flex-direction: column; gap: var(--ref-spacing-md); width: 252px; }
         .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 0 var(--ref-spacing-sm); background: var(--ref-color-white); border-bottom: 1px solid var(--ref-color-grey-20); }
         .count { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
@@ -101,7 +103,9 @@ export class SchedulingModalComponent {
     counts = computed(() => this.posts.reduce((m, p) => m.set(startOfDay(p.t), (m.get(startOfDay(p.t)) ?? 0) + 1), new Map<number, number>()));
     dayPosts = computed(() => { const d = this.preview(); return d === null ? [] : this.posts.filter(p => startOfDay(p.t) === d).sort((a, b) => a.t - b.t); });
 
-    blocker = computed(() => applyBlocker(this.dates(), this.now()));
+    /** Something was scheduled on open (seeded profiles only): Apply with no date then clears it. */
+    private readonly hadDates = Object.values(this.dates()).some(l => l.length);
+    blocker = computed(() => applyBlocker(this.dates(), this.now(), this.hadDates));
     hasDates = computed(() => Object.values(this.dates()).some(l => l.length));
     addTargets = computed(() => this.data.profiles.filter(p => this.canAdd(p)).length);
 
@@ -110,7 +114,7 @@ export class SchedulingModalComponent {
     private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     canAdd = (p: Profile) => canAddDate(p, this.dates()[p.id]);
-    missing = (p: Profile) => this.blocker() === BLOCKER_MISSING && !this.dates()[p.id].length;
+    missing = (p: Profile) => this.blocker() === BLOCKER_MISSING && this.hasDates() && !this.dates()[p.id].length;
     dup = (id: string, i: number) => isDuplicate(this.dates()[id], i);
 
     // ── Edits: each one writes the profile's own list, sorted ──
@@ -128,7 +132,7 @@ export class SchedulingModalComponent {
     }
     addDate(p: Profile): void {
         this.now.set(Date.now());
-        const t = nextDate(this.dates()[p.id], this.now());
+        const t = nextDate(this.dates()[p.id], this.now(), this.preview());
         const list = sortDates([...this.dates()[p.id], t]);
         this.dates.update(d => ({ ...d, [p.id]: list }));
         this.preview.set(startOfDay(t));
@@ -145,7 +149,10 @@ export class SchedulingModalComponent {
 
     // ── Add date to all profiles ──
 
+    /** What opened the popover (the top button or the left pane's CTA): focus goes back to it. */
+    private opener: HTMLElement | null = null;
     openAddAll(): void {
+        this.opener = document.activeElement as HTMLElement | null;
         this.addAllOpen.set(true);
         // Focus lands on the calendar's selected day, the form's first stop.
         setTimeout(() => this.addAllPopover()?.focus());
@@ -169,7 +176,7 @@ export class SchedulingModalComponent {
         return this.row(id)?.querySelectorAll('app-schedule-date')[i]?.querySelector('app-schedule-day button') ?? null;
     }
     private rowAdd(id: string): HTMLButtonElement | null { return this.row(id)?.querySelector('.add button') ?? null; }
-    private focusAddAll(): void { setTimeout(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.add-all button')?.focus()); }
+    private focusAddAll(): void { setTimeout(() => (this.opener ?? this.host.nativeElement.querySelector<HTMLButtonElement>('.add-all button'))?.focus()); }
 
     apply(): void {
         this.now.set(Date.now());

@@ -11,14 +11,14 @@ import { TooltipDirective } from '@agorapulse/ui-components/tooltip';
 import { SymbolComponent } from '@agorapulse/ui-symbol';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import dayjs from 'dayjs';
 import type { Profile } from '../../compose-state';
 import type { Network } from '../../network-rules';
 import { ScheduleCalendarComponent, ScheduleTimeComponent, startOfDay } from './schedule-fields';
 import type { ScheduledPost } from './scheduled-posts';
-import { at, defaultSlot, formatTime, hhmm, recommendedSlots, TIME_IN_PAST, timeLabel, TWITTER_ONE_DATE, zoneOf } from './scheduling-rules';
+import { at, defaultSlot, formatTime, hhmm, nextDate, recommendedSlots, TIME_IN_PAST, timeLabel, TWITTER_ONE_DATE, zoneOf } from './scheduling-rules';
 
 const HELP_URL = 'https://support.agorapulse.com/en/articles/8769280-how-to-create-and-schedule-a-post-in-agorapulse#h_91898f6b11';
 
@@ -74,13 +74,17 @@ export class ScheduleProfileComponent {
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-schedule-day-posts',
-    imports: [AvatarComponent],
+    imports: [AvatarComponent, ButtonComponent],
     template: `
         @if (day() === null) {
             <p class="empty">View your already scheduled posts by selecting a date above</p>
         } @else {
             <h3 class="title">@if (isToday()) { Today } @else { {{ dayName() }} <span class="year">{{ year() }}</span> }</h3>
             <p class="count">{{ posts().length ? posts().length + ' posts already scheduled' : 'No scheduled posts yet' }}</p>
+            <!-- The calendar is a lookup: picking a day only previews it. This is its way into scheduling. -->
+            @if (canSchedule() && !isPast()) {
+                <ap-button class="schedule" [config]="{ style: 'secondary', color: 'blue' }" symbolId="calendar--plus" symbolPosition="left" (click)="schedule.emit()">Schedule on {{ shortDay() }}</ap-button>
+            }
             <ul class="posts">
                 @for (post of posts(); track post.id) {
                     <li class="post">
@@ -98,6 +102,7 @@ export class ScheduleProfileComponent {
         .title { font-size: var(--sys-text-style-h4-size); font-weight: var(--sys-text-style-h4-weight); line-height: var(--sys-text-style-h4-line-height); color: var(--sys-text-color-default); }
         .year { font-weight: var(--ref-font-weight-regular); color: var(--sys-text-color-light); }
         .count { font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-light); }
+        .schedule { align-self: flex-start; }
         .posts { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
         .post { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md); background: var(--ref-color-white); }
         .meta { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); min-width: 0; }
@@ -109,7 +114,13 @@ export class ScheduleProfileComponent {
 export class ScheduleDayPostsComponent {
     day = input<number | null>(null);
     posts = input<ScheduledPost[]>([]);
+    /** Some profile can still take a date. */
+    canSchedule = input(true);
+    schedule = output<void>();
     isToday = computed(() => this.day() === startOfDay(Date.now()));
+    /** Today after its last slot: nothing left to schedule on it. */
+    isPast = computed(() => startOfDay(nextDate([], Date.now(), this.day())) !== this.day());
+    shortDay = computed(() => (this.isToday() ? 'today' : dayjs(this.day()!).format('ddd, MMM D')));
     dayName = computed(() => dayjs(this.day()!).format('dddd, MMMM D'));
     year = computed(() => dayjs(this.day()!).format('YYYY'));
     time = formatTime;
@@ -227,11 +238,14 @@ export class RecommendedTriggerComponent {
         .actions { display: flex; justify-content: flex-end; gap: var(--ref-spacing-xxs); }
     `],
 })
-export class ScheduleAddAllComponent {
+export class ScheduleAddAllComponent implements OnInit {
     counts = input<Map<number, number>>(new Map());
+    /** The day picked on the left calendar, if any: the form starts on it. */
+    day = input<number | null>(null);
     apply = output<number>();
     cancel = output<void>();
     draft = signal(defaultSlot());
+    ngOnInit(): void { this.draft.set(nextDate([], Date.now(), this.day())); }
     dayOf = computed(() => startOfDay(this.draft()));
     readonly at = at;
     readonly hhmm = hhmm;
