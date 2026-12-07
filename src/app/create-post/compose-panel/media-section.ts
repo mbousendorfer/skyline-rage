@@ -11,6 +11,8 @@ import { afterNextRender, ChangeDetectionStrategy, ChangeDetectorRef, Component,
 import { NgTemplateOutlet } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { NETWORK_RULES } from '../network-rules';
+import { FlagService } from '../../dev-flags/flags';
+import { MEDIA_AUTO_CROP } from '../../dev-flags/flags-media';
 import { ComposeStateService, MediaItem } from '../compose-state';
 import { ALT_TEXT_MAX, formatDuration, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { SeverityIconComponent } from '../severity-icon';
@@ -153,6 +155,13 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                 <div class="status-line">
                     <span class="status">{{ status() }}</span>
                 </div>
+                @if (autoCrop(); as a) {
+                    <!-- Flag media-auto-crop-customize: an offer, not an issue (issues stay in the preview checks). -->
+                    <div class="status-line">
+                        <span class="status">Not sized for {{ a.networks }}</span>
+                        <button type="button" class="ap-link standalone" (click)="state.autoCropCustomize(a.ids)">Customize with the right crop</button>
+                    </div>
+                }
                 <span [id]="helpId()" class="visually-hidden">Press Enter to edit, Delete to remove. To reorder, press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.</span>
                 <span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
             }
@@ -196,6 +205,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         .status.problem { color: var(--sys-text-color-default); }
         .status-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; min-height: 24px; }
         .status-line:empty { display: none; }
+        .status-line .ap-link { font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); }
         .refusals { display: flex; align-items: flex-start; gap: var(--ref-spacing-xxs); }
         .refusal-lines { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); flex: 1; }
 
@@ -350,6 +360,16 @@ export class MediaSectionComponent {
         const videos = this.list().filter(m => m.type === 'video').length;
         const count = mediaCountLine(this.networks(), this.list().length - videos, videos);
         return count ? `${this.summary()} · ${count}` : this.summary();
+    });
+
+    private flags = inject(FlagService);
+    /** Base post only: the profiles whose network wants another crop, and their networks in words. */
+    autoCrop = computed(() => {
+        if (this.target() !== null || this.uploading() || !this.flags.isOn(MEDIA_AUTO_CROP)) return null;
+        const ids = this.state.unoptimizedProfiles().map(p => p.id);
+        if (!ids.length) return null;
+        const networks = [...new Set(ids.map(id => this.state.profileNetwork(id)))].map(n => NETWORK_RULES[n].label).join(', ');
+        return { ids, networks };
     });
 
     thumbLabel(item: MediaItem, index: number): string {
