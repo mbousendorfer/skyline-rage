@@ -63,7 +63,7 @@ import { addToAll, applyBlocker, applyTimeToAll, BLOCKER_MISSING, canAddDate, is
         </ng-template>
 
         <ap-modal [closable]="true" [sidePaneTemplate]="sideTemplate" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"
-            [sidePaneStyle]="sidePaneStyle" [containerStyle]="{ width: '780px' }" [footerStyle]="{ 'margin-top': '0' }"></ap-modal>
+            [sidePaneStyle]="sidePaneStyle" [containerStyle]="{ width: '780px', height }" [footerStyle]="{ 'margin-top': '0' }"></ap-modal>
 
         <!-- "Add date to all profiles" floats over the list; the left pane only shows what is scheduled. -->
         @if (addOrigin(); as origin) {
@@ -77,7 +77,9 @@ import { addToAll, applyBlocker, applyTimeToAll, BLOCKER_MISSING, canAddDate, is
     `,
     styles: [`
         .side-title { margin: 0; font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
-        .side { display: flex; flex-direction: column; gap: var(--ref-spacing-md); width: 252px; }
+        /* Fixed modal height: the day's posts scroll instead of growing the modal. */
+        .side { display: flex; flex-direction: column; gap: var(--ref-spacing-md); width: 252px; flex: 1; min-height: 0; }
+        .side app-schedule-day-posts { flex: 1; min-height: 0; }
         .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 0 var(--ref-spacing-sm); background: var(--ref-color-white); border-bottom: 1px solid var(--ref-color-grey-20); }
         .count { font-size: var(--sys-text-style-body-bold-size); font-weight: var(--sys-text-style-body-bold-weight); color: var(--sys-text-color-default); }
         .rows { list-style: none; margin: 0; padding: 0 0 var(--ref-spacing-sm); }
@@ -88,7 +90,9 @@ import { addToAll, applyBlocker, applyTimeToAll, BLOCKER_MISSING, canAddDate, is
 export class SchedulingModalComponent {
     readonly ref = inject<MatDialogRef<SchedulingModalComponent, ScheduleDates>>(MatDialogRef);
     readonly data = inject<SchedulingData>(MAT_DIALOG_DATA);
-    readonly sidePaneStyle = { width: '300px', 'box-sizing': 'border-box', background: 'var(--ref-color-grey-05)', 'border-right': '1px solid var(--ref-color-grey-20)', 'overflow-y': 'auto' };
+    /** Both panes share one fixed height, so the modal never grows with the day's posts. */
+    readonly height = 'min(760px, 90vh)';
+    readonly sidePaneStyle = { width: '300px', height: this.height, 'box-sizing': 'border-box', background: 'var(--ref-color-grey-05)', 'border-right': '1px solid var(--ref-color-grey-20)', 'overflow-y': 'auto', display: 'flex', 'flex-direction': 'column' };
     readonly twitterOnly = TWITTER_ONE_DATE;
     readonly day = startOfDay;
     readonly positions: ConnectedPosition[] = [{ originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 }];
