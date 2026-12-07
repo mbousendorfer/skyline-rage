@@ -38,7 +38,7 @@ const SCENARIOS: Record<string, { media: Seed[]; start?: number; focusAlt?: bool
     // Instagram only, not a Reel (carousel): no uploaded thumbnail (customThumbAllowed false).
     igcarousel: { media: ['kitchen-team.jpg', 'showroom-tour.mp4'], start: 1, setup: s => s.setSelected(checkedOn(s, ['instagram'])) },
 
-    // ── Priority 1, media fix (flags media-issue-per-file, media-replace-reorder): the tray only, no editor ──
+    // ── Priority 1, media fix (flag media-issue-per-file): the tray only, no editor ──
     // One image at the recommended 4:5, light enough for every network.
     'fix-ok': { noEditor: true, media: [['kitchen-team.jpg', { sizeBytes: 1.4 * MB }]] },
     // 12 MB: over Instagram and LinkedIn (8 MB) and X (5 MB); Instagram has no pixel cap for images.
@@ -56,7 +56,7 @@ const SCENARIOS: Record<string, { media: Seed[]; start?: number; focusAlt?: bool
     ] },
     // 620 MB: over LinkedIn (500 MB) and X (512 MB). A lone video is a Reel on Instagram, so its 16:9 also warns. Compression is simulated.
     'fix-video': { noEditor: true, media: [['showroom-tour.mp4', { name: 'showroom-tour-4k.mp4', sizeBytes: 620 * MB }]] },
-    // 4 clean images with alt text and a 4:5 crop on the 3rd, to replace it or reorder by keyboard.
+    // 4 clean images with alt text and a 4:5 crop on the 3rd, to reorder by keyboard.
     'fix-replace': { noEditor: true, media: [
         ['kitchen-team.jpg', { sizeBytes: 1.4 * MB, alt: 'Team cooking in the showroom kitchen' }],
         ['sofa-detail.jpg', { sizeBytes: 1.2 * MB }],
