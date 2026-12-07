@@ -77,10 +77,8 @@
   "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-partial",
   "width": 1280,
   "height": 720,
-  "js": "document.querySelector('app-labels-header app-labels-select ap-button button').focus();",
+  "js": "document.querySelector('app-labels-header .missing button').focus();",
   "keys": [
-   "Enter",
-   "ArrowDown",
    "Enter"
   ]
  },
@@ -116,11 +114,11 @@
   "height": 900
  },
  {
-  "file": "docs/labels-header/on-long-open-1280.jpg",
+  "file": "docs/labels-header/on-missing-click-1280.jpg",
   "url": "http://localhost:4294/?flags=labels-in-header&demo=labels-long",
   "width": 1280,
   "height": 720,
-  "js": "document.querySelectorAll('app-labels-header ap-button button')[3].click();"
+  "js": "document.querySelector('app-labels-header .missing button').click();"
  },
  {
   "file": "docs/labels-header/on-mixed-1280.jpg",
