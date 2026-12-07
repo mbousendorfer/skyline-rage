@@ -1,5 +1,4 @@
 import { Injectable, signal } from '@angular/core';
-import { MEDIA_FLAGS } from './flags-media';
 import { DESTINATION_FLAGS } from './flags-destination';
 import { LABELS_FLAGS } from './flags-labels';
 
@@ -17,7 +16,6 @@ export interface FlagGroup {
 
 /** Each priority owns its own registry file, so parallel branches never edit the same lines. */
 export const FLAG_GROUPS: readonly FlagGroup[] = [
-    { title: 'Media: check and fix', flags: MEDIA_FLAGS },
     { title: 'What goes out, and where', flags: DESTINATION_FLAGS },
     { title: 'Labels', flags: LABELS_FLAGS },
 ];

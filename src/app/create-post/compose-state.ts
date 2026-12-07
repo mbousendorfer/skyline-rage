@@ -2,7 +2,7 @@ import { SnackbarsThreadService } from '@agorapulse/ui-components/snackbars-thre
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { captionLength, hashtagCount, Network, NETWORK_RULES, NETWORKS, TRUNCATE_AT, X_SHORT } from './network-rules';
 import type { TaggedUser } from './compose-panel/tag-modal.component';
-import { AiMetadata, MediaCrop, MediaFileIssue, mediaFileIssues, mediaIssues, MediaThumbnail, NO_CROP } from './media-rules';
+import { AiMetadata, MediaCrop, mediaIssues, MediaThumbnail } from './media-rules';
 
 /** features-by-service: facebook.videoTitleMaxLength. */
 export const FACEBOOK_VIDEO_TITLE_MAX = 200;
@@ -370,21 +370,6 @@ export class ComposeStateService {
 
     updateMedia(target: string | null, id: number, patch: Partial<MediaItem>): void {
         this.setMediaOf(target, this.mediaOf(target).map(m => (m.id === id ? { ...m, ...patch } : m)));
-    }
-
-    // ── Per-file issues and fix (flag media-issue-per-file) ──
-    /** One row per (file, rule) of a tray, over every profile it publishes to: the base reaches every profile without its own media. */
-    mediaFileIssuesOf(target: string | null): MediaFileIssue[] {
-        const ids = target ? [target] : this.selectedProfiles().filter(p => !this.hasOwnMedia(p.id)).map(p => p.id);
-        return mediaFileIssues(this.mediaOf(target), ids.map(id => ({ network: this.profileNetwork(id), issues: this.mediaIssuesFor(id) })));
-    }
-
-    /** Applies a fix to one file, with an Undo that restores it as it was. */
-    fixMedia(target: string | null, id: number, patch: Partial<MediaItem>, message: string): void {
-        const before = this.mediaOf(target).find(m => m.id === id);
-        if (!before) return;
-        this.updateMedia(target, id, patch);
-        this.offerUndo(message, () => this.setMediaOf(target, this.mediaOf(target).map(m => (m.id === id ? before : m))));
     }
 
     /** Q1 of MEDIA.md: immediate, with an Undo that puts it back at its place (alt text and crop included). */
