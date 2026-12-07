@@ -14,7 +14,7 @@ import { Network, NETWORK_RULES } from '../network-rules';
 import { FlagService } from '../../dev-flags/flags';
 import { MEDIA_AUTO_CROP } from '../../dev-flags/flags-media';
 import { ComposeStateService, MediaItem } from '../compose-state';
-import { ALT_TEXT_MAX, autoCroppable, autoCropped, formatDuration, formatRatio, mediaCountLine, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
+import { ALT_TEXT_MAX, autoCroppable, autoCropped, formatClock, formatRatio, isGif, mediaLimitHint, UPLOAD_MAX_BYTES } from '../media-rules';
 import { SeverityIconComponent } from '../severity-icon';
 import { ComposerCardComponent } from './composer-card';
 import { MediaLibraryModalComponent } from './media-library-modal';
@@ -30,7 +30,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
 
 
 /**
- * The Media block (v3): a bounded "Media" card like the options cards, 96px thumbnails, one status line, and
+ * The Media block (v3): a bounded "Media" card like the options cards, 112px thumbnails, a "…" menu per media, and
  * one DS modal to edit (crop, alternative text, ratio). On the base post it is a collapsible composer card;
  * inside a customization group (one box only) it is a flat section with the same head row.
  */
@@ -124,24 +124,30 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                                     <span class="progress">{{ up.progress }}%</span>
                                 </div>
                             } @else {
+                                <!-- Overlays: dark chips on the media (Threads, X, Bluesky). The DS has no on-media button, see .chip. -->
                                 @if (item.type === 'image') {
-                                    <!-- Alt text: "+ALT" (X / Bluesky convention) and the ALT mark open the "Alternative text" modal. -->
+                                    <!-- Alt text: "+ ALT" until written, then the alt-text icon; both open the "Alternative text" modal. -->
                                     @if (item.alt) {
-                                        <button type="button" class="mark alt done" aria-label="Edit alternative text" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom"
+                                        <button type="button" class="chip round alt" aria-label="Edit alternative text" [apTooltip]="'Alternative text: ' + item.alt" apTooltipPosition="bottom"
                                                 (click)="$event.stopPropagation(); openEditor(item, 'alt')">
-                                            <ap-symbol symbolId="alt-text" size="xs" color="basic-grey"></ap-symbol>
+                                            <ap-symbol symbolId="alt-text" size="xs" color="white"></ap-symbol>
                                         </button>
                                     } @else {
-                                        <button type="button" class="mark alt add" aria-label="Add alternative text"
-                                                (click)="$event.stopPropagation(); openEditor(item, 'alt')">+ALT</button>
+                                        <button type="button" class="chip pill alt" aria-label="Add alternative text"
+                                                (click)="$event.stopPropagation(); openEditor(item, 'alt')">+ ALT</button>
                                     }
                                 }
                                 @if (item.type === 'video' && item.durationSec !== undefined) {
-                                    <span class="mark duration">{{ duration(item.durationSec) }}</span>
+                                    <span class="chip pill info" aria-hidden="true"><ap-symbol symbolId="play-fill" size="nano" color="white"></ap-symbol>{{ clock(item.durationSec) }}</span>
+                                } @else if (gif(item)) {
+                                    <span class="chip pill info" aria-hidden="true"><ap-symbol symbolId="gif" size="xs" color="white"></ap-symbol></span>
                                 }
-                                <span class="mark delete">
-                                    <ap-close-button [ariaLabel]="item.type === 'video' ? 'Delete video' : 'Delete image'" (closed)="remove(item)"></ap-close-button>
-                                </span>
+                                <!-- Prod: a "…" menu per media (edit, alternative text, delete). -->
+                                <button type="button" class="chip round menu" [class.open]="menuItem()?.id === item.id" aria-haspopup="menu"
+                                        [attr.aria-label]="(item.type === 'video' ? 'Video' : 'Image') + ' actions'"
+                                        [apActionDropdownTrigger]="thumbMenu" (click)="$event.stopPropagation(); menuItem.set(item)">
+                                    <ap-symbol symbolId="more" size="xs" color="white"></ap-symbol>
+                                </button>
                             }
                         </div>
                     }
@@ -151,9 +157,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                             <span>Add media</span>
                         </button>
                     </span>
-                </div>
-                <div class="status-line">
-                    <span class="status">{{ status() }}</span>
                 </div>
                 @if (autoCrop().length) {
                     <!-- Flag media-auto-crop-customize: an offer, not an issue (issues stay in the preview checks). One row per network and ratio. -->
@@ -197,6 +200,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
                 </div>
             }
             <ap-action-dropdown #uploadMenu [items]="uploadMenuItems()" (itemClick)="onUploadMenu($event)"></ap-action-dropdown>
+            <ap-action-dropdown #thumbMenu [items]="thumbMenuItems()" (itemClick)="onThumbMenu($event)" (closed)="menuItem.set(null)"></ap-action-dropdown>
         </div>
         }
         </ng-template>
@@ -217,8 +221,6 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         .zone { position: relative; display: flex; flex-direction: column; gap: var(--ref-spacing-xs); }
         .status { display: inline-flex; align-items: center; gap: var(--ref-spacing-xxs); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); }
         .status.problem { color: var(--sys-text-color-default); }
-        .status-line { display: flex; align-items: center; gap: var(--ref-spacing-xs); flex-wrap: wrap; min-height: 24px; }
-        .status-line:empty { display: none; }
         /* Auto-crop offer: a list, one row per network; hairlines in grey-20, the action is the DS ghost button. */
         .crop-offer { display: flex; flex-direction: column; gap: var(--ref-spacing-xs); margin-top: var(--ref-spacing-xs); padding-top: var(--ref-spacing-sm); border-top: 1px solid var(--ref-color-grey-20); }
         .crop-offer-head { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
@@ -254,16 +256,16 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         .mini-thumb { width: 32px; height: 32px; border-radius: var(--sys-border-radius-sm); overflow: hidden; flex-shrink: 0; }
         .mini-thumb app-media-view { width: 100%; height: 100%; }
 
-        /* 96px thumbnails 8px apart, wrapping: never a horizontal scroll that hides media. */
+        /* 112px thumbnails 8px apart (4 media + Add fit one row: a full X post), wrapping: never a horizontal scroll that hides media. */
         .thumbs { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
         .drag-placeholder {
-            width: 96px; height: 96px; border-radius: var(--sys-border-radius-md); box-sizing: border-box;
+            width: 112px; height: 112px; border-radius: var(--sys-border-radius-md); box-sizing: border-box;
             border: 1.5px dashed var(--ref-color-electric-blue-100); background: var(--ref-color-electric-blue-05);
         }
         .cdk-drag-animating, .thumbs.cdk-drop-list-dragging .thumb:not(.cdk-drag-placeholder) { transition: transform 200ms ease; }
         .add-wrap { display: inline-flex; }
         .add-tile {
-            width: 96px; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxxs);
+            width: 112px; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxxs);
             cursor: pointer; padding: 0; font-family: inherit; color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
             background: var(--ref-color-white); border: 1px dashed var(--ref-color-grey-20); border-radius: var(--sys-border-radius-md);
@@ -273,7 +275,7 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
         }
 
         .thumb {
-            position: relative; width: 96px; height: 96px; flex-shrink: 0; border-radius: var(--sys-border-radius-md); overflow: hidden;
+            position: relative; width: 112px; height: 112px; flex-shrink: 0; border-radius: var(--sys-border-radius-md); overflow: hidden;
             background: var(--ref-color-grey-05); cursor: pointer;
             app-media-view { width: 100%; height: 100%; pointer-events: none; }
             &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--ref-color-grey-20); }
@@ -282,31 +284,38 @@ const WAIT_UPLOAD = 'Please wait for the end of the upload';
             &.cdk-drag-preview { cursor: grabbing; }
             &.uploading app-media-view { filter: blur(2px); opacity: 0.5; }
         }
-        .mark { position: absolute; display: flex; align-items: center; justify-content: center; }
-        .mark.duration {
-            right: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); padding: 0 var(--ref-spacing-xxxs); border-radius: var(--sys-border-radius-sm);
-            background: var(--ref-color-white); color: var(--sys-text-color-default);
-            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
-        }
-        .mark.delete { top: var(--ref-spacing-xxxs); right: var(--ref-spacing-xxxs); border-radius: 50%; background: var(--ref-color-white); opacity: 0; transition: opacity 0.15s; }
-        .thumb:hover .mark.delete, .thumb:focus-within .mark.delete, .thumb:focus .mark.delete { opacity: 1; }
-        @media (hover: none) { .mark.delete { opacity: 1; } }
         .upload-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ref-spacing-xxxs); }
         .progress { font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: var(--sys-text-style-caption-bold-line-height); color: var(--ref-color-electric-blue-100); }
 
-        /* "+ALT" is an acronym chip (X / Bluesky convention), not a styled uppercase label (house rule). */
-        .mark.alt { left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); height: 20px; border-radius: var(--sys-border-radius-sm); background: var(--ref-color-white); }
-        .mark.alt.done {
-            width: 20px; padding: 0; border: none; cursor: pointer;
-            &:hover { background: var(--ref-color-electric-blue-10); }
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
+        /*
+         * On-media chips (Threads, X, Bluesky): white on the DS dark surface (grey-100, the tooltip's) at 72 %, so the
+         * image shows through; hover / active step up like the close button's. No translucent token exists, hence
+         * the color-mix. "+ ALT" is an acronym, not an uppercase label (house rule).
+         */
+        .chip {
+            --chip-bg: color-mix(in srgb, var(--ref-color-grey-100) 72%, transparent);
+            position: absolute; display: inline-flex; align-items: center; justify-content: center; gap: var(--ref-spacing-xxxs);
+            box-sizing: border-box; height: 24px; padding: 0; border: none; margin: 0;
+            background: var(--chip-bg); color: var(--ref-color-white); font-family: inherit;
+            font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: 24px; white-space: nowrap;
+            backdrop-filter: blur(4px);
         }
-        .mark.alt.add {
-            border: none; padding: 0 var(--ref-spacing-xxs); cursor: pointer; color: var(--ref-color-electric-blue-100);
-            font-family: inherit; font-size: var(--sys-text-style-caption-bold-size); font-weight: var(--sys-text-style-caption-bold-weight); line-height: 20px;
-            &:hover { background: var(--ref-color-electric-blue-10); }
-            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; }
+        button.chip {
+            cursor: pointer; transition: background-color 0.15s, opacity 0.15s;
+            &:hover { --chip-bg: color-mix(in srgb, var(--ref-color-grey-100) 88%, transparent); }
+            &:active { --chip-bg: var(--ref-color-grey-100); }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 1px; box-shadow: 0 0 0 1px var(--ref-color-white); }
         }
+        .chip.round { width: 24px; border-radius: 50%; }
+        .chip.pill { padding: 0 var(--ref-spacing-xxs); border-radius: 999px; } /* pill shape: the DS has no full-radius token */
+        .chip.info { height: 20px; line-height: 20px; font-variant-numeric: tabular-nums; }
+        .chip.alt { left: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); }
+        .chip.info { right: var(--ref-spacing-xxxs); bottom: var(--ref-spacing-xxxs); }
+        /* The menu shows on hover / focus and while its menu is open; always on touch screens. */
+        .chip.menu { top: var(--ref-spacing-xxxs); right: var(--ref-spacing-xxxs); opacity: 0; }
+        .thumb:hover .chip.menu, .thumb:focus-within .chip.menu, .chip.menu.open { opacity: 1; }
+        .thumb.cdk-drag-preview .chip.menu { opacity: 0; }
+        @media (hover: none) { .chip.menu { opacity: 1; } }
 
         .drop-overlay {
             position: absolute; inset: 0; z-index: 10; pointer-events: none; border-radius: var(--sys-border-radius-md);
@@ -377,23 +386,12 @@ export class MediaSectionComponent {
         });
     }
 
-    duration = formatDuration;
 
     /** Profiles whose rules apply here: for the base, every selected profile that shows the base media; else this one. */
     private judgedProfiles = computed(() => {
         const pid = this.target();
         return pid ? [pid] : this.state.selectedProfiles().filter(p => !this.state.hasOwnMedia(p.id)).map(p => p.id);
     });
-    /**
-     * Neutral summary under the thumbnails: count and limit. Rule errors live in the preview column's checks,
-     * not in the Media block (Matthieu, 2026-12-05).
-     */
-    status = computed(() => {
-        const videos = this.list().filter(m => m.type === 'video').length;
-        const count = mediaCountLine(this.networks(), this.list().length - videos, videos);
-        return count ? `${this.summary()} · ${count}` : this.summary();
-    });
-
     private flags = inject(FlagService);
     /**
      * Base post only: one row per network and target ratio (a Story crops to 9:16), with the first image the crop
@@ -425,9 +423,13 @@ export class MediaSectionComponent {
             : "This image doesn't fit these networks' recommended sizes. Customize their posts with the right crop applied.";
     });
 
+    readonly clock = formatClock;
+    readonly gif = isGif;
+
     thumbLabel(item: MediaItem, index: number): string {
-        const kind = item.type === 'video' ? 'Video' : 'Image';
-        return `${kind} ${index + 1} of ${this.list().length}${item.name ? ', ' + item.name : ''}`;
+        const kind = item.type === 'video' ? 'Video' : isGif(item) ? 'GIF' : 'Image';
+        const length = item.type === 'video' && item.durationSec !== undefined ? ', ' + formatClock(item.durationSec) : '';
+        return `${kind} ${index + 1} of ${this.list().length}${item.name ? ', ' + item.name : ''}${length}`;
     }
 
     /** Crop presets and the alt limit come from the selected networks; an upload in flight locks every edit. */
@@ -466,7 +468,7 @@ export class MediaSectionComponent {
         if (this.dragged) { this.dragged = false; return; }
         // No editing while an upload runs (deleting a half-uploaded item would let Undo bring it back stuck).
         if (this.uploading()) return;
-        if ((e.target as Element).closest('ap-close-button, .mark.alt')) return;
+        if ((e.target as Element).closest('.chip')) return;
         this.openEditor(item);
     }
 
@@ -592,6 +594,27 @@ export class MediaSectionComponent {
     private refocus(id: number): void {
         this.cdr.detectChanges();
         this.thumbEl(id)?.focus();
+    }
+
+    /** The media whose "…" menu is open (one shared dropdown). */
+    menuItem = signal<MediaItem | null>(null);
+    /** Prod's media menu: Edit, Add / Edit alternative text (images), then Delete in red. */
+    thumbMenuItems = computed<ActionDropdownItem[]>(() => {
+        const m = this.menuItem();
+        if (!m) return [];
+        const noun = m.type === 'video' ? 'video' : 'image';
+        const items: ActionDropdownItem[] = [{ name: 'edit', startSymbolId: 'cropper', i18n: { label: `Edit ${noun}` } }];
+        if (m.type === 'image') items.push({ name: 'alt', startSymbolId: 'alt-text', i18n: { label: m.alt ? 'Edit alternative text' : 'Add alternative text' } });
+        items.push({ name: 'delete', startSymbolId: 'trash', redModeEnabled: true, dividerEnabled: true, i18n: { label: `Delete ${noun}` } });
+        return items;
+    });
+
+    onThumbMenu(action: ActionDropdownItem): void {
+        const m = this.menuItem();
+        if (!m || this.uploading()) return;
+        if (action.name === 'edit') this.openEditor(m);
+        else if (action.name === 'alt') this.openEditor(m, 'alt');
+        else if (action.name === 'delete') this.remove(m);
     }
 
     onUploadMenu(item: ActionDropdownItem): void {

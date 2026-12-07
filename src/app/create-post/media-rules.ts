@@ -92,7 +92,7 @@ export function extOf(m: MediaItem): string {
     const ext = raw.toLowerCase().replace('svg+xml', 'svg');
     return ext === 'jpeg' ? 'jpg' : ext;
 }
-const isGif = (m: MediaItem) => extOf(m) === 'gif';
+export const isGif = (m: MediaItem) => extOf(m) === 'gif';
 
 const quarterTurn = (c?: MediaCrop) => c?.rotate === 90 || c?.rotate === 270;
 /** Ratio as published: the crop's when there is one; a quarter turn swaps the original's sides. */
@@ -178,6 +178,13 @@ export function formatSize(bytes: number): string {
     if (bytes >= GB) return `${r2(bytes / GB)} GB`;
     if (bytes >= MB) return `${Math.round((bytes / MB) * 10) / 10} MB`;
     return `${Math.round(bytes / KB)} KB`;
+}
+
+/** Player-style clock for a thumbnail: 0:16, 2:05, 1:02:05. */
+export function formatClock(sec: number): string {
+    const s = Math.round(sec);
+    const mmss = `${Math.floor(s / 60) % 60}:${String(s % 60).padStart(2, '0')}`;
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss.padStart(5, '0')}` : mmss;
 }
 
 export function formatDuration(sec: number): string {
@@ -354,13 +361,6 @@ export function mediaLimitHint(networks: Network[]): string {
     return LIMIT_HINTS.find(([n]) => networks.includes(n))?.[1] ?? '';
 }
 
-/** Display aid (media tray status line): per-network count caps, from the validators above. */
-const COUNT_CAPS: Record<Network, { image: number; video: number }> = {
-    twitter: { image: 4, video: 1 },
-    instagram: { image: 10, video: 10 },
-    linkedin: { image: 20, video: 1 },
-    facebook: { image: Infinity, video: 1 },
-};
 export interface Preset { label: string; ratio: number; text: string }
 /** Prod cropper presets (publishing-image-cropper `ngOnInit`), labels from `cropper.modal.*`. */
 export const PRESETS: Record<Network, Preset[]> = {
@@ -383,18 +383,6 @@ export const autoCroppable = (m: MediaItem) => m.type === 'image' && !isGif(m);
 /** The media as the auto-crop leaves it for a network: a fixable image that fits no preset is centre-cropped to `ratio`. */
 export const autoCropped = (m: MediaItem, n: Network, ratio: number): MediaItem =>
     autoCroppable(m) && !fitsNetwork(n, ratioOf(m)) ? { ...m, crop: { ...(m.crop ?? NO_CROP), ratio, x: 50, y: 50, zoom: 1 } } : m;
-
-const NETWORK_LABELS: Record<Network, string> = { twitter: 'X (Twitter)', instagram: 'Instagram', linkedin: 'LinkedIn', facebook: 'Facebook' };
-
-/** "3 of 4 for X (Twitter)": the strictest cap among the networks for this kind of media; '' when uncapped or mixed. */
-export function mediaCountLine(networks: Network[], images: number, videos: number): string {
-    if ((images && videos) || (!images && !videos)) return '';
-    const kind = videos ? 'video' : 'image';
-    const capped = LIMIT_HINTS.map(([n]) => n).filter(n => networks.includes(n) && Number.isFinite(COUNT_CAPS[n][kind]));
-    if (!capped.length) return '';
-    const n = capped.reduce((a, b) => (COUNT_CAPS[b][kind] < COUNT_CAPS[a][kind] ? b : a));
-    return `${images || videos} of ${COUNT_CAPS[n][kind]} for ${NETWORK_LABELS[n]}`;
-}
 
 /** Upload-time caps of the prod uploader (`publishing-media-upload.service.ts`); network rules come later. */
 export const UPLOAD_MAX_BYTES = { image: 30 * MB, gif: 15 * MB, video: 10 * GB };
