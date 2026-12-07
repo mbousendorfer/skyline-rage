@@ -12,7 +12,7 @@ import { ComposeStateService } from '../compose-state';
 import { captionLength, Network, NETWORK_RULES } from '../network-rules';
 import { HASHTAG_LISTS } from './hashtag-picker';
 import { MediaSectionComponent } from './media-section';
-import { NetworkOptionsCardComponent } from './network-options-card';
+import { NetworkOptionsComponent } from './network-options';
 import { PostEditorComponent } from './post-editor';
 import { assist, AssistAction, AssistOption, EDIT_OPTIONS, Language, LANGUAGES, TONE_OPTIONS, writingAssistantSelfCheck } from './writing-assistant';
 
@@ -45,15 +45,20 @@ const WORKING_LABEL: Record<AssistAction, string> = {
  */
 @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
+    // A customized post is one network's post: the modal header takes that network's tint and mark.
+    host: { '[class.network]': '!!rule', '[style.--xe-tint]': 'rule?.tint' },
     selector: 'app-expanded-editor-modal',
     imports: [
         ModalComponent, ButtonComponent, IconButtonComponent, TagComponent, TooltipDirective, SymbolComponent,
-        ActionDropdownComponent, ActionDropdownTriggerDirective, PostEditorComponent, MediaSectionComponent, NetworkOptionsCardComponent,
+        ActionDropdownComponent, ActionDropdownTriggerDirective, PostEditorComponent, MediaSectionComponent, NetworkOptionsComponent,
     ],
     template: `
         <ng-template #headerTemplate>
             <div class="xe-head">
-                <h2 class="xe-title">{{ data.profileId ? 'Edit post' : 'Edit text' }}: {{ data.title }}</h2>
+                <h2 class="xe-title">
+                    @if (rule) { <ap-symbol [symbolId]="rule.symbol" [color]="rule.color" size="sm" [attr.aria-label]="rule.label" [attr.title]="rule.label"></ap-symbol> }
+                    {{ data.profileId ? 'Edit post' : 'Edit text' }}: {{ data.title }}
+                </h2>
                 <!-- Reduce, not close: the text is already saved as typed; this goes back to the small editor. -->
                 <ap-icon-button type="flat" symbolId="minimize" ariaLabel="Reduce editor"
                     [apTooltip]="'Reduce editor'" apTooltipPosition="bottom" [apTooltipShowDelay]="400"
@@ -69,9 +74,9 @@ const WORKING_LABEL: Record<AssistAction, string> = {
                         (textChange)="data.onText($event)" (collapse)="close()"></app-post-editor>
                     <!-- A customized post is one network's whole post: its media and options come along, as in its card. -->
                     @if (data.profileId; as pid) {
-                        <!-- Same structure as the composer: Media, then the network's options card with its titled header. -->
+                        <!-- Media and the options as bordered blocks; the network is named by the tinted modal header. -->
                         <app-media-section class="xe-card" [profileId]="pid"></app-media-section>
-                        <app-network-options-card [network]="data.networks()[0]" [profileId]="pid"></app-network-options-card>
+                        <app-network-options class="xe-card" [network]="data.networks()[0]" [profileId]="pid"></app-network-options>
                     }
                 </div>
 
@@ -136,25 +141,21 @@ const WORKING_LABEL: Record<AssistAction, string> = {
 
                     <section class="xe-section" aria-labelledby="xe-tags-title">
                         <h3 class="xe-h" id="xe-tags-title">Hashtags</h3>
-                        @for (l of lists; track l.name) {
-                            <div class="xe-group" role="group" [attr.aria-label]="l.name + ' hashtags'">
-                                <div class="xe-group-head">
-                                    <span class="xe-group-name">{{ l.name }}</span>
-                                    @if (missing(l.tags).length > 1) {
-                                        <ap-button [config]="{ style: 'ghost', color: 'blue' }" (click)="insertWord(missing(l.tags).join(' '))">Add all</ap-button>
-                                    }
-                                </div>
-                                <div class="xe-tags">
-                                    @for (t of l.tags; track t) {
-                                        @if (used().has(t.toLowerCase())) {
-                                            <ap-tag color="menthol" [apTooltip]="'Already in your text'" apTooltipPosition="top" [apTooltipShowDelay]="400"><ap-symbol symbolId="check" size="xs"></ap-symbol>{{ t }}</ap-tag>
-                                        } @else {
-                                            <ap-tag color="menthol" [add]="true" (added)="insertWord(t)">{{ t }}</ap-tag>
-                                        }
-                                    }
-                                </div>
-                            </div>
-                        }
+                        <!-- One row per saved group: adding a group is the action, its hashtags are the description. -->
+                        <div class="xe-rows">
+                            @for (l of lists; track l.name) {
+                                @let done = !missing(l.tags).length;
+                                <button type="button" class="xe-row" [disabled]="done" (click)="insertWord(missing(l.tags).join(' '))"
+                                    [attr.aria-label]="l.name + ' hashtags' + (done ? ', already in your text' : ', add to your text')"
+                                    [apTooltip]="l.tags.join(' ')" apTooltipPosition="left" [apTooltipShowDelay]="400">
+                                    <span class="xe-row-text">
+                                        <span class="xe-row-name">{{ l.name }}</span>
+                                        <span class="xe-row-desc">{{ l.tags.join(' ') }}</span>
+                                    </span>
+                                    <ap-symbol [symbolId]="done ? 'check' : 'plus'" size="sm"></ap-symbol>
+                                </button>
+                            }
+                        </div>
                     </section>
 
                     <section class="xe-section" aria-labelledby="xe-fields-title">
@@ -181,23 +182,26 @@ const WORKING_LABEL: Record<AssistAction, string> = {
     `,
     styles: [`
         :host { display: block; }
+        /* ponytail: local overrides of ap-modal internals (flush footer, tinted header band); drop if the DS exposes them. */
+        :host ::ng-deep ap-modal .footer { margin-top: 0; }
+        :host(.network) ::ng-deep ap-modal .modal-wrapper { padding-top: 0; }
+        :host(.network) ::ng-deep ap-modal .header { padding-top: var(--ref-spacing-md); background: var(--xe-tint); }
+
         .xe-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ref-spacing-sm); }
         .xe-title {
-            margin: 0; color: var(--sys-text-color-default);
+            margin: 0; display: flex; align-items: center; gap: var(--ref-spacing-xxs); color: var(--sys-text-color-default);
             font-size: var(--sys-text-style-h3-size); font-weight: var(--sys-text-style-h3-weight); line-height: var(--sys-text-style-h3-line-height);
         }
         /* Full-bleed body (cancels the modal content's 24px side padding): a hairline under the header, the tools column flush right. */
         .xe-body {
-            width: min(1288px, 95vw); height: clamp(420px, calc(90vh - 170px), 820px); margin: 0 calc(-1 * var(--ref-spacing-md)) calc(-1 * var(--ref-spacing-md));
+            width: min(1288px, 95vw); height: clamp(300px, calc(90vh - 170px), 820px); margin: 0 calc(-1 * var(--ref-spacing-md));
             display: grid; grid-template-columns: minmax(0, 1fr) 360px; border-top: 1px solid var(--ref-color-grey-20);
         }
         .xe-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--ref-spacing-md); }
         .xe-editor { flex: 1; min-height: 0; }
-        /* Customized post: the column scrolls; the editor keeps most of the first screen, media and options follow. */
-        .xe-main.custom { overflow-y: auto; }
-        /* The text sizes the editor (200px floor, then it scrolls inside) so media and options show on the first screen. */
-        .xe-main.custom .xe-editor { flex: 0 0 auto; height: auto; min-height: 200px; max-height: clamp(200px, 40vh, 420px); }
-        .xe-main.custom { gap: var(--ref-spacing-md); }
+        /* Customized post: the editor fills what media and options leave (240px floor; below that the column scrolls). */
+        .xe-main.custom { overflow-y: auto; gap: var(--ref-spacing-md); }
+        .xe-main.custom .xe-editor { flex: 1 0 240px; height: auto; }
         .xe-card { display: block; border: 1px solid var(--ref-color-grey-20); border-radius: var(--sys-border-radius-lg); }
         /* Side pane: sections split by full-width grey-20 hairlines, the structure of a settings pane. */
         .xe-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--ref-color-grey-05); border-left: 1px solid var(--ref-color-grey-20); }
@@ -220,7 +224,7 @@ const WORKING_LABEL: Record<AssistAction, string> = {
         .xe-emoji { margin-right: var(--ref-spacing-xxs); }
         .xe-working { color: var(--sys-text-color-light); }
         .xe-suggestion-text {
-            margin: 0; max-height: 200px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+            margin: 0; white-space: pre-wrap; overflow-wrap: anywhere;
             padding: var(--ref-spacing-xs) var(--ref-spacing-sm); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md); background: var(--ref-color-white);
             color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height);
             &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); }
@@ -244,17 +248,30 @@ const WORKING_LABEL: Record<AssistAction, string> = {
         .xe-meter.error .xe-fill { background: var(--ref-color-red-100); }
         @media (prefers-reduced-motion: reduce) { .xe-fill { transition: none; } }
 
-        /* Hashtags (menthol, the DS colour for hashtags) and custom fields (grey): DS tags at their regular size;
-           "+" is the tag's own add button, a tag already in the text shows a check instead. */
-        .xe-group { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); }
-        .xe-group-head { display: flex; align-items: center; justify-content: space-between; }
-        .xe-group-name { color: var(--sys-text-color-default); font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); }
+        /* Hashtag groups: one compact row each (name, hashtags as a one-line description), the whole row adds the group. */
+        .xe-rows { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--ref-spacing-xxs)); }
+        .xe-row {
+            display: flex; align-items: center; gap: var(--ref-spacing-xs); padding: var(--ref-spacing-xxs);
+            border: none; border-radius: var(--ref-border-radius-md); background: none; text-align: left; cursor: pointer;
+            font-family: var(--ref-font-family); color: var(--sys-text-color-default);
+            &:hover:not(:disabled) { background: var(--ref-color-grey-10); }
+            &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); }
+            &:disabled { cursor: default; color: var(--sys-text-color-light); }
+        }
+        .xe-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .xe-row-name { font-size: var(--sys-text-style-body-size); line-height: var(--sys-text-style-body-line-height); }
+        .xe-row-desc {
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sys-text-color-light);
+            font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height);
+        }
+        /* Custom fields: DS grey tags, "+" is the tag's own add button. */
         .xe-tags { display: flex; flex-wrap: wrap; gap: var(--ref-spacing-xxs); }
         .xe-footer { display: flex; justify-content: flex-end; gap: var(--ref-spacing-sm); }
     `],
 })
 export class ExpandedEditorModalComponent {
     data = inject<ExpandedEditorData>(MAT_DIALOG_DATA);
+    readonly rule = this.data.profileId ? NETWORK_RULES[this.data.networks()[0]] : null;
     private dialogRef = inject<MatDialogRef<ExpandedEditorModalComponent>>(MatDialogRef);
     private state = inject(ComposeStateService);
     private editor = viewChild(PostEditorComponent);
