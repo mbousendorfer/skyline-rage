@@ -63,7 +63,7 @@ import { addToAll, applyBlocker, applyTimeToAll, BLOCKER_MISSING, canAddDate, is
         </ng-template>
 
         <ap-modal [closable]="true" [sidePaneTemplate]="sideTemplate" [headerTemplate]="headerTemplate" [mainTemplate]="mainTemplate" [footerTemplate]="footerTemplate"
-            [sidePaneStyle]="sidePaneStyle" [containerStyle]="{ width: '780px', height }" [footerStyle]="{ 'margin-top': '0' }"></ap-modal>
+            [sidePaneStyle]="sidePaneStyle" [containerStyle]="{ width: '780px', height }"></ap-modal>
 
         <!-- "Add date to all profiles" floats over the list; the left pane only shows what is scheduled. -->
         @if (addOrigin(); as origin) {

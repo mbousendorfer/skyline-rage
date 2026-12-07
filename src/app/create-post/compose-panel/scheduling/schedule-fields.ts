@@ -336,7 +336,7 @@ export class ScheduleDateComponent {
         </span>
     `,
     styles: [`
-        :host { display: flex; justify-content: flex-end; align-items: center; gap: var(--ref-spacing-sm); padding: var(--ref-spacing-xs) var(--ref-spacing-sm); flex: 1; }
+        :host { display: flex; justify-content: flex-end; align-items: center; gap: var(--ref-spacing-sm); flex: 1; }
         .clear { margin-right: auto; }
     `],
 })
