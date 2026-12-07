@@ -79,11 +79,11 @@ export class ScheduleProfileComponent {
         @if (day() === null) {
             <p class="empty">View your already scheduled posts by selecting a date above</p>
         } @else {
-            <h3 class="title">@if (isToday()) { Today } @else { {{ dayName() }} <span class="year">{{ year() }}</span> }</h3>
+            <h3 class="title">@if (isToday()) { Today } @else { {{ dayName() }} @if (otherYear()) { <span class="year">{{ year() }}</span> } }</h3>
             <p class="count">{{ posts().length ? posts().length + ' posts already scheduled' : 'No scheduled posts yet' }}</p>
             <!-- The calendar is a lookup: picking a day only previews it. This is its way into scheduling. -->
             @if (canSchedule() && !isPast()) {
-                <ap-button class="schedule" [config]="{ style: 'secondary', color: 'blue' }" symbolId="calendar--plus" symbolPosition="left" (click)="schedule.emit()">Schedule on {{ shortDay() }}</ap-button>
+                <ap-button class="schedule" [config]="{ style: 'primary', color: 'blue' }" symbolId="calendar--plus" symbolPosition="left" (click)="schedule.emit()">Schedule on this day</ap-button>
             }
             <ul class="posts">
                 @for (post of posts(); track post.id) {
@@ -103,7 +103,7 @@ export class ScheduleProfileComponent {
         .year { font-weight: var(--ref-font-weight-regular); color: var(--sys-text-color-light); }
         .count { font-size: var(--sys-text-style-body-size); color: var(--sys-text-color-light); }
         .schedule { align-self: flex-start; }
-        .posts { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); }
+        .posts { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--ref-spacing-xxs); flex: 1; min-height: 120px; overflow-y: auto; }
         .post { display: flex; flex-direction: column; gap: var(--ref-spacing-xxxs); padding: var(--ref-spacing-xxs) var(--ref-spacing-xs); border: 1px solid var(--ref-color-grey-20); border-radius: var(--ref-border-radius-md); background: var(--ref-color-white); }
         .meta { display: flex; align-items: center; gap: var(--ref-spacing-xxxs); font-size: var(--sys-text-style-caption-size); line-height: var(--sys-text-style-caption-line-height); color: var(--sys-text-color-light); min-width: 0; }
         .time { font-weight: var(--sys-text-style-caption-bold-weight); color: var(--sys-text-color-default); margin-right: var(--ref-spacing-xxxs); }
@@ -120,9 +120,9 @@ export class ScheduleDayPostsComponent {
     isToday = computed(() => this.day() === startOfDay(Date.now()));
     /** Today after its last slot: nothing left to schedule on it. */
     isPast = computed(() => startOfDay(nextDate([], Date.now(), this.day())) !== this.day());
-    shortDay = computed(() => (this.isToday() ? 'today' : dayjs(this.day()!).format('ddd, MMM D')));
     dayName = computed(() => dayjs(this.day()!).format('dddd, MMMM D'));
     year = computed(() => dayjs(this.day()!).format('YYYY'));
+    otherYear = computed(() => dayjs(this.day()!).year() !== dayjs().year());
     time = formatTime;
 }
 
