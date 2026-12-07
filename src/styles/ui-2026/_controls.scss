@@ -1,0 +1,33 @@
+// UI 2026 — DS controls. Button and nav-selector read --ref-* directly, so they are overridden by class.
+// One filled primary per zone; every stroked button becomes a ghost with a tinted hover.
+:root[data-ui='2026'] {
+    ap-button button.stroked, ap-button button.stroked-transparent {
+        border-color: transparent; background: transparent;
+        &:hover:not(:disabled) { border-color: transparent; background: var(--ui26-hover); }
+        &:active:not(:disabled) { border-color: transparent; background: var(--ui26-selected); }
+        &:focus:not(:disabled):not(:active) { border-color: transparent; }
+        &:disabled { border-color: transparent; background: transparent; }
+        // The DS focus cue on stroked buttons was a border colour, gone with the border.
+        &:focus-visible { outline: 2px solid var(--ref-color-electric-blue-100); outline-offset: 2px; }
+    }
+    ap-button button { border-radius: var(--ui26-radius-control); }
+    ap-button button.primary { border-radius: var(--ref-border-radius-md); }
+
+    // Fields: white + grey-60 hairline (3.26:1), blue on focus.
+    .ap-input-group {
+        border-color: var(--ui26-field-edge); background: var(--ui26-sheet); border-radius: var(--ui26-radius-control);
+        input.ap-input { background: transparent; }
+        &:hover { border-color: var(--ref-color-grey-80); }
+        &:focus-within { border-color: var(--ref-color-electric-blue-100); }
+    }
+
+    // Segmented control: one tinted track, the selected segment lifts.
+    .ap-segmented-control { background: var(--ui26-selected); border-radius: var(--ref-border-radius-md); padding: 2px; }
+    .ap-segmented-control .ap-segmented-control__segment {
+        border-color: transparent; background: transparent; border-radius: calc(var(--ref-border-radius-md) - 2px);
+        color: var(--ref-color-grey-80);
+    }
+    .ap-segmented-control .ap-segmented-control__segment.ap-segmented-control__segment--selected {
+        border-color: transparent; background: var(--ui26-sheet); box-shadow: var(--ui26-shadow-card); color: var(--ui26-ink);
+    }
+}

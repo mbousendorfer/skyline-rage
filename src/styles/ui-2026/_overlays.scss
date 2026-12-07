@@ -1,0 +1,28 @@
+// UI 2026 — what floats: modals, menus, popovers, tooltips, snackbars. The DS modal is emulated-encapsulated
+// (each class carries an _ngcontent attribute), so every selector here adds the ap-modal element to out-rank it.
+:root[data-ui='2026'] {
+    .cdk-overlay-dark-backdrop { background: color-mix(in srgb, var(--ui26-ink) 24%, transparent); }
+
+    .modal-container .mat-mdc-dialog-container .mdc-dialog__surface {
+        border-radius: var(--ui26-radius-modal); box-shadow: var(--ui26-shadow-float);
+    }
+    ap-modal .modal-wrapper.default-layout { padding-top: var(--ref-spacing-lg); padding-bottom: var(--ref-spacing-md); }
+    ap-modal .modal-wrapper .header { padding: 0 var(--ref-spacing-lg) var(--ref-spacing-sm); }
+    ap-modal .modal-wrapper .header.border-bottom { border-bottom: 0; margin-bottom: 0; }
+    ap-modal .modal-wrapper .header h2 {
+        font-size: var(--ref-font-size-xl); font-weight: var(--ref-font-weight-bold); letter-spacing: -0.02em; color: var(--ui26-ink);
+    }
+    ap-modal .modal-wrapper .content { padding: 0 var(--ref-spacing-lg); }
+    ap-modal .modal-wrapper .footer { box-shadow: none; padding: var(--ref-spacing-sm) var(--ref-spacing-lg) 0; gap: var(--ref-spacing-xs); }
+    ap-modal .modal-wrapper .close-button { right: var(--ref-spacing-lg); top: var(--ref-spacing-lg); }
+
+    // Menus and popovers: no frame, the layered shadow carries the edge.
+    .ap-action-dropdown__content, .mat-mdc-menu-panel {
+        border: 0; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-float);
+    }
+    // Editor tool popovers (emoji, hashtags, variables, location) share one container.
+    app-text-tool-popover .popover { border-color: transparent; border-radius: var(--ui26-radius-card); box-shadow: var(--ui26-shadow-float); }
+    app-emoji-picker .tabs { border-bottom-color: var(--ui26-hairline); }
+
+    ap-snackbars-thread .thread-container .item.info { border: 0; box-shadow: var(--ui26-shadow-float); }
+}

@@ -14,7 +14,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
     template: `
         <div class="ap-accordion" [class.collapsed]="!expanded()" [class.highlight]="highlight()">
             <!-- The whole header toggles; the button carries focus and state, [cardActions] clicks don't toggle. -->
-            <div class="ap-accordion-header" [style.background]="tint()" (click)="expanded.set(!expanded())">
+            <div class="ap-accordion-header" [style.--card-tint]="tint()" (click)="expanded.set(!expanded())">
                 <button type="button" class="header-toggle" [attr.aria-expanded]="expanded()">
                     @if (symbolId()) {
                         <ap-symbol [symbolId]="symbolId()" size="sm" [color]="symbolColor()"></ap-symbol>
@@ -44,7 +44,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
         .ap-accordion-header {
             cursor: pointer; border-bottom: 1px solid var(--ref-color-grey-20);
             /* 50px header, 16px padding, divider under it; a tint (network cards) is ours, prod is white. */
-            background: var(--ref-color-white); padding: var(--ref-spacing-sm);
+            background: var(--card-tint, var(--ref-color-white)); padding: var(--ref-spacing-sm);
         }
         .header-toggle {
             flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--ref-spacing-xxs);
