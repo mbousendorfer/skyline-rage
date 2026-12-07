@@ -373,9 +373,9 @@ export const PRESETS: Record<Network, Preset[]> = {
     linkedin: [{ label: 'Post', ratio: 1.91, text: '1.91:1' }],
 };
 
-/** Auto-crop target per network: Instagram's recommended feed ratio (9:16 for a Story), else the main post size. */
+/** Auto-crop target per network: Instagram's recommended feed ratio, else the main post size; any Story is 9:16. */
 const AUTO_CROP: Record<Network, number> = { facebook: 1.91, instagram: 4 / 5, twitter: 2, linkedin: 1.91 };
-export const autoCropRatio = (n: Network, story: boolean) => (n === 'instagram' && story ? 9 / 16 : AUTO_CROP[n]);
+export const autoCropRatio = (n: Network, story: boolean) => (story ? 9 / 16 : AUTO_CROP[n]);
 /** An image fits a network when its ratio is one of the cropper presets (2 decimals, as prod). */
 export const fitsNetwork = (n: Network, ratio: number) => PRESETS[n].some(p => r2(p.ratio) === r2(ratio));
 /** Images the auto-crop can fix: not videos, not GIFs (prod doesn't crop them). */
