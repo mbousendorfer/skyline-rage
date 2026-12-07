@@ -28,12 +28,18 @@ client) et `&view=comments|history` (onglet ouvert, conservé au rechargement).
   détruit : son défilement est conservé (vérifié).
 - **Post neuf : Preview + Recommendations seulement.** Conversation et History n'ont rien à montrer ; la prod
   désactive aussi leurs icônes avant le premier enregistrement. `?post=new&view=comments` retombe sur Preview.
-- **Onglet Recommendations (ajout proto, pas de prod), `?view=tips`.** Une carte par network sélectionné : bonnes
-  pratiques cochées (fait / à faire) sur le post tel qu'il sera publié, plus des conseils fixes (info). Un conseil
-  n'est « fait » que si tous les profils du network le respectent ; un post vide n'en coche aucun. Règles et seuils
-  dans `network-rules.ts` (`networkTips`, `TRUNCATE_AT`, `X_SHORT`, partagés avec les issues info de l'aperçu),
-  vérifiés par `tools/network-tips.check.ts`. En bas, une carte « Try Archie » (bouton MermAId, comme Writing
-  Assistant) : pas d'intégration, un snackbar confirme.
+- **Onglet Recommendations (ajout proto, pas de prod), `?view=tips`.** En haut, un bandeau « Try Archie » (bouton
+  MermAId, comme Writing Assistant ; pas d'intégration, un snackbar confirme). Dessous, une seule liste : une ligne
+  repliable par network sélectionné (« 3 of 5 done »), conseils à faire d'abord (seuls à porter un détail), puis faits,
+  puis conseils fixes, et le lien vers le guide officiel du network (aucun pour X : sa page business est en 404).
+  Les conseils sont vérifiés sur le post tel qu'il sera publié (texte, médias et options effectives de chaque profil) ;
+  ceux sur la vidéo, les liens, les images ou le format n'apparaissent que si le post en a, et aucun ne contredit une
+  règle du composer (pas de média sur un sondage LinkedIn, pas de légende sur une story, pas de lieu sur une vidéo).
+  Un conseil n'est « fait » que si tous les profils concernés le respectent ; un post vide n'en coche aucun.
+  Sources : guides Facebook, Meta Reels et LinkedIn Pages, Sprout Social, Hootsuite, Buffer. Règles dans
+  `network-rules.ts` (`networkTips`, `OFFICIAL_GUIDES`, `TRUNCATE_AT` partagé avec les issues info de l'aperçu : le
+  « see more » LinkedIn passe de 700 à 210 caractères, chiffre desktop des guides tiers), vérifiées par
+  `tools/network-tips.check.ts`.
 - **Chaque onglet a son titre**, au style et à la hauteur de « Social Media Preview » : « Post conversation » et
   « Post history », libellés de la prod.
 - **Le nombre de commentaires reste visible** dans l'onglet (« Conversation 4 », compteur DS).
